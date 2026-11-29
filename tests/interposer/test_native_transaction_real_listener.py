@@ -46,9 +46,9 @@ class SetupCall(ctypes.Structure):
 
 class PreparedTxn(ctypes.Structure):
     _fields_ = [(name, ctypes.c_uint32) for name in (
-        "magic", "state", "gate_token", "generation", "stream_id_low", "stream_id_high",
+        "magic", "state", "gate_lease", "generation", "stream_id_low", "stream_id_high",
         "data_port", "original_response_count", "response_appended", "listener_owned",
-        "generation_owned")]
+        "generation_owned", "generation_activated")]
 
 
 ClaimFn = ctypes.CFUNCTYPE(ctypes.c_int32, ctypes.c_void_p, ctypes.POINTER(ctypes.c_uint32))
@@ -84,9 +84,13 @@ def native_library(tmp_path_factory):
     lib.cl_setup_prepare.argtypes = [ctypes.POINTER(SetupCall), ctypes.POINTER(PreparedTxn),
                                     ctypes.POINTER(Services)]
     lib.cl_setup_prepare.restype = ctypes.c_int32
+    lib.cl_setup_activate.argtypes = [ctypes.POINTER(SetupCall), ctypes.POINTER(PreparedTxn),
+                                      ctypes.POINTER(Services)]
+    lib.cl_setup_activate.restype = ctypes.c_int32
     lib.cl_setup_finish.argtypes = [ctypes.POINTER(SetupCall), ctypes.POINTER(PreparedTxn),
                                     ctypes.c_int32, ctypes.c_int32, ctypes.POINTER(Services)]
     lib.cl_setup_finish.restype = ctypes.c_int32
+    assert ctypes.sizeof(PreparedTxn) == 48
     return lib
 
 
@@ -193,6 +197,8 @@ def test_compiled_host_prepare_listen_ready_serialize_commit_and_rollback(native
     serializer_calls = 1
     client = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     try:
+        assert native.cl_setup_activate(ctypes.byref(call), ctypes.byref(txn),
+                                        ctypes.byref(svc.table)) == 1
         client.connect(("127.0.0.1", response.streams[1].data_port))
         accepted = listener.wait_accepted(timeout=1)
         assert accepted is not None
