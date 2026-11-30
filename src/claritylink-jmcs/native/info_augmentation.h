@@ -50,11 +50,19 @@ typedef struct CLCFAPI {
     void (*release)(CLCFTypeRef value);
 } CLCFAPI;
 
+typedef enum CLInfoAugmentPolicy {
+    CL_INFO_AUGMENT_POLICY_DISABLED = 0,
+    CL_INFO_AUGMENT_POLICY_SYNTHETIC_TYPE111 = 1
+} CLInfoAugmentPolicy;
+
 typedef struct CLDisplayProfile {
     const char *uuid;
     const void *dictionary_key_callbacks;
     const void *dictionary_value_callbacks;
     const void *array_callbacks;
+    /* Zero-initialized profiles are disabled. Synthetic Type111 work requires
+     * an explicit policy value; no runtime-enabled policy is defined. */
+    CLInfoAugmentPolicy augmentation_policy;
 } CLDisplayProfile;
 
 #define CL_INFO_MAX_EXISTING_DISPLAYS 8L
@@ -66,12 +74,16 @@ typedef enum CLInfoAugmentResult {
     CL_INFO_AUGMENT_DUPLICATE_AUXILIARY = 3,
     CL_INFO_AUGMENT_ALLOCATION_FAILED = 4,
     CL_INFO_AUGMENT_APPEND_FAILED = 5,
-    CL_INFO_AUGMENT_DICTIONARY_FAILED = 6
+    CL_INFO_AUGMENT_DICTIONARY_FAILED = 6,
+    CL_INFO_AUGMENT_DISABLED = 7
 } CLInfoAugmentResult;
 
 /* Creates an independent, caller-owned Type111 candidate dictionary.
  * The only wire fields are type=111 and a caller-provided canonical lowercase
  * UUID string. This external-prior-art profile remains unverified for Honda.
+ * Augmentation is disabled for zero-initialized profiles and requires the
+ * explicit CL_INFO_AUGMENT_POLICY_SYNTHETIC_TYPE111 opt-in. This policy only
+ * enables the offline model; it does not represent receiver authorization.
  * The caller must append only after all other prerequisites have succeeded,
  * and only into a container whose exact retaining callback table was verified.
  * The input array must remain immutable for the duration of this call. Counts

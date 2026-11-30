@@ -205,9 +205,11 @@ int main(void) {
     CFDataRef factory_before, augmented_data, factory_after;
     CFErrorRef error = NULL;
     CFPropertyListRef roundtrip;
+    CLDisplayProfile zero_profile = {0};
     CLDisplayProfile profile = {
         candidate_uuid, &kCFTypeDictionaryKeyCallBacks,
-        &kCFTypeDictionaryValueCallBacks, &kCFTypeArrayCallBacks
+        &kCFTypeDictionaryValueCallBacks, &kCFTypeArrayCallBacks,
+        CL_INFO_AUGMENT_POLICY_SYNTHETIC_TYPE111
     };
     void *augmented = NULL, *failed_augmented = NULL;
     CLCFMutableDictionaryRef candidate = NULL;
@@ -226,6 +228,23 @@ int main(void) {
     factory_before = serialize(displays);
     assert(factory_before);
     api_start_created = api_created; api_start_released = api_released;
+
+    profile.augmentation_policy = CL_INFO_AUGMENT_POLICY_DISABLED;
+    status = cl_info_create_type111_candidate(&api, displays, &profile,
+                                               &candidate);
+    assert(status == CL_INFO_AUGMENT_DISABLED && !candidate);
+    status = cl_info_create_type111_candidate(&api, displays, &zero_profile,
+                                               &candidate);
+    assert(status == CL_INFO_AUGMENT_DISABLED && !candidate);
+    status = cl_info_create_augmented_displays(&api, displays, &profile,
+                                                &failed_augmented);
+    assert(status == CL_INFO_AUGMENT_DISABLED && !failed_augmented);
+    assert_api_balanced(api_start_created, api_start_released);
+    profile.augmentation_policy = (CLInfoAugmentPolicy)2;
+    status = cl_info_create_type111_candidate(&api, displays, &profile,
+                                               &candidate);
+    assert(status == CL_INFO_AUGMENT_INVALID_ARGUMENT && !candidate);
+    profile.augmentation_policy = CL_INFO_AUGMENT_POLICY_SYNTHETIC_TYPE111;
 
     created_before = api_created; released_before = api_released;
     status = cl_info_create_augmented_displays(&api, displays, &profile,
