@@ -11,7 +11,9 @@
 - PR #177 repaired native transaction retry handling, ARM Thumb setup, and response-size/ownership coverage.
 - PR #178 consolidated the reviewed native Type111 synthetic transaction and receiver stack. It corrected a short-UUID read boundary and stock-response ownership paths, and removed unsupported claims that fixtures represented a recovered Honda ABI or identifier. The adapter remains synthetic-only.
 - PR #179 recovered the unique opt-in behavior from superseded PR #161. `/info` augmentation is disabled for zero-initialized profiles and requires the explicit synthetic policy.
+- PR #155 was closed after checking its 21 response-delivery tests against main: every test is present, with further state and ownership coverage, in PR #177. Its two clean worktrees and remote topic ref were retired; the local branch remains as a recovery reference.
 - Superseded PRs #145, #152, #153, #173, #174, and #175 were closed after their useful, reviewed public-safe work was incorporated or superseded. Their clean campaign worktrees and topic refs were retired after preservation was verified. PR #161's unique opt-in change was carried forward in #179.
+- PRs #119 and #172 were closed because their root diagnostic paths conflict with current repository authorization; the current bounded C-P path does not permit root. Their clean worktrees and local branches were preserved. No Honda or vehicle operation was performed.
 
 ## Verification and reviews
 
