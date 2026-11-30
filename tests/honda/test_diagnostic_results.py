@@ -28,6 +28,9 @@ def test_timeout_transport_and_empty_are_not_reported_as_success():
     assert diagnostics.classify_result(timed_out=True) == "TIMEOUT"
     assert diagnostics.classify_result(host_status="ADB_TRANSPORT_FAILURE") == "ADB_TRANSPORT_FAILURE"
     assert diagnostics.classify_result() == "EMPTY_OR_NOT_INITIALIZED"
+    assert diagnostics.classify_result(exit_status=7) == "REMOTE_COMMAND_EXIT_NONZERO"
+    assert diagnostics.classify_result(host_status="COMMAND_UNAVAILABLE") == "MISSING_EXECUTABLE"
+    assert diagnostics.classify_result(host_status="PERMISSION_DENIED") == "PERMISSION_DENIED"
 
 
 def test_report_is_sanitized_and_keeps_operation_specific_classification():
@@ -58,3 +61,18 @@ def test_cli_reads_fixture_and_creates_private_output(tmp_path):
     assert report.stat().st_mode & 0o777 == 0o600
     assert json.loads(report.read_text())["results"][0]["classification"] == \
         "DIAGNOSTIC_INTERFACE_MISSING"
+
+
+def test_capture_analyzer_preserves_safe_status_and_omits_raw_material():
+    capture = {
+        "schema": "claritylink-car-test-29-capture-v1", "experiment": "CL-T111-CAR-TEST-29",
+        "session_status": "COLLECTED_REVIEW_REQUIRED", "root_used": False,
+        "connection_phases": {"target_identity": {"installed_analysis_artifact_applicable": False}},
+        "results": [{"phase": "baseline", "operation": "dumpsys",
+                     "classification": "PERMISSION_DENIED", "exit_status": 0,
+                     "stdout": "secret destination title", "stdout_sha256": "a" * 64}],
+    }
+    analyzed = diagnostics.summarize_capture(capture)
+    assert analyzed["installed_analysis_artifact_applicable"] is False
+    assert analyzed["results"][0]["exit_status"] == 0
+    assert "secret destination title" not in str(analyzed)
