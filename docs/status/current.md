@@ -1,5 +1,15 @@
 # CL-MASTER-01 current status — 2026-10-30
 
+## Repository consolidation update — 2026-11-30
+
+The consolidation campaign integrated public-safe offline work through PRs [#176](https://github.com/bmreyes25/ClarityLink/pull/176), [#177](https://github.com/bmreyes25/ClarityLink/pull/177), [#178](https://github.com/bmreyes25/ClarityLink/pull/178), and [#179](https://github.com/bmreyes25/ClarityLink/pull/179). PR #178 is a synthetic-only native Type111 transaction/receiver prototype; PR #179 adds explicit opt-in for its `/info` augmentation, disabled by default. These changes establish no Honda receiver ABI, Honda Type111 behavior, or vehicle compatibility. `HONDA_TYPE111_NOT_PROVEN`, `VEHICLE_DEPLOYMENT_NOT_AUTHORIZED`, and `safeForHonda() == false` remain in force.
+
+The listener-reservation regression set and Unicorn native harness were rerun on the pre-consolidation main baseline: 98 tests plus four subtests passed, with no listener failure or Unicorn crash reproduced. The later full offline suite passed on the native-stack and opt-in candidates (2,753 passed, 33 skipped, 65 subtests); hosted Offline CI, CodeQL, and protected safety checks passed on PR #179. ECC review was unavailable; separate code and security reviews were recorded for the synthetic changes, and those are not human safety certification.
+
+The dependent CL-T111-LAB-03 / CL-R12 API 17 PR chain remains unmerged. Its latest workload A/B candidate improved over baseline (16.160 vs 13.333 FPS; 59.206 vs 84.839 ms p95 latency; 0.461 vs 0.556 dropped-frame fraction) but failed the unchanged 27 FPS, 50 ms, and 0.10 gates. Preserve those negative results and the chain's source/worktrees until its performance and integration gates pass or a reviewed decision makes the work moot. Do not lower the thresholds. No private Honda evidence or dirty owner worktree was published or cleaned up.
+
+See the [CL-REPO-CONSOLIDATION-19 report](../../step-reports/51-cl-repo-consolidation-19.md) for the merge, verification, PR, and preservation record.
+
 ## C-P single-owner policy amendment — proposed 2026-10-30
 
 Policy implementation branch was started from fetched `origin/main` at `46039d90922e7bbe60c92aaa441d0ae8360e457e`.

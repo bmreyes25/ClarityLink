@@ -8,6 +8,8 @@ See [R7C3 report](43t1-r7c3-final-android-integration-closure.md): test-only JNI
 
 ## Current / latest milestones
 
+- [CL-REPO-CONSOLIDATION-19 — repository consolidation](51-cl-repo-consolidation-19.md) — public-safe Type111 synthetic work consolidated; `safeForHonda() == false`; dependent API17 lab performance gates remain open.
+
 - [CL-T111 offline transaction and response-delivery model](47-mhi2-source-comparison-and-offline-type111-experiment.md) — synthetic native transaction and delivery-model evidence only; Honda Type111 integration remains **NOT PROVEN / NO-GO** and `safeForHonda() == false`.
 
 - [CL-HONDA-RUNTIME-EVIDENCE-20261030 — offline campaign preparation](44a-honda-runtime-diagnostic-campaign-preparation.md) — existing evidence reconciled; endpoint joins and privacy-preserving log summaries prepared; Honda session remains unauthorized; the human phase controller exists, but a fixed campaign capture profile, qualified safety review, and separate owner approval are still outstanding.
