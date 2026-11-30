@@ -59,6 +59,9 @@ See [R7C3 report](43t1-r7c3-final-android-integration-closure.md): test-only JNI
 
 # Step reports
 
+- [CL-54b native INFO prototype](49-cl-54b-native-info-prototype.md) — offline CoreFoundation `/info` augmentation prototype; synthetic tests only, no Honda binding.
+- [CL-54 receiver compatibility authority](cl-54-receiver-compatibility-authority.md) — offline compatibility boundary review; receiver capability remains unproven and live use unauthorized.
+
 - [43T1 staged prototype discipline rules v2](43t1-rules-v2-staged-prototype-discipline.md) — governance update; no car experiment authorized
 
 This index preserves the engineering chronology and negative results. For current status, use [PROJECT_STATE.md](../PROJECT_STATE.md), [NEXT_ACTION.md](../NEXT_ACTION.md), and [ROADMAP.md](../ROADMAP.md). Reports state what was known at the time and are not silently updated to match later conclusions.
