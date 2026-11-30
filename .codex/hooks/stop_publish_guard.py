@@ -13,7 +13,17 @@ try:
         event = json.loads(sys.stdin.read() or "{}")
     except Exception:
         event = {}
-    root = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True, timeout=1).stdout.strip()
+    # Codex supplies the active task directory in the hook event. The shell
+    # command that starts this script may have been resolved from a different
+    # checkout, so prefer the event workspace and derive all checks from it.
+    task_cwd = event.get("cwd")
+    if task_cwd:
+        located = subprocess.run(["git", "-C", task_cwd, "rev-parse", "--show-toplevel"],
+                                 capture_output=True, text=True, timeout=1)
+        root = located.stdout.strip() if located.returncode == 0 else ""
+    else:
+        root = subprocess.run(["git", "rev-parse", "--show-toplevel"],
+                              capture_output=True, text=True, timeout=1).stdout.strip()
     if not root:
         respond({})
         raise SystemExit(0)
