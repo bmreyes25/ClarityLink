@@ -1,0 +1,60 @@
+import sys
+import json
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools" / "honda-readonly-preflight"))
+import diagnostic_results as diagnostics  # noqa: E402
+
+
+@pytest.mark.parametrize(("text", "expected"), [
+    ("/system/bin/sh: logcat: not found", "MISSING_EXECUTABLE"),
+    ("logcat: invalid option -- t", "UNSUPPORTED_COMMAND_SYNTAX"),
+    ("Can't find service: display", "DIAGNOSTIC_INTERFACE_MISSING"),
+    ("receiver is not running", "PROCESS_NOT_INITIALIZED"),
+    ("Function not implemented", "UNSUPPORTED_KERNEL_FUNCTIONALITY"),
+    ("Permission denied", "PERMISSION_DENIED"),
+    ("vendor policy denied diagnostic", "VENDOR_ACCESS_RESTRICTION"),
+    ("Read-only file system", "FILESYSTEM_RESTRICTION"),
+    ('avc: denied { read } for path="/proc/42/maps"', "SELINUX_DENIAL"),
+])
+def test_failure_classification(text, expected):
+    assert diagnostics.classify_result(text) == expected
+
+
+def test_timeout_transport_and_empty_are_not_reported_as_success():
+    assert diagnostics.classify_result(timed_out=True) == "TIMEOUT"
+    assert diagnostics.classify_result(host_status="ADB_TRANSPORT_FAILURE") == "ADB_TRANSPORT_FAILURE"
+    assert diagnostics.classify_result() == "EMPTY_OR_NOT_INITIALIZED"
+
+
+def test_report_is_sanitized_and_keeps_operation_specific_classification():
+    result = diagnostics.analyze_records([
+        {"operation": "dumpsys display", "stdout": "Can't find service: display"},
+        {"operation": "id", "stdout": "uid=2000(shell) gid=2000(shell)"},
+    ])
+    assert result["results"] == [
+        {"operation": "dumpsys display", "classification": "DIAGNOSTIC_INTERFACE_MISSING"},
+        {"operation": "id", "classification": "SUCCESS_OR_UNRECOGNIZED_TARGET_OUTPUT"},
+    ]
+    assert "stdout" not in str(result)
+
+
+def test_record_and_output_bounds_fail_closed():
+    with pytest.raises(ValueError, match="invalid operation"):
+        diagnostics.analyze_records([{"operation": "", "stdout": "x"}])
+    with pytest.raises(ValueError, match="1 MB"):
+        diagnostics.analyze_records([{"operation": "logcat", "stdout": "x" * 1_000_001}])
+
+
+def test_cli_reads_fixture_and_creates_private_output(tmp_path):
+    fixture = tmp_path / "fixture.json"
+    fixture.write_text(json.dumps([{"operation": "dumpsys display",
+                                    "stdout": "Can't find service: display"}]))
+    report = tmp_path / "report.json"
+    assert diagnostics.main([str(fixture), "--output", str(report)]) == 0
+    assert report.stat().st_mode & 0o777 == 0o600
+    assert json.loads(report.read_text())["results"][0]["classification"] == \
+        "DIAGNOSTIC_INTERFACE_MISSING"
