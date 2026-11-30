@@ -174,6 +174,34 @@ def test_readiness_gate_prevents_all_target_commands(tmp_path):
     assert capture["session_status"] == "NOT_READY"
 
 
+@pytest.mark.parametrize("operation", ["property", "hash-jmcs"])
+def test_identity_timeout_or_disconnect_aborts_before_diagnostic_phases(tmp_path, operation):
+    key = (operation, ("ro.build.display.id",) if operation == "property" else ())
+    reader = FakeReader(overrides={key: (124, b"", b"", "timeout")})
+    answers = iter(["YES", "YES"])
+    status, capture, _path, _collector, _output = run_session(tmp_path, reader, answers=answers)
+    assert status == "IDENTITY_STOP"
+    assert capture["session_status"] == "IDENTITY_STOP"
+    assert not any(row["phase"] in {"baseline", "connected", "restoration"}
+                   for row in capture["results"])
+    assert sum(1 for call in reader.calls if call[:2] == key) == 1
+
+
+def test_disconnect_during_connected_collection_stops_without_restoration_commands(tmp_path):
+    reader = FakeReader(overrides={
+        ("logcat", ()): [
+            (0, b"baseline log\n", b"", "success"),
+            (1, b"", b"device offline\n", "transport_failure"),
+        ],
+    })
+    answers = iter(["YES", "YES", "CONNECTED"])
+    status, capture, _path, _collector, _output = run_session(tmp_path, reader, answers=answers)
+    assert status == "SAFE_ABORT"
+    assert capture["session_status"] == "SAFE_ABORT"
+    assert not any(row["phase"] == "restoration" for row in capture["results"])
+    assert sum(1 for call in reader.calls if call[:2] == ("logcat", ())) == 2
+
+
 def test_host_hash_fallback_is_fixed_and_ephemeral(tmp_path, monkeypatch):
     reader = FakeReader(overrides={
         ("hash-jmcs", ()): (127, b"/system/bin/sh: /system/xbin/busybox: not found\n", b"", "command_unavailable"),

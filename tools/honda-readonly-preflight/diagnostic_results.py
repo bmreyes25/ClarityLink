@@ -8,6 +8,8 @@ import os
 import re
 from pathlib import Path
 
+from parsers import validate_diagnostic_log_summary
+
 
 RULES = (
     ("TARGET_PATH_UNAVAILABLE", re.compile(r"no such file or directory|remote object .* does not exist|path .* does not exist", re.I)),
@@ -89,35 +91,159 @@ def summarize_capture(capture: dict) -> dict:
     """Create a safe owner report from a CL-T111-CAR-TEST-29 capture."""
     if capture.get("schema") != "claritylink-car-test-29-capture-v1":
         raise ValueError("unsupported capture schema")
+    if capture.get("experiment") != "CL-T111-CAR-TEST-29":
+        raise ValueError("capture experiment does not match")
+    statuses = {"INCOMPLETE", "NOT_AUTHORIZED", "NOT_READY", "IDENTITY_STOP",
+                "SAFE_ABORT", "RESTORATION_UNCONFIRMED", "COLLECTED_REVIEW_REQUIRED"}
+    if not isinstance(capture.get("session_status"), str) or capture["session_status"] not in statuses:
+        raise ValueError("capture has an unknown session status")
+    if not isinstance(capture.get("root_used"), bool):
+        raise ValueError("capture root_used must be boolean")
     rows = capture.get("results")
     if not isinstance(rows, list):
         raise ValueError("capture results must be a list")
     safe_rows = []
+    phases = {"identity", "baseline", "connected", "restoration"}
+    operations = {"property", "id", "hash-jmcs", "fixed_adb_pull_jmcs_then_host_sha256",
+                  "ps", "logcat", "dumpsys"}
+    classifications = {
+        "SUCCESS", "SUCCESS_OR_UNRECOGNIZED_TARGET_OUTPUT", "EMPTY_OR_NOT_INITIALIZED",
+        "MISSING_EXECUTABLE", "UNSUPPORTED_COMMAND_SYNTAX", "DIAGNOSTIC_INTERFACE_MISSING",
+        "PROCESS_NOT_INITIALIZED", "PERMISSION_DENIED", "UNSUPPORTED_KERNEL_FUNCTIONALITY",
+        "VENDOR_ACCESS_RESTRICTION", "FILESYSTEM_RESTRICTION", "SELINUX_DENIAL",
+        "ADB_TRANSPORT_FAILURE", "TIMEOUT", "OUTPUT_LIMIT", "SESSION_OUTPUT_LIMIT",
+        "PROCESS_IDENTITY_CHANGE", "REMOTE_COMMAND_FAILURE", "REMOTE_COMMAND_EXIT_NONZERO",
+        "TARGET_PATH_UNAVAILABLE", "NOT_RETRIED_PRIOR_DENIAL", "IDENTITY_MISMATCH",
+        "UNEXPECTED_PRIVILEGE_OR_IDENTITY",
+    }
+    marker_names = {"jmcs", "carplayservice", "externaldisplay", "navigation",
+                    "displayid", "display 1", "surfaceflinger", "type110", "type111",
+                    "accepted feature", "capability", "started service", "connection"}
+    pair_labels = ("jmcs", "carplayservice", "externaldisplay", "navigation",
+                   "type110", "type111", "displayid", "accepted feature")
+    valid_pairs = {f"{left}+{right}" for i, left in enumerate(pair_labels)
+                   for right in pair_labels[i + 1:]}
+
+    def bounded_counts(value: object, allowed: set[str]) -> dict[str, int]:
+        if not isinstance(value, dict):
+            raise ValueError("capture marker counts must be an object")
+        safe: dict[str, int] = {}
+        for key, count in value.items():
+            if key not in allowed or not isinstance(count, int) or isinstance(count, bool) \
+                    or not 0 <= count <= 1_048_576:
+                raise ValueError("capture marker counts contain an invalid value")
+            safe[key] = count
+        return safe
+
     for index, row in enumerate(rows):
         if not isinstance(row, dict):
             raise ValueError(f"capture result {index} is not an object")
         operation, phase, classification = (row.get("operation"), row.get("phase"),
                                             row.get("classification"))
-        if not all(isinstance(value, str) and value for value in
-                   (operation, phase, classification)):
-            raise ValueError(f"capture result {index} has invalid summary fields")
-        safe_rows.append({key: row[key] for key in (
-            "phase", "operation", "arguments", "exit_status", "classification",
-            "stdout_bytes", "stdout_sha256", "stderr_bytes", "stderr_sha256",
-            "jmcs_sha256", "jmcs_hash_match", "jmcs_process_count", "jmcs_pid",
-            "diagnostic_summary", "marker_counts", "same_line_marker_cooccurrence",
-            "interpretation_limit") if key in row})
-    identity = capture.get("connection_phases", {}).get("target_identity", {})
+        if (not isinstance(phase, str) or not isinstance(operation, str)
+                or not isinstance(classification, str)
+                or phase not in phases or operation not in operations
+                or classification not in classifications):
+            raise ValueError(f"capture result {index} has an unknown fixed-profile field")
+        arguments = row.get("arguments", [])
+        allowed_arguments = {
+            "property": {"ro.build.version.release", "ro.build.version.sdk", "ro.product.model",
+                         "ro.product.device", "ro.product.board", "ro.hardware",
+                         "ro.build.display.id", "ro.build.id"},
+            "dumpsys": {"window", "activity services"},
+            "fixed_adb_pull_jmcs_then_host_sha256": {"/system/bin/jmcs"},
+        }
+        if not isinstance(arguments, list) or not all(isinstance(arg, str) for arg in arguments):
+            raise ValueError(f"capture result {index} has invalid arguments")
+        if operation == "property":
+            valid_arguments = len(arguments) == 1 and arguments[0] in allowed_arguments[operation]
+        elif operation == "dumpsys":
+            valid_arguments = arguments in (["window"], ["activity", "services"])
+        elif operation == "fixed_adb_pull_jmcs_then_host_sha256":
+            valid_arguments = arguments == ["/system/bin/jmcs"]
+        else:
+            valid_arguments = arguments == []
+        if not valid_arguments:
+            raise ValueError(f"capture result {index} is outside the fixed operation scope")
+        safe = {"phase": phase, "operation": operation, "arguments": arguments,
+                "classification": classification}
+        exit_status = row.get("exit_status")
+        if exit_status is not None:
+            if not isinstance(exit_status, int) or isinstance(exit_status, bool) or not -255 <= exit_status <= 255:
+                raise ValueError("capture exit status is invalid")
+            safe["exit_status"] = exit_status
+        for field, limit in (("stdout_bytes", 1_048_576), ("stderr_bytes", 1_048_576)):
+            value = row.get(field)
+            if value is not None:
+                if not isinstance(value, int) or isinstance(value, bool) or not 0 <= value <= limit:
+                    raise ValueError(f"capture {field} is outside its bound")
+                safe[field] = value
+        for field in ("stdout_sha256", "stderr_sha256", "jmcs_sha256"):
+            value = row.get(field)
+            if value is not None:
+                if not isinstance(value, str) or not re.fullmatch(r"[0-9a-f]{64}", value):
+                    raise ValueError(f"capture {field} is invalid")
+                safe[field] = value
+        for field in ("jmcs_hash_match",):
+            if field in row:
+                if not isinstance(row[field], bool):
+                    raise ValueError(f"capture {field} must be boolean")
+                safe[field] = row[field]
+        for field in ("jmcs_process_count", "jmcs_pid"):
+            if field in row:
+                value = row[field]
+                maximum = 100_000 if field == "jmcs_process_count" else 2_147_483_647
+                if value is not None and (not isinstance(value, int) or isinstance(value, bool)
+                                          or not 0 <= value <= maximum):
+                    raise ValueError(f"capture {field} is invalid")
+                safe[field] = value
+        if "diagnostic_summary" in row:
+            safe["diagnostic_summary"] = validate_diagnostic_log_summary(row["diagnostic_summary"])
+        if "marker_counts" in row:
+            safe["marker_counts"] = bounded_counts(row["marker_counts"], marker_names)
+        if "same_line_marker_cooccurrence" in row:
+            safe["same_line_marker_cooccurrence"] = bounded_counts(
+                row["same_line_marker_cooccurrence"], valid_pairs)
+        # These texts are generated by the profile, not copied from a capture.
+        if operation == "logcat":
+            safe["interpretation_limit"] = (
+                "log markers only; no marker establishes protocol negotiation or phone capability")
+        elif operation == "dumpsys":
+            safe["interpretation_limit"] = (
+                "marker counts do not prove display ownership, accepted capability, or Type111 admission")
+        safe_rows.append(safe)
+    phases_raw = capture.get("connection_phases", {})
+    identity = phases_raw.get("target_identity", {}) if isinstance(phases_raw, dict) else {}
+    if not isinstance(identity, dict):
+        raise ValueError("capture identity summary must be an object")
+    identity_result = {}
+    for field in ("software_build_match", "receiver_artifact_match",
+                  "installed_analysis_artifact_applicable"):
+        value = identity.get(field)
+        if value is not None and not isinstance(value, bool):
+            raise ValueError(f"capture {field} must be boolean or null")
+        identity_result[field] = value
+    pid_lifecycle = {"snapshots": {}}
+    source_lifecycle = capture.get("pid_lifecycle", {})
+    source_snapshots = source_lifecycle.get("snapshots", {}) if isinstance(source_lifecycle, dict) else {}
+    for phase in ("baseline", "connected", "restoration"):
+        source = source_snapshots.get(phase, {}) if isinstance(source_snapshots, dict) else {}
+        count, pid = (source.get("count"), source.get("pid")) if isinstance(source, dict) else (None, None)
+        if count is not None and (not isinstance(count, int) or isinstance(count, bool) or not 0 <= count <= 100_000):
+            count = None
+        if pid is not None and (not isinstance(pid, int) or isinstance(pid, bool) or not 0 < pid <= 2_147_483_647):
+            pid = None
+        pid_lifecycle["snapshots"][phase] = {"count": count, "pid": pid}
+    pid_lifecycle["interpretation"] = (
+        "PID/count changes are process-list observations only; they do not establish stream ownership or receiver lifecycle semantics")
     return {
         "schema": "claritylink-diagnostic-classification-v1",
-        "experiment": capture.get("experiment"),
+        "experiment": "CL-T111-CAR-TEST-29",
         "session_status": capture.get("session_status"),
-        "software_build_match": identity.get("software_build_match"),
-        "receiver_artifact_match": identity.get("receiver_artifact_match"),
-        "installed_analysis_artifact_applicable": identity.get("installed_analysis_artifact_applicable"),
-        "root_used": capture.get("root_used"),
-        "pid_lifecycle": capture.get("pid_lifecycle"),
-        "stop_reason": capture.get("stop_reason"),
+        **identity_result,
+        "root_used": capture["root_used"],
+        "pid_lifecycle": pid_lifecycle,
+        "stop_reason_present": bool(capture.get("stop_reason")),
         "results": safe_rows,
         "limits": [
             "bounded logs and display markers do not prove accepted capability, Type111 admission, or authentication authority",

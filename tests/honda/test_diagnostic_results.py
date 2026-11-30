@@ -68,7 +68,7 @@ def test_capture_analyzer_preserves_safe_status_and_omits_raw_material():
         "schema": "claritylink-car-test-29-capture-v1", "experiment": "CL-T111-CAR-TEST-29",
         "session_status": "COLLECTED_REVIEW_REQUIRED", "root_used": False,
         "connection_phases": {"target_identity": {"installed_analysis_artifact_applicable": False}},
-        "results": [{"phase": "baseline", "operation": "dumpsys",
+        "results": [{"phase": "baseline", "operation": "dumpsys", "arguments": ["window"],
                      "classification": "PERMISSION_DENIED", "exit_status": 0,
                      "stdout": "secret destination title", "stdout_sha256": "a" * 64}],
     }
@@ -76,3 +76,20 @@ def test_capture_analyzer_preserves_safe_status_and_omits_raw_material():
     assert analyzed["installed_analysis_artifact_applicable"] is False
     assert analyzed["results"][0]["exit_status"] == 0
     assert "secret destination title" not in str(analyzed)
+
+
+def test_capture_analyzer_rejects_nested_text_smuggling():
+    capture = {
+        "schema": "claritylink-car-test-29-capture-v1", "experiment": "CL-T111-CAR-TEST-29",
+        "session_status": "COLLECTED_REVIEW_REQUIRED", "root_used": False,
+        "connection_phases": {}, "stop_reason": "private host path /Users/alice/Documents/secret",
+        "results": [{"phase": "connected", "operation": "dumpsys", "arguments": ["window"],
+                     "classification": "SUCCESS_OR_UNRECOGNIZED_TARGET_OUTPUT",
+                     "marker_counts": {"window title: private route name": 1}}],
+    }
+    with pytest.raises(ValueError, match="marker counts"):
+        diagnostics.summarize_capture(capture)
+    capture["results"][0].pop("marker_counts")
+    report = diagnostics.summarize_capture(capture)
+    assert "private host path" not in str(report)
+    assert report["stop_reason_present"] is True

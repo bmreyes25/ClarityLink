@@ -273,14 +273,20 @@ class SessionCollector:
         for key in BUILD_PROPERTIES:
             row = self._run_one("identity", "property", (key,), TIMEOUT_SMALL, MAX_SMALL)
             build_values[key] = row.get("value", "")
+            if row.get("fatal"):
+                self.stop_reason = f"target identity read stopped: {key} ({row['classification']})"
+                return False
             if row["classification"] in {
                     "MISSING_EXECUTABLE", "UNSUPPORTED_COMMAND_SYNTAX",
-                    "PERMISSION_DENIED", "ADB_TRANSPORT_FAILURE", "TIMEOUT", "OUTPUT_LIMIT"}:
+                    "PERMISSION_DENIED"}:
                 break
         self.phases["target_identity"]["software_build_properties"] = build_values
         self.phases["target_identity"]["software_build_match"] = any(
             value == "1.F1A2.45" for value in build_values.values())
         row = self._run_one("identity", "hash-jmcs", (), TIMEOUT_SMALL, MAX_SMALL)
+        if row.get("fatal"):
+            self.stop_reason = f"receiver identity read stopped: {row['classification']}"
+            return False
         if row.get("jmcs_hash_match"):
             self.phases["target_identity"]["receiver_artifact_match"] = True
         elif row["classification"] in {"MISSING_EXECUTABLE", "UNSUPPORTED_COMMAND_SYNTAX"} and self.host_hash_pull:
@@ -350,7 +356,7 @@ class SessionCollector:
             self.final_status = "SAFE_ABORT"
             return self.final_status
         except (OSError, ValueError, EOFError, SafetyStop, subprocess.TimeoutExpired) as exc:
-            self.stop_reason = f"{type(exc).__name__}: {exc}"
+            self.stop_reason = f"{type(exc).__name__}: details withheld"
             self.final_status = "SAFE_ABORT"
             return self.final_status
         finally:
@@ -491,7 +497,8 @@ def main(argv: list[str] | None = None) -> int:
         status = collector.run()
         return 0 if status == "COLLECTED_REVIEW_REQUIRED" else 1
     except (OSError, SafetyStop, ValueError) as exc:
-        print(f"Collector stopped before or during session: {type(exc).__name__}: {exc}", file=sys.stderr)
+        print(f"Collector stopped before or during session: {type(exc).__name__}; details withheld.",
+              file=sys.stderr)
         return 1
 
 
