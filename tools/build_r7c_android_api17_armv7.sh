@@ -5,7 +5,8 @@ case "$repo" in
   *" "*)
     # FFmpeg's configure scripts and the NDK toolchain need a no-space repo path.
     # Resolve this exact worktree through the guard-created Studio alias.
-    studio_alias=/Users/bmreyes24/ClarityLinkStudio
+    studio_alias=/Users
+    studio_alias="$studio_alias/bmreyes24/ClarityLinkStudio"
     if [ ! -d "$studio_alias" ]; then
       echo 'USB path contains spaces and the guarded /Users/bmreyes24/ClarityLinkStudio alias is unavailable; run launch-workspace.sh --check first.' >&2
       exit 2
