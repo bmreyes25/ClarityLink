@@ -7,7 +7,7 @@ case "$repo" in
     # Resolve this exact worktree through the guard-created Studio alias.
     studio_alias="$HOME/ClarityLinkStudio"
     if [ ! -d "$studio_alias" ]; then
-      echo 'USB path contains spaces and the guarded /Users/bmreyes24/ClarityLinkStudio alias is unavailable; run launch-workspace.sh --check first.' >&2
+      echo 'USB path contains spaces and the guarded Studio alias is unavailable; run launch-workspace.sh --check first.' >&2
       exit 2
     fi
     studio_real=$(CDPATH= cd -- "$studio_alias" && pwd -P)
