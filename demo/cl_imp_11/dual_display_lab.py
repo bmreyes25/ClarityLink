@@ -87,29 +87,21 @@ def _profile() -> InfoProfile:
     )
 
 
-class MockDelegatedReplayTransport:
+class MockDelegatedReplayTransport(ReplaySessionTransport):
     """Replay control transport with a separate mock stock-first SETUP seam."""
 
     authenticated = False
 
-    def __init__(self, replay: ReplaySessionTransport,
+    def __init__(self, handoff: SessionHandoff, requests: list[ControlRequest],
                  delegation: StockFirstType111Delegator) -> None:
-        self.replay = replay
+        super().__init__(handoff, requests)
         self.delegation = delegation
         self.delegation_result = None
-        self._closed = False
-
-    @property
-    def generation(self) -> int:
-        return self.replay.generation
-
-    @property
-    def session_identifier(self) -> str:
-        return self.replay.session_identifier
 
     def read_request(self, timeout: float):
-        request = self.replay.read_request(timeout)
-        if request.method == "SETUP" and request.path == "/session":
+        request = super().read_request(timeout)
+        if (request.method == "SETUP" and request.path == "/session" and
+                isinstance(request.body, dict) and "streams" in request.body):
             self.delegation_result = self.delegation.handle_setup(
                 request.generation, request.body, lambda _candidate: SerializerResult(0xC8, 0))
             if not (self.delegation_result.secondary_committed and
@@ -120,15 +112,11 @@ class MockDelegatedReplayTransport:
     def write_response(self, response: ControlResponse) -> None:
         if self._closed:
             raise RuntimeError("mock_transport_closed")
-        if response.status == 200 and self.delegation_result is not None:
+        if (response.status == 200 and self.delegation_result is not None and
+                isinstance(response.body, dict) and "streams" in response.body):
             streams = response.body.get("streams", ())
             if {item.get("type") for item in streams if isinstance(item, dict)} != {110, 111}:
                 raise RuntimeError("runtime_dual_stream_setup_missing")
-        self.replay.write_response(response)
-
-    def close(self) -> None:
-        self._closed = True
-        self.replay.close()
 
 
 def _mock_delegation(generation: int) -> StockFirstType111Delegator:
@@ -279,11 +267,12 @@ def _profile_transport(generation: int, delegation: StockFirstType111Delegator,
     handoff = SessionHandoff(f"cl-imp-11-synthetic-{generation}", generation,
                              SessionOrigin.SANITIZED_REPLAY, "CL-IMP-11-MODEL_ONLY",
                              object())
-    replay = ReplaySessionTransport(handoff, [
+    requests = [
+        ControlRequest("SETUP", "/session", {"features": ["altScreen"]}, generation),
         ControlRequest("GET", "/info", {}, generation),
         ControlRequest("SETUP", "/session", {"streams": streams}, generation),
-    ])
-    return MockDelegatedReplayTransport(replay, delegation)
+    ]
+    return MockDelegatedReplayTransport(handoff, requests, delegation)
 
 
 def _start_runtime(receiver: Receiver, primary: PrimaryLabOutput,
@@ -298,7 +287,7 @@ def _start_runtime(receiver: Receiver, primary: PrimaryLabOutput,
         ReplayAuthenticationProvider(SessionHandoff(
             f"cl-imp-11-synthetic-{generation}", generation, SessionOrigin.SANITIZED_REPLAY,
             "CL-IMP-11-MODEL_ONLY", transport)),
-        receiver, _profile(), allow_replay=True,
+        receiver, _profile(), allow_replay=True, implemented_features=("altScreen",),
     )
     # Replay handoff transport must be a separate opaque token; the transport itself
     # is supplied explicitly to ReceiverSession as its replay control channel.
@@ -306,7 +295,7 @@ def _start_runtime(receiver: Receiver, primary: PrimaryLabOutput,
     active_generation = runtime.start(transport)
     if active_generation != generation:
         raise RuntimeError("unexpected_runtime_generation")
-    if runtime.handle_control_once().status != 200 or runtime.handle_control_once().status != 200:
+    if any(runtime.handle_control_once().status != 200 for _ in range(3)):
         raise RuntimeError("synthetic_control_exchange_failed")
     if (transport.delegation_result is None or
             not transport.delegation_result.primary_preserved or

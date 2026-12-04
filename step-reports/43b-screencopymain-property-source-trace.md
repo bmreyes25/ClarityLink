@@ -44,7 +44,7 @@ Detailed keys, source kind, evidence addresses, and confidence are in [the prope
 - Physical dimensions: Screen properties sourced from `g_screen_width`/`g_screen_height`; keys are `System/Display/WIDTH_MILLIMETER` and `HEIGHT_MILLIMETER`. These are config sources, not recovered live values.
 - `features`: read from the Screen property seeded through `g_screen_features`; screen feature initialization reads `TOUCH_MODE` and applies bit updates. Exact advertised value and bit meaning are unresolved.
 - `edid`: copied object property; backing bytes/object source not resolved.
-- `uuid`: numeric CF value in this descriptor; `ScreenCreate` has a 16-byte UUID local and a generated/default path, but the exact advertised source and stability are unresolved.
+- `uuid`: copied object value in this descriptor; private CL-61 evidence observed CFString on the initialized default profile only. Production representation, source, and stability remain unresolved.
 
 ## Role, UUID, features, and EDID
 

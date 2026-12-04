@@ -26,7 +26,7 @@ AirPlayCopyServerInfo (0x282cd4)
  -> returned CFDictionaryRef
 ```
 
-The property callback creates a mutable array and calls `ScreenCopyMain()` once to append one descriptor. The descriptor fields recovered from the exact matching jmcs binary are `edid`, `features`, `maxFPS`, physical/pixel dimensions, and numeric `uuid`. See [descriptor recovery](honda-copy-displays-info.md) and the [Step 43A Type111 differential](honda-info-type111-differential.md).
+The property callback creates a mutable array and calls `ScreenCopyMain()` once to append one descriptor. The descriptor fields recovered from the exact matching jmcs binary are `edid`, `features`, `maxFPS`, physical/pixel dimensions, and copied-object `uuid`; CL-61 observed CFString on the initialized default profile only. Production representation remains unknown. See [descriptor recovery](honda-copy-displays-info.md) and the [Step 43A Type111 differential](honda-info-type111-differential.md).
 
 ## Step 31 historical note
 
