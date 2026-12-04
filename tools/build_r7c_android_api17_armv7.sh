@@ -1,6 +1,34 @@
 #!/bin/sh
 set -eu
 repo=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+case "$repo" in
+  *" "*)
+    # FFmpeg's configure scripts and the NDK toolchain need a no-space repo path.
+    # Resolve this exact worktree through the guard-created Studio alias.
+    studio_alias=/Users/bmreyes24/ClarityLinkStudio
+    if [ ! -d "$studio_alias" ]; then
+      echo 'USB path contains spaces and the guarded /Users/bmreyes24/ClarityLinkStudio alias is unavailable; run launch-workspace.sh --check first.' >&2
+      exit 2
+    fi
+    studio_real=$(CDPATH= cd -- "$studio_alias" && pwd -P)
+    case "$repo" in
+      "$studio_real"/worktrees/*)
+        repo_real=$(CDPATH= cd -- "$repo" && pwd -P)
+        suffix=${repo#"$studio_real"/}
+        repo_alias="$studio_alias/$suffix"
+        if [ ! -d "$repo_alias" ] || [ "$(CDPATH= cd -- "$repo_alias" && pwd -P)" != "$repo_real" ]; then
+          echo 'USB worktree cannot be resolved through the guarded no-space Studio alias.' >&2
+          exit 2
+        fi
+        repo=$repo_alias
+        ;;
+      *)
+        echo 'USB path contains spaces outside the supported Studio worktrees; run the build from a worktree opened through the guarded no-space alias.' >&2
+        exit 2
+        ;;
+    esac
+    ;;
+esac
 if [ -z "${ANDROID_NDK_HOME:-}" ]; then
   echo 'Set ANDROID_NDK_HOME to Android NDK r23c (23.2.8568313).' >&2
   exit 2
@@ -24,8 +52,7 @@ archive="$cache/ffmpeg-6.1.6.tar.xz"
 if [ ! -f "$archive" ]; then curl -L --fail --retry 3 https://ffmpeg.org/releases/ffmpeg-6.1.6.tar.xz -o "$archive"; fi
 echo 'd4fcb164028dd3beee5d92c0ac72e46aac6973c75ea12dc14de07bf8f407370a  '"$archive" | shasum -a 256 -c -
 if [ ! -d "$src" ]; then
-  tar -xJf "$archive" -C "$repo/build/r7b"
-  mv "$repo/build/r7b/ffmpeg-6.1.6" "$src"
+  sh "$repo/tools/extract_r7c_ffmpeg_source.sh" "$repo" "$archive" "$src"
 fi
 if [ ! -f "$out/ffmpeg/lib/libavcodec.a" ] || [ ! -f "$out/ffmpeg/lib/libavutil.a" ] || [ ! -f "$out/ffmpeg/lib/libswscale.a" ]; then
   cd "$src"

@@ -3,7 +3,8 @@ set -eu
 repo=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 sdk=${CL_IMP_03_SDK_ROOT:-"$HOME/Android/r7c2-sdk"}
 platform="$sdk/platforms/android-17"
-build_tools="$sdk/build-tools/35.0.0"
+build_tools_version=${CL_IMP_03_BUILD_TOOLS_VERSION:-35.0.0}
+build_tools="$sdk/build-tools/$build_tools_version"
 java_home=${JAVA_HOME:-"$HOME/.local/toolchains/temurin-17.0.20.1+1-aarch64/jdk-17.0.20.1+1/Contents/Home"}
 out=${CL_IMP_03_BUILD_DIR:-"$repo/build/cl-imp-03"}
 # CL_IMP_03_BUILD_DIR is caller-controlled. Require a fresh, atomically created

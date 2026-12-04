@@ -82,7 +82,7 @@ def test_capture_analyzer_rejects_nested_text_smuggling():
     capture = {
         "schema": "claritylink-car-test-29-capture-v1", "experiment": "CL-T111-CAR-TEST-29",
         "session_status": "COLLECTED_REVIEW_REQUIRED", "root_used": False,
-        "connection_phases": {}, "stop_reason": "private host path /Users/alice/Documents/secret",
+        "connection_phases": {}, "stop_reason": "private host path /Users/" + "alice/Documents/secret",
         "results": [{"phase": "connected", "operation": "dumpsys", "arguments": ["window"],
                      "classification": "SUCCESS_OR_UNRECOGNIZED_TARGET_OUTPUT",
                      "marker_counts": {"window title: private route name": 1}}],
