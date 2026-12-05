@@ -1,6 +1,7 @@
 #include "android_surface_sink.hpp"
 #include "opaque_handle_allocator.hpp"
 #include "android_socket_adapter.hpp"
+#include "claritylink/authorized_media_provider.hpp"
 #if defined(CLARITYLINK_TEST_DIAGNOSTICS)
 #include "r7c6_race_controller.hpp"
 #endif
@@ -271,6 +272,35 @@ Java_org_claritylink_android_NativeBridge_nativeTestIngestSyntheticPacket(JNIEnv
       packet_generation!=static_cast<uint64_t>(generation)) return JNI_FALSE;
   return receiver->ingest(packet_generation,connection,packet,0)?JNI_TRUE:JNI_FALSE;
 } catch (...) { fail(env, "synthetic media processing failed"); return JNI_FALSE; }
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_org_claritylink_android_NativeBridge_nativeTestProviderIngestAt(JNIEnv* env, jclass,
+    jlong id, jlong generation, jbyteArray bytes, jlong timestamp,
+    jint width, jint height) try {
+  if (!bytes || generation <= 0 || timestamp < 0 || width <= 0 || height <= 0) return JNI_FALSE;
+  auto receiver = receivers.get(id);
+  bool is_lab = false;
+  { std::lock_guard<std::mutex> lock(registry_mutex); is_lab = lab_receivers.count(id) != 0; }
+  if (!receiver || !is_lab) return JNI_FALSE;
+  const jsize n = env->GetArrayLength(bytes);
+  if (n < 15 || n > 2 * 1024 * 1024 + 15) return JNI_FALSE;
+  std::vector<uint8_t> packet(static_cast<size_t>(n));
+  env->GetByteArrayRegion(bytes, 0, n, reinterpret_cast<jbyte*>(packet.data()));
+  if (env->ExceptionCheck()) return JNI_FALSE;
+  uint64_t packet_generation = 0; StreamType type{}; uint16_t connection = 0;
+  std::vector<uint8_t> payload;
+  if (!claritylink::parse_media_packet(packet, packet_generation, type, connection, payload) ||
+      packet_generation != static_cast<uint64_t>(generation)) return JNI_FALSE;
+  SyntheticTestAuthenticationAuthority authority;
+  claritylink::AuthorizedMediaProvider provider(*receiver, static_cast<uint64_t>(id),
+      packet_generation, authority, true);
+  if (!provider.bind(type, connection, 1)) return JNI_FALSE;
+  claritylink::AuthorizedMediaProvider::Unit unit{static_cast<uint64_t>(id), packet_generation,
+      1, type, connection, static_cast<uint64_t>(timestamp),
+      static_cast<uint32_t>(width), static_cast<uint32_t>(height), {}, std::move(payload)};
+  return provider.enqueue(std::move(unit)) == claritylink::AuthorizedMediaProvider::Result::Accepted &&
+      provider.drain_one() == claritylink::AuthorizedMediaProvider::Result::Accepted ? JNI_TRUE : JNI_FALSE;
+} catch (...) { fail(env, "synthetic provider ingress failed"); return JNI_FALSE; }
 
 extern "C" JNIEXPORT jboolean JNICALL
 Java_org_claritylink_android_NativeBridge_nativeTestIngestSyntheticPacketAt(JNIEnv* env, jclass,
