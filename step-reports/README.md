@@ -8,6 +8,8 @@ See [R7C3 report](43t1-r7c3-final-android-integration-closure.md): test-only JNI
 
 ## Current / latest milestones
 
+- [CL-T111-RECEIVER-INTEGRATION-35 — integrated API17 receiver pipeline](CL-T111-RECEIVER-INTEGRATION-35.md) — existing receiver core now drives separate API17 MediaCodec decoders and Type110/Type111 Surfaces; synthetic dual-stream lifecycle passes, while genuine media and Honda integration remain unproven.
+
 - [CL-JMCS-MODERNIZATION-34 — Mitsubishi source and API17 ARM runtime recovery](CL-JMCS-MODERNIZATION-34.md) — strong VCM30T30 source compatibility candidate; isolated API17 ARM `MediaCodec`/dual-Surface probe and vendor-derived libudev execution pass; Honda integration and genuine Type111 media remain unproven.
 
 - [CL-REPO-CONSOLIDATION-19 — repository consolidation](51-cl-repo-consolidation-19.md) — public-safe Type111 synthetic work consolidated; `safeForHonda() == false`; dependent API17 lab performance gates remain open.

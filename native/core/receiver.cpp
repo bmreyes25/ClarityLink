@@ -68,11 +68,16 @@ struct ReceiverGeneration::Stream {
   std::unique_ptr<AVFrame, FrameDeleter> decoded;
   std::unique_ptr<AVPacket, PacketDeleter> packet;
   std::unique_ptr<SwsContext, ScaleDeleter> scaler;
+  std::unique_ptr<EncodedVideoDecoder> encoded_decoder;
   std::shared_ptr<FrameSink> sink;
   size_t retained_frames = 0;
+  size_t accepted_access_units = 0;
+  size_t decoder_outputs = 0;
   Stream(StreamType t, uint16_t connection_id, std::shared_ptr<FrameSink> output,
-         bool test_mode, uint64_t owner_generation)
-      : generation(owner_generation), type(t), id(connection_id), sink(std::move(output)) {
+         bool test_mode, uint64_t owner_generation,
+         std::unique_ptr<EncodedVideoDecoder> platform_decoder = nullptr)
+      : generation(owner_generation), type(t), id(connection_id),
+        encoded_decoder(std::move(platform_decoder)), sink(std::move(output)) {
     transport = std::make_unique<VectorMediaTransport>();
     if (type == StreamType::Type110) {
       security = test_mode ? std::unique_ptr<SecurityProvider>(std::make_unique<TestPrimarySecurityProvider>())
@@ -81,6 +86,7 @@ struct ReceiverGeneration::Stream {
       security = test_mode ? std::unique_ptr<SecurityProvider>(std::make_unique<TestSecondarySecurityProvider>())
                            : std::unique_ptr<SecurityProvider>(std::make_unique<FailClosedSecondarySecurityProvider>());
     }
+    if (encoded_decoder) { state = StreamState::Active; return; }
     const AVCodec* decoder = avcodec_find_decoder(AV_CODEC_ID_H264);
     if (!decoder) throw std::runtime_error("h264 decoder unavailable");
     codec.reset(avcodec_alloc_context3(decoder));
@@ -95,6 +101,8 @@ struct ReceiverGeneration::Stream {
   }
   ~Stream() {
     state = StreamState::Closing;
+    if (encoded_decoder) encoded_decoder->close();
+    encoded_decoder.reset();
     if (sink) sink->clear(generation);
     scaler.reset();
     packet.reset();
@@ -127,8 +135,9 @@ bool FailClosedSecondarySecurityProvider::open_test_media(const std::vector<uint
 
 ReceiverGeneration::ReceiverGeneration(uint64_t generation,
     std::shared_ptr<FrameSink> display0, std::shared_ptr<FrameSink> display1,
-    const std::shared_ptr<AuthenticationAuthority>& authority) : generation_(generation), display0_(std::move(display0)),
-    display1_(std::move(display1)), test_mode_(false) {
+    const std::shared_ptr<AuthenticationAuthority>& authority,
+    std::shared_ptr<EncodedVideoDecoderFactory> decoder_factory) : generation_(generation), display0_(std::move(display0)),
+    display1_(std::move(display1)), decoder_factory_(std::move(decoder_factory)), test_mode_(false) {
   if (!generation_ || !display0_ || !display1_)
     throw std::invalid_argument("invalid generation/output");
   const bool authenticated = authority && authority->authenticate(generation_);
@@ -169,8 +178,14 @@ bool ReceiverGeneration::setup(uint64_t generation, const std::vector<StreamConf
       return false;
     }
     try {
+      std::unique_ptr<EncodedVideoDecoder> platform_decoder;
+      if (decoder_factory_) {
+        platform_decoder = decoder_factory_->create(config.type, generation_);
+        if (!platform_decoder) throw std::runtime_error("platform decoder creation failed");
+      }
       auto stream = std::make_unique<Stream>(config.type, config.connection_id,
-          config.type == StreamType::Type110 ? display0_ : display1_, test_mode_, generation_);
+          config.type == StreamType::Type110 ? display0_ : display1_, test_mode_, generation_,
+          std::move(platform_decoder));
 #if defined(CLARITYLINK_TEST_DIAGNOSTICS)
       const auto checkpoint = config.type == StreamType::Type110
           ? android::r7c6test::Checkpoint::SetupPrimaryAllocated
@@ -209,6 +224,14 @@ bool ReceiverGeneration::decode_and_present(Stream& stream,
 #endif
   std::vector<uint8_t> clear;
   if (!stream.security || !stream.security->open_test_media(encrypted, clear) || clear.empty()) return false;
+  if (stream.encoded_decoder) {
+    if (cancellation_requested_.load() || stream.state != StreamState::Active || !stream.sink) return false;
+    const int result = stream.encoded_decoder->decode(clear, generation_, timestamp);
+    if (result < 0) return false;
+    ++stream.accepted_access_units;
+    stream.decoder_outputs += static_cast<size_t>(result);
+    return true;
+  }
   if (clear.size() > static_cast<size_t>(std::numeric_limits<int>::max()) ||
       av_new_packet(stream.packet.get(), static_cast<int>(clear.size())) < 0) return false;
   std::copy(clear.begin(), clear.end(), stream.packet->data);
@@ -301,6 +324,28 @@ bool ReceiverGeneration::ingest(uint64_t generation, uint16_t id,
   return false;
 }
 
+bool ReceiverGeneration::signal_end_of_stream(uint64_t generation, StreamType type,
+                                               uint64_t timestamp) {
+  std::lock_guard<std::mutex> lock(mutex_);
+  if (generation != generation_ || state_ != SessionState::Active) return false;
+  Stream* stream = type == StreamType::Type110 ? primary_.get() :
+                   type == StreamType::Type111 ? secondary_.get() : nullptr;
+  if (!stream || stream->state != StreamState::Active || !stream->encoded_decoder) return false;
+  const int result = stream->encoded_decoder->signal_end_of_stream(generation_, timestamp);
+  if (result < 0) {
+    if (type == StreamType::Type111) {
+      secondary_.reset(); sync_state(); events_.push_back("TYPE111_EOS_FAILED_ISOLATED");
+    } else {
+      secondary_.reset(); primary_.reset();
+      display0_->clear(generation_); display1_->clear(generation_);
+      state_ = SessionState::Closed; events_.push_back("TYPE110_EOS_FAILED_SESSION_CLOSED");
+    }
+    return false;
+  }
+  stream->state = StreamState::Closing;
+  return true;
+}
+
 void ReceiverGeneration::close_stream(StreamType type) {
   request_close_stream(type);
   std::lock_guard<std::mutex> lock(mutex_);
@@ -345,8 +390,10 @@ ResourceCounts ReceiverGeneration::resources() const {
                                 count(secondary_.get(), secondary_ && secondary_->listener && secondary_->transport);
   const std::size_t security = count(primary_.get(), primary_ && primary_->security) +
                                count(secondary_.get(), secondary_ && secondary_->security);
-  const std::size_t decoders = count(primary_.get(), primary_ && primary_->codec && primary_->decoded && primary_->packet) +
-                               count(secondary_.get(), secondary_ && secondary_->codec && secondary_->decoded && secondary_->packet);
+  const std::size_t decoders = count(primary_.get(), primary_ &&
+      (primary_->encoded_decoder || (primary_->codec && primary_->decoded && primary_->packet))) +
+                               count(secondary_.get(), secondary_ &&
+      (secondary_->encoded_decoder || (secondary_->codec && secondary_->decoded && secondary_->packet)));
   return {(state_ == SessionState::Authenticated || state_ == SessionState::InfoExchanged ||
            state_ == SessionState::Active || state_ == SessionState::Closing) ? 1U : 0U,
     listeners, security, decoders, 0, listeners,

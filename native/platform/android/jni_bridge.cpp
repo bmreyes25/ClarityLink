@@ -9,6 +9,7 @@
 #include <android/log.h>
 #include <jni.h>
 #include <memory>
+#include <atomic>
 #include <map>
 #include <mutex>
 #include <stdexcept>
@@ -24,6 +25,8 @@ using claritylink::StreamConfig;
 using claritylink::StreamType;
 using claritylink::SyntheticTestAuthenticationAuthority;
 using claritylink::UnavailableAuthenticationAuthority;
+using claritylink::EncodedVideoDecoder;
+using claritylink::EncodedVideoDecoderFactory;
 using claritylink::android::AndroidSurfaceSink;
 using claritylink::android::AndroidSocketAdapter;
 std::mutex registry_mutex;
@@ -31,6 +34,86 @@ claritylink::android::OpaqueHandleAllocator next_handle;
 claritylink::android::OpaqueHandleTable<AndroidSurfaceSink> surfaces(next_handle);
 claritylink::android::OpaqueHandleTable<ReceiverGeneration> receivers(next_handle);
 std::set<jlong> lab_receivers;
+std::atomic<jlong> global_jni_refs{0};
+
+class ScopedEnv {
+ public:
+  explicit ScopedEnv(JavaVM* vm) : vm_(vm) {
+    if (vm_->GetEnv(reinterpret_cast<void**>(&env_), JNI_VERSION_1_6) == JNI_EDETACHED) {
+      if (vm_->AttachCurrentThread(&env_, nullptr) == JNI_OK) attached_ = true;
+      else env_ = nullptr;
+    }
+  }
+  ~ScopedEnv() { if (attached_) vm_->DetachCurrentThread(); }
+  JNIEnv* get() const { return env_; }
+ private: JavaVM* vm_; JNIEnv* env_ = nullptr; bool attached_ = false;
+};
+
+class JniSurfaceDecoder final : public EncodedVideoDecoder {
+ public:
+  JniSurfaceDecoder(JavaVM* vm, JNIEnv* env, jobject decoder) : vm_(vm) {
+    object_ = env->NewGlobalRef(decoder);
+    if (object_) global_jni_refs.fetch_add(1);
+    jclass cls = env->GetObjectClass(decoder);
+    decode_ = env->GetMethodID(cls, "decode", "([BJJJ)I");
+    eos_ = env->GetMethodID(cls, "signalEndOfStream", "(JJJ)I");
+    close_ = env->GetMethodID(cls, "close", "()V");
+    env->DeleteLocalRef(cls);
+    if (!object_ || !decode_ || !eos_ || !close_ || env->ExceptionCheck()) {
+      if (env->ExceptionCheck()) env->ExceptionClear();
+      if (object_) { env->DeleteGlobalRef(object_); object_ = nullptr; global_jni_refs.fetch_sub(1); }
+      throw std::runtime_error("API17 decoder method contract mismatch");
+    }
+  }
+  ~JniSurfaceDecoder() override { close(); ScopedEnv scoped(vm_); if (scoped.get() && object_) { scoped.get()->DeleteGlobalRef(object_); global_jni_refs.fetch_sub(1); } }
+  int decode(const std::vector<uint8_t>& bytes, uint64_t generation, uint64_t timestamp) noexcept override {
+    ScopedEnv scoped(vm_); JNIEnv* env = scoped.get(); if (!env || !object_ || bytes.empty()) return -1;
+    jbyteArray array = env->NewByteArray(static_cast<jsize>(bytes.size())); if (!array) return -1;
+    env->SetByteArrayRegion(array, 0, static_cast<jsize>(bytes.size()), reinterpret_cast<const jbyte*>(bytes.data()));
+    jint result = -1;
+    if (!env->ExceptionCheck()) result = env->CallIntMethod(object_, decode_, array,
+        static_cast<jlong>(timestamp), static_cast<jlong>(generation), static_cast<jlong>(5000));
+    if (env->ExceptionCheck()) { env->ExceptionClear(); result = -1; }
+    env->DeleteLocalRef(array); return result;
+  }
+  int signal_end_of_stream(uint64_t generation, uint64_t timestamp) noexcept override {
+    ScopedEnv scoped(vm_); JNIEnv* env = scoped.get(); if (!env || !object_) return -1;
+    jint result = env->CallIntMethod(object_, eos_, static_cast<jlong>(timestamp),
+        static_cast<jlong>(generation), static_cast<jlong>(1000));
+    if (env->ExceptionCheck()) { env->ExceptionClear(); result = -1; } return result;
+  }
+  void close() noexcept override {
+    if (closed_ || !object_) return; closed_ = true;
+    ScopedEnv scoped(vm_); JNIEnv* env = scoped.get(); if (!env) return;
+    env->CallVoidMethod(object_, close_); if (env->ExceptionCheck()) env->ExceptionClear();
+  }
+ private:
+  JavaVM* vm_; jobject object_ = nullptr; jmethodID decode_ = nullptr, eos_ = nullptr, close_ = nullptr; bool closed_ = false;
+};
+
+class JniSurfaceDecoderFactory final : public EncodedVideoDecoderFactory {
+ public:
+  JniSurfaceDecoderFactory(JavaVM* vm, JNIEnv* env, jobject factory) : vm_(vm) {
+    factory_ = env->NewGlobalRef(factory); jclass cls = env->GetObjectClass(factory);
+    if (factory_) global_jni_refs.fetch_add(1);
+    create_ = env->GetMethodID(cls, "create", "(IJ)Lorg/claritylink/android/Api17SurfaceH264Decoder;");
+    env->DeleteLocalRef(cls);
+    if (!factory_ || !create_ || env->ExceptionCheck()) {
+      if (env->ExceptionCheck()) env->ExceptionClear();
+      if (factory_) { env->DeleteGlobalRef(factory_); factory_ = nullptr; global_jni_refs.fetch_sub(1); }
+      throw std::runtime_error("decoder factory contract mismatch");
+    }
+  }
+  ~JniSurfaceDecoderFactory() override { ScopedEnv scoped(vm_); if (scoped.get() && factory_) { scoped.get()->DeleteGlobalRef(factory_); global_jni_refs.fetch_sub(1); } }
+  std::unique_ptr<EncodedVideoDecoder> create(StreamType type, uint64_t generation) override {
+    ScopedEnv scoped(vm_); JNIEnv* env = scoped.get(); if (!env) return nullptr;
+    jobject decoder = env->CallObjectMethod(factory_, create_, static_cast<jint>(type), static_cast<jlong>(generation));
+    if (env->ExceptionCheck() || !decoder) { if (env->ExceptionCheck()) env->ExceptionClear(); return nullptr; }
+    try { auto result = std::make_unique<JniSurfaceDecoder>(vm_, env, decoder); env->DeleteLocalRef(decoder); return result; }
+    catch (...) { env->DeleteLocalRef(decoder); throw; }
+  }
+ private: JavaVM* vm_; jobject factory_ = nullptr; jmethodID create_ = nullptr;
+};
 
 void fail(JNIEnv* env, const char* message) {
   jclass type = env->FindClass("java/lang/IllegalStateException");
@@ -38,6 +121,32 @@ void fail(JNIEnv* env, const char* message) {
 }
 bool valid_stream(jint value) { return value == 110 || value == 111; }
 }
+
+extern "C" JNIEXPORT jlong JNICALL
+Java_org_claritylink_android_NativeBridge_nativeCreateReceiverWithMediaCodecs(
+    JNIEnv* env, jclass, jlong generation, jlong primary_id, jlong secondary_id,
+    jobject decoder_factory, jboolean explicit_lab_mode) try {
+  if (explicit_lab_mode != JNI_TRUE || generation <= 0 || primary_id <= 0 ||
+      secondary_id <= 0 || !decoder_factory) {
+    fail(env, "MediaCodec receiver path is restricted to explicit dual-stream lab mode"); return 0;
+  }
+  std::shared_ptr<AndroidSurfaceSink> primary = surfaces.get(primary_id);
+  std::shared_ptr<AndroidSurfaceSink> secondary = surfaces.get(secondary_id);
+  if (!primary || !secondary ||
+      !primary->matches(static_cast<uint64_t>(generation), StreamType::Type110) ||
+      !secondary->matches(static_cast<uint64_t>(generation), StreamType::Type111)) {
+    fail(env, "MediaCodec Surface identity mismatch"); return 0;
+  }
+  JavaVM* vm = nullptr; if (env->GetJavaVM(&vm) != JNI_OK || !vm) { fail(env, "Java VM unavailable"); return 0; }
+  auto factory = std::make_shared<JniSurfaceDecoderFactory>(vm, env, decoder_factory);
+  auto authority = std::make_shared<SyntheticTestAuthenticationAuthority>();
+  auto receiver = std::make_shared<ReceiverGeneration>(static_cast<uint64_t>(generation),
+      primary, secondary, authority, factory);
+  if (!receiver->exchange_info(static_cast<uint64_t>(generation))) { fail(env, "lab receiver start rejected"); return 0; }
+  jlong id = static_cast<jlong>(receivers.insert(std::move(receiver)));
+  { std::lock_guard<std::mutex> lock(registry_mutex); lab_receivers.insert(id); }
+  return id;
+} catch (...) { fail(env, "MediaCodec receiver creation failed"); return 0; }
 
 extern "C" JNIEXPORT jlong JNICALL
 Java_org_claritylink_android_NativeBridge_nativeAttachSurface(JNIEnv* env, jclass,
@@ -115,6 +224,32 @@ Java_org_claritylink_android_NativeBridge_nativeSetup(JNIEnv* env, jclass, jlong
 } catch (...) { fail(env, "native receiver setup failed"); return JNI_FALSE; }
 
 extern "C" JNIEXPORT jboolean JNICALL
+Java_org_claritylink_android_NativeBridge_nativeSetupStream(JNIEnv* env, jclass, jlong id,
+    jlong generation, jint stream, jint connection) try {
+  if (generation <= 0 || connection <= 0 || connection > 65535 || !valid_stream(stream)) {
+    fail(env, "invalid single-stream setup configuration"); return JNI_FALSE;
+  }
+  auto receiver = receivers.get(id); if (!receiver) { fail(env, "invalid receiver handle"); return JNI_FALSE; }
+  { std::lock_guard<std::mutex> lock(registry_mutex);
+    if (!lab_receivers.count(id)) { fail(env, "single-stream restart is restricted to explicit lab mode"); return JNI_FALSE; } }
+  const std::vector<StreamConfig> config{{static_cast<StreamType>(stream), static_cast<uint16_t>(connection), false}};
+  return receiver->setup(static_cast<uint64_t>(generation), config) ? JNI_TRUE : JNI_FALSE;
+} catch (...) { fail(env, "single-stream setup failed"); return JNI_FALSE; }
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_org_claritylink_android_NativeBridge_nativeSignalEndOfStream(JNIEnv* env, jclass,
+    jlong id, jlong generation, jint stream, jlong timestamp) {
+  if (generation <= 0 || timestamp < 0 || !valid_stream(stream)) {
+    fail(env, "invalid end-of-stream request"); return JNI_FALSE;
+  }
+  auto receiver = receivers.get(id); bool is_lab = false;
+  { std::lock_guard<std::mutex> lock(registry_mutex); is_lab = lab_receivers.count(id) != 0; }
+  if (!receiver || !is_lab) { fail(env, "EOS is restricted to an explicit lab receiver"); return JNI_FALSE; }
+  return receiver->signal_end_of_stream(static_cast<uint64_t>(generation),
+      static_cast<StreamType>(stream), static_cast<uint64_t>(timestamp)) ? JNI_TRUE : JNI_FALSE;
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
 Java_org_claritylink_android_NativeBridge_nativeTestIngestSyntheticPacket(JNIEnv* env, jclass,
     jlong id, jlong generation, jbyteArray bytes) try {
   if (!bytes || generation <= 0) { fail(env, "invalid synthetic packet input"); return JNI_FALSE; }
@@ -136,6 +271,24 @@ Java_org_claritylink_android_NativeBridge_nativeTestIngestSyntheticPacket(JNIEnv
       packet_generation!=static_cast<uint64_t>(generation)) return JNI_FALSE;
   return receiver->ingest(packet_generation,connection,packet,0)?JNI_TRUE:JNI_FALSE;
 } catch (...) { fail(env, "synthetic media processing failed"); return JNI_FALSE; }
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_org_claritylink_android_NativeBridge_nativeTestIngestSyntheticPacketAt(JNIEnv* env, jclass,
+    jlong id, jlong generation, jbyteArray bytes, jlong timestamp) try {
+  if (!bytes || generation <= 0 || timestamp < 0) { fail(env, "invalid timestamped synthetic packet input"); return JNI_FALSE; }
+  jsize n = env->GetArrayLength(bytes);
+  if (n < 15 || n > 2 * 1024 * 1024 + 15) { fail(env, "synthetic packet length outside bounds"); return JNI_FALSE; }
+  auto receiver = receivers.get(id); bool is_lab = false;
+  { std::lock_guard<std::mutex> lock(registry_mutex); is_lab = lab_receivers.count(id) != 0; }
+  if (!receiver || !is_lab) { fail(env, "synthetic ingress requires explicit lab receiver"); return JNI_FALSE; }
+  std::vector<uint8_t> packet(static_cast<size_t>(n));
+  env->GetByteArrayRegion(bytes, 0, n, reinterpret_cast<jbyte*>(packet.data()));
+  if (env->ExceptionCheck()) return JNI_FALSE;
+  uint64_t packet_generation = 0; StreamType type{}; uint16_t connection = 0; std::vector<uint8_t> payload;
+  if (!claritylink::parse_media_packet(packet, packet_generation, type, connection, payload) ||
+      packet_generation != static_cast<uint64_t>(generation)) return JNI_FALSE;
+  return receiver->ingest(packet_generation, connection, packet, static_cast<uint64_t>(timestamp)) ? JNI_TRUE : JNI_FALSE;
+} catch (...) { fail(env, "timestamped synthetic media processing failed"); return JNI_FALSE; }
 
 extern "C" JNIEXPORT void JNICALL
 Java_org_claritylink_android_NativeBridge_nativeDisconnect(JNIEnv* env, jclass, jlong id) {
@@ -441,7 +594,7 @@ Java_org_claritylink_android_NativeBridge_nativeDebugResourceCounts(JNIEnv* env,
   const jlong counts[8] = {
     static_cast<jlong>(receivers.size()),
     static_cast<jlong>(surfaces.size()),
-    static_cast<jlong>(0), // JNI global references: this bridge owns none.
+    global_jni_refs.load(), // Active factory and per-stream decoder references.
     static_cast<jlong>(0), // Native-to-Java workers: this bridge creates none.
     streams, decoders, listeners, display_owners
   };

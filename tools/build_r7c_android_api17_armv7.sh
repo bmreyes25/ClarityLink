@@ -73,15 +73,16 @@ if [ ! -f "$out/ffmpeg/lib/libavcodec.a" ] || [ ! -f "$out/ffmpeg/lib/libavutil.
   make install
 fi
 target=armv7a-linux-androideabi17
-"$toolchain/bin/$target-clang++" -std=c++17 -O2 -fPIC -fvisibility=hidden -fno-rtti \
-  -march=armv7-a -mfloat-abi=softfp -mfpu=vfpv3-d16 -I"$repo/native/include" -I"$out/ffmpeg/include" \
+"$toolchain/bin/$target-clang++" -std=c++17 -O2 -fPIC -fvisibility=hidden -fno-rtti -DCLARITYLINK_TEST_DIAGNOSTICS \
+  -march=armv7-a -mfloat-abi=softfp -mfpu=vfpv3-d16 -I"$repo/native/include" -I"$repo/native/platform/android" -I"$out/ffmpeg/include" \
   -fexceptions -shared "$repo/native/core/receiver.cpp" \
   "$repo/native/platform/android/surface_sink_core.cpp" \
   "$repo/native/platform/android/android_surface_sink.cpp" \
   "$repo/native/platform/android/android_socket_adapter.cpp" \
+  "$repo/native/platform/android/r7c6_race_controller.cpp" \
   "$repo/native/platform/android/jni_bridge.cpp" \
   -L"$out/ffmpeg/lib" -Wl,--no-undefined -Wl,--exclude-libs,ALL \
-  -Wl,-soname,libclaritylink_android.so -lavcodec -lswscale -lavutil -landroid -lm -ldl -static-libstdc++ \
+  -Wl,-soname,libclaritylink_android.so -lavcodec -lswscale -lavutil -landroid -llog -lm -ldl -static-libstdc++ \
   -o "$r7c_out/libclaritylink_android.so"
 "$toolchain/bin/llvm-strip" --strip-unneeded "$r7c_out/libclaritylink_android.so"
 "$toolchain/bin/llvm-readelf" -h -A -d "$r7c_out/libclaritylink_android.so" > "$r7c_out/elf-report.txt"

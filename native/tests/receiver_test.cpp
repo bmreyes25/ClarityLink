@@ -5,6 +5,7 @@
 #include <iterator>
 #include <stdexcept>
 #include <thread>
+#include <memory>
 
 using namespace claritylink;
 namespace {
@@ -12,6 +13,37 @@ void require(bool value, const char* message) { if (!value) throw std::runtime_e
 std::shared_ptr<AuthenticationAuthority> synthetic_authority() {
   return std::make_shared<SyntheticTestAuthenticationAuthority>();
 }
+struct DecoderProbe {
+  size_t created = 0, inputs = 0, outputs = 0, eos = 0, closed = 0;
+  bool fail_next = false;
+};
+class ProbeDecoder final : public EncodedVideoDecoder {
+ public:
+  ProbeDecoder(uint64_t generation, std::shared_ptr<DecoderProbe> probe)
+      : generation_(generation), probe_(std::move(probe)) {}
+  int decode(const std::vector<uint8_t>& data, uint64_t generation, uint64_t) noexcept override {
+    if (closed_ || generation != generation_ || data.empty()) return -1;
+    ++probe_->inputs;
+    if (probe_->fail_next) { probe_->fail_next = false; return -1; }
+    ++probe_->outputs; return 1;
+  }
+  int signal_end_of_stream(uint64_t generation, uint64_t) noexcept override {
+    if (closed_ || generation != generation_) return -1;
+    ++probe_->eos; return 0;
+  }
+  void close() noexcept override { if (!closed_) { closed_ = true; ++probe_->closed; } }
+ private: uint64_t generation_; std::shared_ptr<DecoderProbe> probe_; bool closed_ = false;
+};
+class ProbeDecoderFactory final : public EncodedVideoDecoderFactory {
+ public:
+  ProbeDecoderFactory(std::shared_ptr<DecoderProbe> p, std::shared_ptr<DecoderProbe> s)
+      : primary(std::move(p)), secondary(std::move(s)) {}
+  std::unique_ptr<EncodedVideoDecoder> create(StreamType type, uint64_t generation) override {
+    auto probe = type == StreamType::Type110 ? primary : secondary;
+    ++probe->created; return std::make_unique<ProbeDecoder>(generation, probe);
+  }
+  std::shared_ptr<DecoderProbe> primary, secondary;
+};
 std::vector<uint8_t> read_file(const char* path) {
   std::ifstream f(path, std::ios::binary);
   if (!f) throw std::runtime_error(std::string("fixture missing: ") + path);
@@ -67,6 +99,39 @@ int main(int argc, char** argv) {
       throw std::runtime_error("invalid vector connection ID");
     const auto primary_id = static_cast<uint16_t>(primary_value);
     const auto secondary_id = static_cast<uint16_t>(secondary_value);
+    {
+      auto primary_probe = std::make_shared<DecoderProbe>();
+      auto secondary_probe = std::make_shared<DecoderProbe>();
+      auto factory = std::make_shared<ProbeDecoderFactory>(primary_probe, secondary_probe);
+      auto d0 = std::make_shared<MemoryFrameSink>(); auto d1 = std::make_shared<MemoryFrameSink>();
+      ReceiverGeneration receiver(700, d0, d1, synthetic_authority(), factory);
+      require(receiver.exchange_info(700), "platform decoder info exchange");
+      require(receiver.setup(700, {{StreamType::Type110, primary_id}, {StreamType::Type111, secondary_id}}),
+              "platform decoder dual setup");
+      require(receiver.resources().decoders == 2, "injected decoder ownership counted");
+      require(receiver.ingest(700, primary_id, packet(700, StreamType::Type110, primary_id, red), 1),
+              "injected primary decoder receives existing core ingress");
+      require(receiver.ingest(700, secondary_id, packet(700, StreamType::Type111, secondary_id, blue), 2),
+              "injected secondary decoder receives existing core ingress");
+      secondary_probe->fail_next = true;
+      require(!receiver.ingest(700, secondary_id, packet(700, StreamType::Type111, secondary_id, blue), 3),
+              "injected secondary decoder failure surfaced");
+      require(receiver.state() == SessionState::Active &&
+              receiver.ingest(700, primary_id, packet(700, StreamType::Type110, primary_id, red), 4),
+              "primary survives injected secondary decoder failure");
+      require(receiver.setup(700, {{StreamType::Type111, static_cast<uint16_t>(secondary_id + 1)}}),
+              "injected secondary decoder can restart independently");
+      require(receiver.ingest(700, static_cast<uint16_t>(secondary_id + 1),
+              packet(700, StreamType::Type111, static_cast<uint16_t>(secondary_id + 1), blue), 5),
+              "restarted injected secondary decoder works");
+      require(receiver.signal_end_of_stream(700, StreamType::Type111, 6), "injected decoder EOS reaches stream");
+      require(primary_probe->inputs == 2 && primary_probe->outputs == 2 &&
+              secondary_probe->created == 2 && secondary_probe->outputs == 2 && secondary_probe->eos == 1,
+              "per-stream decoder factory and lifecycle counters");
+      receiver.close();
+      require(primary_probe->closed == 1 && secondary_probe->closed == 2 &&
+              receiver.resources().decoders == 0, "injected decoder cleanup");
+    }
     verify_pair(1, {{StreamType::Type111, secondary_id}, {StreamType::Type110, primary_id}}, primary_id, secondary_id, red, blue);
     verify_pair(2, {{StreamType::Type110, primary_id}, {StreamType::Type111, secondary_id}}, primary_id, secondary_id, red, blue);
 
@@ -153,7 +218,7 @@ int main(int argc, char** argv) {
     require(!psecurity.open_test_media(red, clear) && !ssecurity.open_test_media(blue, clear),
             "production media security fails closed");
     production.close();
-    std::cout << "NATIVE_R7B_PASS dual_orderings=2 secondary_isolation=PASS decoded_per_sink=102 cycles=100 malformed=PASS production_security=FAIL_CLOSED resources=0\n";
+    std::cout << "NATIVE_R7B_PASS receiver_decoder_factory=PASS dual_orderings=2 secondary_isolation=PASS decoded_per_sink=102 cycles=100 malformed=PASS production_security=FAIL_CLOSED resources=0\n";
     return 0;
   } catch (const std::exception& e) {
     std::cerr << "NATIVE_R7B_FAIL " << e.what() << "\n";
