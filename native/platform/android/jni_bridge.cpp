@@ -15,6 +15,7 @@
 #include <mutex>
 #include <stdexcept>
 #include <set>
+#include <unordered_map>
 #include <dirent.h>
 #include <cstdio>
 #include <cstring>
@@ -35,6 +36,8 @@ claritylink::android::OpaqueHandleAllocator next_handle;
 claritylink::android::OpaqueHandleTable<AndroidSurfaceSink> surfaces(next_handle);
 claritylink::android::OpaqueHandleTable<ReceiverGeneration> receivers(next_handle);
 std::set<jlong> lab_receivers;
+std::mutex provider_mutex;
+std::unordered_map<jlong, std::unique_ptr<claritylink::AuthorizedMediaProvider>> providers;
 std::atomic<jlong> global_jni_refs{0};
 
 class ScopedEnv {
@@ -276,8 +279,8 @@ Java_org_claritylink_android_NativeBridge_nativeTestIngestSyntheticPacket(JNIEnv
 extern "C" JNIEXPORT jboolean JNICALL
 Java_org_claritylink_android_NativeBridge_nativeTestProviderIngestAt(JNIEnv* env, jclass,
     jlong id, jlong generation, jbyteArray bytes, jlong timestamp,
-    jint width, jint height) try {
-  if (!bytes || generation <= 0 || timestamp < 0 || width <= 0 || height <= 0) return JNI_FALSE;
+    jint width, jint height, jlong streamGeneration) try {
+  if (!bytes || generation <= 0 || timestamp < 0 || width <= 0 || height <= 0 || streamGeneration <= 0) return JNI_FALSE;
   auto receiver = receivers.get(id);
   bool is_lab = false;
   { std::lock_guard<std::mutex> lock(registry_mutex); is_lab = lab_receivers.count(id) != 0; }
@@ -292,14 +295,25 @@ Java_org_claritylink_android_NativeBridge_nativeTestProviderIngestAt(JNIEnv* env
   if (!claritylink::parse_media_packet(packet, packet_generation, type, connection, payload) ||
       packet_generation != static_cast<uint64_t>(generation)) return JNI_FALSE;
   SyntheticTestAuthenticationAuthority authority;
-  claritylink::AuthorizedMediaProvider provider(*receiver, static_cast<uint64_t>(id),
-      packet_generation, authority, true);
-  if (!provider.bind(type, connection, 1)) return JNI_FALSE;
-  claritylink::AuthorizedMediaProvider::Unit unit{static_cast<uint64_t>(id), packet_generation,
-      1, type, connection, static_cast<uint64_t>(timestamp),
-      static_cast<uint32_t>(width), static_cast<uint32_t>(height), {}, std::move(payload)};
-  return provider.enqueue(std::move(unit)) == claritylink::AuthorizedMediaProvider::Result::Accepted &&
-      provider.drain_one() == claritylink::AuthorizedMediaProvider::Result::Accepted ? JNI_TRUE : JNI_FALSE;
+  std::lock_guard<std::mutex> lock(provider_mutex);
+  auto found = providers.find(id);
+  if (found == providers.end()) {
+    auto provider = std::make_unique<claritylink::AuthorizedMediaProvider>(*receiver,
+        static_cast<uint64_t>(id), packet_generation, authority, true);
+    found = providers.emplace(id, std::move(provider)).first;
+  }
+  if (!found->second->active() || !receiver->admitted_stream(type, connection, packet_generation)) return JNI_FALSE;
+  auto result = found->second->enqueue({static_cast<uint64_t>(id), packet_generation,
+      static_cast<uint64_t>(streamGeneration), type, connection, static_cast<uint64_t>(timestamp),
+      static_cast<uint32_t>(width), static_cast<uint32_t>(height), {0,0,0,1,0x67}, payload});
+  if (result == claritylink::AuthorizedMediaProvider::Result::Stale &&
+      found->second->bind(type, connection, static_cast<uint64_t>(streamGeneration),
+                          static_cast<uint32_t>(width), static_cast<uint32_t>(height)))
+    result = found->second->enqueue({static_cast<uint64_t>(id), packet_generation,
+        static_cast<uint64_t>(streamGeneration), type, connection, static_cast<uint64_t>(timestamp),
+        static_cast<uint32_t>(width), static_cast<uint32_t>(height), {0,0,0,1,0x67}, std::move(payload)});
+  if (result != claritylink::AuthorizedMediaProvider::Result::Accepted) return JNI_FALSE;
+  return found->second->drain_one() == claritylink::AuthorizedMediaProvider::Result::Accepted ? JNI_TRUE : JNI_FALSE;
 } catch (...) { fail(env, "synthetic provider ingress failed"); return JNI_FALSE; }
 
 extern "C" JNIEXPORT jboolean JNICALL
@@ -320,8 +334,20 @@ Java_org_claritylink_android_NativeBridge_nativeTestIngestSyntheticPacketAt(JNIE
   return receiver->ingest(packet_generation, connection, packet, static_cast<uint64_t>(timestamp)) ? JNI_TRUE : JNI_FALSE;
 } catch (...) { fail(env, "timestamped synthetic media processing failed"); return JNI_FALSE; }
 
+extern "C" JNIEXPORT jboolean JNICALL
+Java_org_claritylink_android_NativeBridge_nativeTestProviderEnd(JNIEnv* env, jclass,
+    jlong id, jint stream, jlong streamGeneration, jlong timestamp) {
+  if (!valid_stream(stream) || streamGeneration <= 0 || timestamp < 0) return JNI_FALSE;
+  std::lock_guard<std::mutex> lock(provider_mutex);
+  auto found=providers.find(id);
+  if (found==providers.end()) return JNI_FALSE;
+  return found->second->end_stream(static_cast<StreamType>(stream),
+      static_cast<uint64_t>(streamGeneration), static_cast<uint64_t>(timestamp)) ? JNI_TRUE : JNI_FALSE;
+}
+
 extern "C" JNIEXPORT void JNICALL
 Java_org_claritylink_android_NativeBridge_nativeDisconnect(JNIEnv* env, jclass, jlong id) {
+  { std::lock_guard<std::mutex> lock(provider_mutex); auto p=providers.find(id); if(p!=providers.end()){p->second->close();providers.erase(p);} }
   std::shared_ptr<ReceiverGeneration> receiver;
   receiver = receivers.get(id);
   if (!receiver) { fail(env, "invalid or released receiver handle"); return; }
@@ -330,6 +356,7 @@ Java_org_claritylink_android_NativeBridge_nativeDisconnect(JNIEnv* env, jclass, 
 
 extern "C" JNIEXPORT void JNICALL
 Java_org_claritylink_android_NativeBridge_nativeReleaseReceiver(JNIEnv* env, jclass, jlong id) {
+  { std::lock_guard<std::mutex> lock(provider_mutex); auto p=providers.find(id); if(p!=providers.end()){p->second->close();providers.erase(p);} }
   std::shared_ptr<ReceiverGeneration> receiver;
   receiver = receivers.erase(id);
   if (!receiver) { fail(env, "invalid or released receiver handle"); return; }

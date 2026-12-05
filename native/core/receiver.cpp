@@ -384,6 +384,13 @@ SessionState ReceiverGeneration::state() const { std::lock_guard<std::mutex> l(m
 bool ReceiverGeneration::synthetic_test_mode() const {
   std::lock_guard<std::mutex> l(mutex_); return test_mode_;
 }
+bool ReceiverGeneration::admitted_stream(StreamType type, uint16_t id, uint64_t generation) const {
+  std::lock_guard<std::mutex> l(mutex_);
+  const Stream* stream = type == StreamType::Type110 ? primary_.get() :
+      type == StreamType::Type111 ? secondary_.get() : nullptr;
+  return generation == generation_ && stream && stream->id == id &&
+      stream->generation == generation_ && stream->state == StreamState::Active;
+}
 ResourceCounts ReceiverGeneration::resources() const {
   std::lock_guard<std::mutex> l(mutex_);
   const auto count = [](const Stream* stream, bool owned) -> std::size_t {

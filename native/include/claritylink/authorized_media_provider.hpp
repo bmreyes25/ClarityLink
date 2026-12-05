@@ -2,6 +2,7 @@
 
 #include "claritylink/receiver.hpp"
 #include <deque>
+#include <mutex>
 
 namespace claritylink {
 
@@ -29,18 +30,21 @@ class AuthorizedMediaProvider final {
                           uint64_t session_generation,
                           const AuthenticationAuthority& authority,
                           bool synthetic_lab_mode);
-  bool bind(StreamType type, uint16_t connection_id, uint64_t stream_generation);
+  bool bind(StreamType type, uint16_t connection_id, uint64_t stream_generation,
+            uint32_t width, uint32_t height);
   Result enqueue(Unit unit);
   Result drain_one();
   bool end_stream(StreamType type, uint64_t stream_generation, uint64_t timestamp);
   void close() noexcept;
   size_t pending() const noexcept { return queue_.size(); }
   size_t retained_bytes() const noexcept { return retained_bytes_; }
+  bool active() const noexcept { return authorized_ && !closed_; }
 
  private:
-  struct Binding { uint16_t id = 0; uint64_t generation = 0; bool ended = false; };
+  struct Binding { uint16_t id = 0; uint64_t generation = 0; uint32_t width = 0, height = 0; bool ended = false; };
   Binding& binding(StreamType type) noexcept;
   ReceiverGeneration& receiver_;
+  mutable std::mutex mutex_;
   uint64_t session_id_;
   uint64_t generation_;
   bool authorized_;

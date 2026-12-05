@@ -22,7 +22,9 @@ public final class NativeBridge {
             byte[] packet, long presentationTimeUs);
     /** Runs an owned access unit through the bounded provider handoff in explicit lab mode. */
     public static native boolean nativeTestProviderIngestAt(long receiverHandle, long generation,
-            byte[] packet, long presentationTimeUs, int width, int height);
+            byte[] packet, long presentationTimeUs, int width, int height, long streamGeneration);
+    public static native boolean nativeTestProviderEnd(long receiverHandle, int stream,
+            long streamGeneration, long presentationTimeUs);
     public static native boolean nativeSetupStream(long receiverHandle, long generation, int stream, int connectionId);
     public static native boolean nativeSignalEndOfStream(long receiverHandle, long generation, int stream,
             long presentationTimeUs);

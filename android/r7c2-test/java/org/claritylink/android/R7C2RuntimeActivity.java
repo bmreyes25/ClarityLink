@@ -1361,7 +1361,7 @@ public final class R7C2RuntimeActivity extends Activity {
             for (int i=0;i<primaryFrames.length;i++) {
                 long frameStart = SystemClock.elapsedRealtimeNanos();
                 if (!NativeBridge.nativeTestProviderIngestAt(receiver, generation,
-                        packet(generation,110,1100,primaryFrames[i]), 1000L+i*40000L, 32, 32))
+                        packet(generation,110,1100,primaryFrames[i]), 1000L+i*40000L, 32, 32, 1))
                     throw new IllegalStateException("Type110 integrated access-unit ingest failed");
                 primaryLatencyUs.add((SystemClock.elapsedRealtimeNanos()-frameStart)/1000L);
                 admittedP++;
@@ -1369,7 +1369,7 @@ public final class R7C2RuntimeActivity extends Activity {
             for (int i=0;i<secondaryFrames.length;i++) {
                 long frameStart = SystemClock.elapsedRealtimeNanos();
                 if (!NativeBridge.nativeTestProviderIngestAt(receiver, generation,
-                        packet(generation,111,1101,secondaryFrames[i]), 2000L+i*40000L, 64, 64))
+                        packet(generation,111,1101,secondaryFrames[i]), 2000L+i*40000L, 64, 64, 1))
                     throw new IllegalStateException("Type111 integrated access-unit ingest failed");
                 secondaryLatencyUs.add((SystemClock.elapsedRealtimeNanos()-frameStart)/1000L);
                 admittedS++;
@@ -1417,7 +1417,7 @@ public final class R7C2RuntimeActivity extends Activity {
             }
             if(factory.outputCount(111)<1) throw new IllegalStateException("restarted Type111 emitted no Surface output");
             record("MEDIACODEC_SECONDARY_RESTART=PASS outputs="+factory.outputCount(111));
-            if (!NativeBridge.nativeSignalEndOfStream(receiver,generation,111,300000L))
+            if (!NativeBridge.nativeTestProviderEnd(receiver,111,2,300000L))
                 throw new IllegalStateException("Type111 API17 decoder EOS drain failed");
             focusedEvidence="displays=0,"+secondaryId+";type110=32x32/"+admittedP+"AU/"+pOut+
                     "surfaceSubmissions;type111=64x64/"+admittedS+"AU/"+sOut+"surfaceSubmissions"+

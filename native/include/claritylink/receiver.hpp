@@ -158,6 +158,8 @@ class ReceiverGeneration final {
   void close();
   SessionState state() const;
   bool synthetic_test_mode() const;
+  bool admitted_stream(StreamType type, uint16_t connection_id,
+                       uint64_t generation) const;
   ResourceCounts resources() const;
   uint64_t generation() const { return generation_; }
   std::vector<std::string> events() const;
