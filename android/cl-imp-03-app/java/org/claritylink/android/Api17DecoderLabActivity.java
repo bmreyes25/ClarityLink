@@ -14,6 +14,7 @@ import android.view.SurfaceView;
 import android.widget.FrameLayout;
 import android.widget.TextView;
 import java.io.ByteArrayOutputStream;
+import java.io.FileOutputStream;
 import java.io.InputStream;
 
 /** Emulator-only API17 MediaCodec integration probe. Synthetic fixtures only. */
@@ -72,6 +73,7 @@ public final class Api17DecoderLabActivity extends Activity implements Secondary
 
     private void decode(Surface primary, Surface secondary) {
         Api17SurfaceH264Decoder primaryDecoder = null, secondaryDecoder = null;
+        long primaryElapsedNs = 0, secondaryElapsedNs = 0, resolutionElapsedNs = 0;
         try {
             byte[] red = fixture("type110-red-32x32.h264.b64");
             byte[] blue = fixture("type111-blue-32x32.h264.b64");
@@ -84,26 +86,41 @@ public final class Api17DecoderLabActivity extends Activity implements Secondary
             byte[][] greenFrames = Api17SurfaceH264Decoder.extractVclFrames(green);
             primaryDecoder = new Api17SurfaceH264Decoder(32, 32, primary, 850001L, redConfig);
             secondaryDecoder = new Api17SurfaceH264Decoder(32, 32, secondary, 850002L, blueConfig);
+            long startedNs = System.nanoTime();
             int primaryFrames = feedTwoFrames(primaryDecoder, redFrames, 850001L);
+            primaryElapsedNs = System.nanoTime() - startedNs;
+            startedNs = System.nanoTime();
             int secondaryFrames = feedTwoFrames(secondaryDecoder, blueFrames, 850002L);
+            secondaryElapsedNs = System.nanoTime() - startedNs;
+            startedNs = System.nanoTime();
             secondaryDecoder.reset(64, 64, secondary, 850003L, greenConfig);
             int resolutionFrames = feedTwoFrames(secondaryDecoder, greenFrames, 850003L);
+            resolutionElapsedNs = System.nanoTime() - startedNs;
             secondaryFrameCount = secondaryFrames + resolutionFrames;
             boolean staleRejected = false;
             try { secondaryDecoder.decode(blueFrames[0], 300000L, 850002L, 1000L); }
             catch (Api17SurfaceH264Decoder.DecodeException expected) { staleRejected = true; }
             if (!staleRejected || primaryFrames < 1 || secondaryFrames < 1 || resolutionFrames < 1)
                 throw new IllegalStateException("decoder frame/generation validation failed");
-            Log.i(TAG, "CLIMP08_API17_MEDIACODEC_PASS primaryFrames=" + primaryFrames +
+            String result = "CLIMP08_API17_MEDIACODEC_PASS primaryFrames=" + primaryFrames +
                     " secondaryFrames=" + secondaryFrames + " resolutionFrames=" + resolutionFrames +
-                    " resolutionReset=64x64 independentStreams=true surfaceSubmissionOnly=true physicalScanout=UNPROVEN");
+                    " primaryElapsedNs=" + primaryElapsedNs + " secondaryElapsedNs=" + secondaryElapsedNs +
+                    " resolutionElapsedNs=" + resolutionElapsedNs +
+                    " resolutionReset=64x64 independentStreams=true surfaceSubmissionOnly=true " +
+                    "syntheticFixtures=true physicalScanout=UNPROVEN";
+            writeResult(result);
+            Log.i(TAG, result);
             updateSecondaryOverlay("CLARITYLINK\nINDEPENDENT FRAME TEST\nLAB ONLY\n" +
                     "Type111 H.264 fixture (synthetic, unauthenticated)\n" +
                     "Frame: " + secondaryFrameCount + "\nGeneration: 850003\n" +
                     "Logical source: 64x64\nMonotonic timestamp ns: " + System.nanoTime() +
                     "\nType110 remains on separate lab Surface");
         } catch (Throwable error) {
-            Log.e(TAG, "CLIMP08_API17_MEDIACODEC_FAIL", error);
+            String result = "CLIMP08_API17_MEDIACODEC_FAIL exception=" + error.getClass().getName() +
+                    " primaryElapsedNs=" + primaryElapsedNs + " secondaryElapsedNs=" + secondaryElapsedNs +
+                    " resolutionElapsedNs=" + resolutionElapsedNs + " syntheticFixtures=true";
+            writeResult(result);
+            Log.e(TAG, result, error);
         } finally {
             if (secondaryDecoder != null) secondaryDecoder.close();
             if (primaryDecoder != null) primaryDecoder.close();
@@ -111,6 +128,19 @@ public final class Api17DecoderLabActivity extends Activity implements Secondary
                 if (secondaryHost != null) secondaryHost.close();
                 finish();
             }});
+        }
+    }
+
+    private void writeResult(String result) {
+        FileOutputStream output = null;
+        try {
+            output = openFileOutput("climp08-api17-result.txt", MODE_PRIVATE);
+            output.write((result + "\n").getBytes("UTF-8"));
+            output.flush();
+        } catch (Exception error) {
+            Log.e(TAG, "CLIMP08_RESULT_WRITE_FAILED " + error.getClass().getName());
+        } finally {
+            if (output != null) try { output.close(); } catch (Exception ignored) { }
         }
     }
 
