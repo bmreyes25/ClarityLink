@@ -138,7 +138,7 @@ report.
 | N5 | Incomplete; no genuine Type111 through a Honda-compatible receiver path. |
 | M1 | Complete; model-specific source offer acquired, hashed, and classified. |
 | M2 | Strong candidate; VCM30T30 board/defconfig and firmware Linux identity correlate; exact build unresolved. |
-| M3 | Complete for tested API17 ARMv7 components and reproducible isolated guest setup. |
+| M3 | Partial; API17 ARMv7 guest and tested components work, but AVD creation/repair is still manual rather than a reusable one-command bootstrap. |
 | M4 | In progress; source-controlled core exists and API17 MediaCodec surface adapter executes, but integration remains a lab probe. |
 | M5 | Complete for libudev and API17 media probe. |
 | M6 | Incomplete; genuine negotiation evidence exists separately, but genuine media is not integrated here. |

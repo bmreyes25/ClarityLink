@@ -152,7 +152,7 @@ recovery, and Honda runtime evidence exist.
 |---|---|---|
 | M1 vendor source acquired/classified | Complete | Exact model-specific HTTP provenance and private hashes; strong compatibility candidate |
 | M2 target platform source compatibility | Strong candidate | VCM30T30 board and Android defconfig + archived `.45` identity/vermagic; exact build unresolved |
-| M3 native development environment reproducible | Complete for tested components | API17 ARM NDK build and classic AVD setup on USB; emulator archive/build metadata retained |
+| M3 native development environment reproducible | Partial | API17 ARM NDK build and classic AVD run on USB; AVD setup was manually constructed and is not yet a one-command bootstrap |
 | M4 source-controlled modernization component | In progress | Existing independent dual-display receiver core; API17 MediaCodec Surface probe persisted in lab APK |
 | M5 component executes in compatible lab | Complete for probe | API17 ARM guest, libudev scan, dual-surface MediaCodec probe and stale-generation rejection |
 | M6 genuine dual-stream laboratory integration | Incomplete | Genuine negotiation exists from Step 43P, but no genuine media is wired into this receiver/runtime |
