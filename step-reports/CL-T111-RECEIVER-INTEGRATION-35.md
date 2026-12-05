@@ -153,6 +153,13 @@ M7: Incomplete; Honda authentication, receiver handoff, physical cluster, and re
 - `python3 tools/check_repo_health.py` — FAILS on inherited issues outside this diff: CL-R0 review-scope hash mismatch for `tools/build_cl_imp_03_apks.sh` and three reports missing from the index (`CL-T111-CAR-TEST-29-result.md`, `CL-T111-FRAMEWORK-25.md`, `CL-T111-ZERO-BUDGET-28-result.md`). The command also reports 0 broken curated links and 0 forbidden tracked extensions.
 - `git diff --cached --check`, shell syntax checks, and `python3 -m unittest tests.tools.test_legacy_api17_armv7_lab` — PASS (3). Independent review and hosted PR checks remain pending.
 
+## GitHub publication
+
+- Branch: `codex/cl-t111-receiver-integration-35`, stacked on Campaign 34 branch `codex/cl-jmcs-modernization-34` at `a06d7d73babd143cb15aa0f070df61b89dce9ab6`.
+- Implementation commit published: `fab88b706bf22a40cf04c10ce1d86bbe52b068b9`.
+- Draft PR: [#189](https://github.com/bmreyes25/ClarityLink/pull/189), based on PR #188's head branch. At publication verification, remote branch SHA matched local SHA; the PR was open/draft with no review decision and no hosted checks reported. No independent review is claimed.
+- PR #188 remains open with no independent reviews or hosted checks. No PR was merged.
+
 ## Remaining blockers and next action
 
 1. **Genuine media provider:** there is no retained genuine access unit or
