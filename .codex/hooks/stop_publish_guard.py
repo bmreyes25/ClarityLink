@@ -5,6 +5,36 @@ import os
 import subprocess
 import sys
 
+def decision_for(task_state, audit, event, root, branch):
+    if task_state.get("result") == "TASK_STATUS":
+        detail = (f"task={task_state.get('task_id')} status={task_state.get('status')} "
+                  f"outside_scope={task_state.get('outside_scope')}")
+        return ({"systemMessage": f"Task-owned changes remain in {root} ({branch}); preserve scope and finish its task transaction. {detail}"}
+                if event.get("stop_hook_active") is True else
+                {"decision": "block", "reason": f"Task-owned changes remain in {root} ({branch}). {detail}"})
+    if audit.get("result") == "REMOTE_VERIFIED":
+        return {}
+    outcome = audit.get("result", "VERIFICATION_UNAVAILABLE")
+    detail = audit.get("reason") or "no verifier detail"
+    if outcome == "LOCAL_CHANGES_PENDING":
+        status = task_state.get("status", [])
+        reason = (f"Uncommitted changes exist in audited worktree {root} on {branch}; "
+                  f"no task reservation owns them. Preserve and inspect these paths: {status}. "
+                  "Do not retry publication for an already-published campaign from another worktree.")
+    elif outcome == "UNPUSHED_COMMITS":
+        reason = f"Unpublished commits exist in audited worktree {root} on {branch}; verify task ownership before publishing. {audit}"
+    elif outcome == "REMOTE_SHA_MISMATCH":
+        reason = f"Remote SHA or requested worktree identity mismatch for {root} on {branch}. {audit}"
+    elif outcome == "NO_REMOTE_BRANCH":
+        reason = f"Remote branch or PR verification unavailable for {root} on {branch}; publication is unverified. {detail}"
+    elif outcome == "AUTHENTICATION_FAILURE":
+        reason = f"Remote verification authentication failed for {root} on {branch}; publication is unverified. {detail}"
+    else:
+        reason = f"Publication verification returned {outcome} for {root} on {branch}; publication is unverified. {detail}"
+    if event.get("stop_hook_active") is True:
+        return {"systemMessage": reason}
+    return {"decision": "block", "reason": reason}
+
 def respond(value):
     print(json.dumps(value))
 
@@ -24,16 +54,6 @@ try:
         task_state = json.loads(task_guard.stdout or task_guard.stderr)
     except Exception:
         task_state = {"result": "PREFLIGHT_UNAVAILABLE", "reason": "task postflight could not be read"}
-    if task_state.get("result") == "TASK_STATUS":
-        reason = ("Task-owned changes remain; preserve them and complete the task transaction. "
-                  f"task={task_state.get('task_id')} status={task_state.get('status')} "
-                  f"outside_scope={task_state.get('outside_scope')} "
-                  f"next_step={task_state.get('next_step')}")
-        if event.get("stop_hook_active") is True:
-            respond({"systemMessage": reason})
-        else:
-            respond({"decision": "block", "reason": reason})
-        raise SystemExit(0)
     if task_state.get("result") not in {"NO_ACTIVE_TASK", "TASK_STATUS"}:
         reason = f"Task worktree postflight unavailable or blocked: {task_state.get('reason', task_state.get('result'))}"
         if event.get("stop_hook_active") is True:
@@ -47,15 +67,9 @@ try:
         result = json.loads(audit.stdout)
     except Exception:
         result = {"result": "NO_REMOTE_BRANCH", "reason": "publication audit unavailable"}
-    if result.get("result") == "REMOTE_VERIFIED":
-        respond({})
-    else:
-        reason = result.get("result", "UNKNOWN")
-        detail = result.get("reason", "local change or unverified remote state")
-        if event.get("stop_hook_active") is True:
-            respond({"systemMessage": f"Publication remains incomplete ({reason}: {detail}). The Stop hook already continued once; preserve state and report the blocker."})
-        else:
-            respond({"decision": "block", "reason": f"ClarityLink publication audit: {reason} ({detail}). Continue this turn. Review only the task's explicit public-safe file scope, then use tools/publish_checkpoint.sh with VERIFIED or WIP_UNVERIFIED. Never stage unknown files. If blocked, preserve local state and report the exact blocker."})
+    respond(decision_for(task_state, result, event, root, subprocess.run(
+        ["git", "-C", root, "branch", "--show-current"], capture_output=True,
+        text=True, timeout=1).stdout.strip()))
 except Exception as exc:
     reason = f"ClarityLink publication/task audit could not complete safely: {exc}. Preserve local state and inspect publication manually."
     try:
