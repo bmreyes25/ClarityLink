@@ -1,4 +1,5 @@
 #include "claritylink/authorized_media_provider.hpp"
+#include <atomic>
 #include <utility>
 
 namespace claritylink {
@@ -6,6 +7,9 @@ namespace {
 constexpr size_t kMaxUnit = 2U * 1024U * 1024U;
 constexpr size_t kMaxQueue = 8;
 constexpr size_t kMaxRetained = 4U * 1024U * 1024U;
+#if defined(CLARITYLINK_TEST_DIAGNOSTICS)
+std::atomic<uint64_t> next_test_identity{1};
+#endif
 void append_u64(std::vector<uint8_t>& out, uint64_t value) {
   for (int i = 56; i >= 0; i -= 8) out.push_back(static_cast<uint8_t>(value >> i));
 }
@@ -15,6 +19,9 @@ AuthorizedMediaProvider::AuthorizedMediaProvider(ReceiverGeneration& receiver,
     uint64_t session_id, uint64_t session_generation,
     const AuthenticationAuthority& authority, bool synthetic_lab_mode)
     : receiver_(receiver), session_id_(session_id), generation_(session_generation),
+#if defined(CLARITYLINK_TEST_DIAGNOSTICS)
+      identity_(next_test_identity.fetch_add(1)),
+#endif
       authorized_(synthetic_lab_mode && authority.synthetic_test_authority() &&
           receiver.synthetic_test_mode() &&
           session_id != 0 && session_generation == receiver.generation() &&
@@ -30,10 +37,21 @@ bool AuthorizedMediaProvider::bind(StreamType type, uint16_t id, uint64_t stream
   if (closed_ || !authorized_ || !id || !stream_generation || !width || !height || width > 4096 || height > 4096 ||
       (type != StreamType::Type110 && type != StreamType::Type111)) return false;
   Binding& b = binding(type);
-  if (!receiver_.admitted_stream(type, id, generation_)) return false;
-  if (b.id && !b.ended) return false;
+  uint32_t negotiated_width = 0, negotiated_height = 0;
+  if (!receiver_.admitted_stream_format(type, id, generation_, negotiated_width,
+                                        negotiated_height) ||
+      width != negotiated_width || height != negotiated_height) return false;
+  if (b.id && !b.ended && receiver_.admitted_stream(type, b.id, generation_)) return false;
   if (stream_generation <= b.generation) return false;
   if ((type == StreamType::Type110 ? secondary_ : primary_).id == id) return false;
+  if (b.id) {
+    for (auto it = queue_.begin(); it != queue_.end();) {
+      if (it->type == type) {
+        retained_bytes_ -= it->access_unit.size() + it->codec_configuration.size();
+        it = queue_.erase(it);
+      } else ++it;
+    }
+  }
   b = {id, stream_generation, width, height, false};
   return true;
 }
@@ -101,5 +119,17 @@ void AuthorizedMediaProvider::close() noexcept {
   std::lock_guard<std::mutex> lock(mutex_);
   closed_ = true; queue_.clear(); retained_bytes_ = 0;
   primary_ = {}; secondary_ = {};
+}
+size_t AuthorizedMediaProvider::pending() const noexcept {
+  std::lock_guard<std::mutex> lock(mutex_);
+  return queue_.size();
+}
+size_t AuthorizedMediaProvider::retained_bytes() const noexcept {
+  std::lock_guard<std::mutex> lock(mutex_);
+  return retained_bytes_;
+}
+bool AuthorizedMediaProvider::active() const noexcept {
+  std::lock_guard<std::mutex> lock(mutex_);
+  return authorized_ && !closed_;
 }
 }  // namespace claritylink

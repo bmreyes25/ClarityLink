@@ -5,6 +5,7 @@ import android.content.Context;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.hardware.display.DisplayManager;
 import android.view.Display;
 import android.view.Surface;
 import android.view.SurfaceHolder;
@@ -23,6 +24,9 @@ public final class SecondaryDisplayHost {
     private boolean closing;
     private Listener listener;
     private final Handler mainHandler=new Handler(Looper.getMainLooper());
+    private DisplayManager displayManager;
+    private DisplayManager.DisplayListener displayListener;
+    private int targetDisplayId=-1;
     public SecondaryDisplayHost(Listener listener) { this.listener = listener; }
     public boolean show(Context context, Display display, long generation,
                         DisplayPolicy.WarningVisibilityPolicy warningPolicy,
@@ -70,6 +74,21 @@ public final class SecondaryDisplayHost {
         surfaceAttached=false;
         state(DisplayPolicy.Admission.DISPLAY_ENUMERATED);
         try {
+            displayManager=(DisplayManager)context.getSystemService(Context.DISPLAY_SERVICE);
+            if(displayManager==null) throw new IllegalStateException("DisplayManager unavailable");
+            targetDisplayId=display.getDisplayId();
+            final long watchedGeneration=generation;
+            final int watchedDisplayId=targetDisplayId;
+            displayListener=new DisplayManager.DisplayListener() {
+                public void onDisplayAdded(int id) { }
+                public void onDisplayRemoved(int id) {
+                    if(id==watchedDisplayId) withdrawForInvalidDisplay(watchedGeneration);
+                }
+                public void onDisplayChanged(int id) {
+                    if(id==watchedDisplayId) withdrawForInvalidDisplay(watchedGeneration);
+                }
+            };
+            displayManager.registerDisplayListener(displayListener, mainHandler);
             context.createDisplayContext(display);
             state(DisplayPolicy.Admission.DISPLAY_CONTEXT_READY);
             presentation = new Candidate(context, display, layout, generation);
@@ -94,6 +113,13 @@ public final class SecondaryDisplayHost {
         presentation=null;
         generation=0;
         surfaceAttached=false;
+        if(displayManager!=null && displayListener!=null) {
+            try { displayManager.unregisterDisplayListener(displayListener); }
+            catch (RuntimeException failure) { error("display-listener-unregister", failure); }
+        }
+        displayListener=null;
+        displayManager=null;
+        targetDisplayId=-1;
         try {
             if (old != null) {
                 state(DisplayPolicy.Admission.DISMISS_REQUESTED);
@@ -140,6 +166,14 @@ public final class SecondaryDisplayHost {
             try { listener.error(operation, failure.getClass().getName()); }
             catch (RuntimeException ignored) { /* A listener cannot prevent cleanup. */ }
         }
+    }
+    private void withdrawForInvalidDisplay(long watchedGeneration) {
+        requireMainThread();
+        if(generation!=watchedGeneration || presentation==null) return;
+        // Any topology change on the selected output invalidates the admission
+        // evidence. Re-selection requires a fresh, unambiguous discovery pass.
+        state(DisplayPolicy.Admission.FAULTED);
+        close();
     }
     private final class Candidate extends Presentation {
         private final DisplayPolicy.Layout layout;

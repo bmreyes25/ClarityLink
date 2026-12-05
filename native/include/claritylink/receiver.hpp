@@ -124,6 +124,11 @@ struct StreamConfig {
   StreamType type;
   uint16_t connection_id;
   bool fail_setup = false;
+  // Negotiated stream format. Zero/zero means the transport has not supplied
+  // a video format yet; such a stream may be admitted but cannot be bound to
+  // an encoded-media provider.
+  uint32_t width = 0;
+  uint32_t height = 0;
 };
 
 struct ResourceCounts {
@@ -160,6 +165,9 @@ class ReceiverGeneration final {
   bool synthetic_test_mode() const;
   bool admitted_stream(StreamType type, uint16_t connection_id,
                        uint64_t generation) const;
+  bool admitted_stream_format(StreamType type, uint16_t connection_id,
+                              uint64_t generation, uint32_t& width,
+                              uint32_t& height) const;
   ResourceCounts resources() const;
   uint64_t generation() const { return generation_; }
   std::vector<std::string> events() const;

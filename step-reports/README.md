@@ -219,7 +219,7 @@ Reports are grouped by project era; titles and links are navigation, not a claim
 
 
 <details>
-<summary>40 preserved reports</summary>
+<summary>41 preserved reports</summary>
 
 - [Step 43A — Honda `/info` Type111 differential audit](43a-honda-info-type111-differential.md)
 - [Step 43B — Honda Screen property sources and descriptor xrefs](43b-screencopymain-property-source-trace.md)
@@ -261,6 +261,7 @@ Reports are grouped by project era; titles and links are navigation, not a claim
 - [Step 43T0-D4 — live read-only Honda network observation](43t0d4-netcfg-live-network-delta.md)
 - [Step 43T1-R0 — post-D4 offline readiness review](43t1-r0-post-d4-readiness-review.md)
 - [Step 43T1-PREP2 — offline runtime integration readiness](43t1-prep2-offline-runtime-integration-readiness.md)
+- [CL-T111-38 — Honda display, decoder, recovery, and stream contract](CL-T111-HONDA-INTEGRATION-38.md)
 
 </details>
 
