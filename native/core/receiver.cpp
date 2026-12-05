@@ -60,6 +60,8 @@ struct ReceiverGeneration::Stream {
   uint64_t generation;
   StreamType type;
   uint16_t id;
+  uint32_t width;
+  uint32_t height;
   StreamState state = StreamState::Configuring;
   bool listener = true;
   std::unique_ptr<MediaTransport> transport;
@@ -73,10 +75,12 @@ struct ReceiverGeneration::Stream {
   size_t retained_frames = 0;
   size_t accepted_access_units = 0;
   size_t decoder_outputs = 0;
-  Stream(StreamType t, uint16_t connection_id, std::shared_ptr<FrameSink> output,
+  Stream(StreamType t, uint16_t connection_id, uint32_t negotiated_width,
+         uint32_t negotiated_height, std::shared_ptr<FrameSink> output,
          bool test_mode, uint64_t owner_generation,
          std::unique_ptr<EncodedVideoDecoder> platform_decoder = nullptr)
-      : generation(owner_generation), type(t), id(connection_id),
+      : generation(owner_generation), type(t), id(connection_id), width(negotiated_width),
+        height(negotiated_height),
         encoded_decoder(std::move(platform_decoder)), sink(std::move(output)) {
     transport = std::make_unique<VectorMediaTransport>();
     if (type == StreamType::Type110) {
@@ -163,6 +167,8 @@ bool ReceiverGeneration::setup(uint64_t generation, const std::vector<StreamConf
   std::vector<uint16_t> ids;
   for (const auto& config : configs) {
     if (config.type != StreamType::Type110 && config.type != StreamType::Type111) return false;
+    if ((config.width == 0) != (config.height == 0) || config.width > 4096 || config.height > 4096)
+      return false;
     if (!config.connection_id || std::find(ids.begin(), ids.end(), config.connection_id) != ids.end()) return false;
     ids.push_back(config.connection_id);
     if ((primary_ && primary_->id == config.connection_id) ||
@@ -184,6 +190,7 @@ bool ReceiverGeneration::setup(uint64_t generation, const std::vector<StreamConf
         if (!platform_decoder) throw std::runtime_error("platform decoder creation failed");
       }
       auto stream = std::make_unique<Stream>(config.type, config.connection_id,
+          config.width, config.height,
           config.type == StreamType::Type110 ? display0_ : display1_, test_mode_, generation_,
           std::move(platform_decoder));
 #if defined(CLARITYLINK_TEST_DIAGNOSTICS)
@@ -390,6 +397,18 @@ bool ReceiverGeneration::admitted_stream(StreamType type, uint16_t id, uint64_t 
       type == StreamType::Type111 ? secondary_.get() : nullptr;
   return generation == generation_ && stream && stream->id == id &&
       stream->generation == generation_ && stream->state == StreamState::Active;
+}
+bool ReceiverGeneration::admitted_stream_format(StreamType type, uint16_t id,
+    uint64_t generation, uint32_t& width, uint32_t& height) const {
+  std::lock_guard<std::mutex> l(mutex_);
+  const Stream* stream = type == StreamType::Type110 ? primary_.get() :
+      type == StreamType::Type111 ? secondary_.get() : nullptr;
+  if (generation != generation_ || !stream || stream->id != id ||
+      stream->generation != generation_ || stream->state != StreamState::Active ||
+      !stream->width || !stream->height) return false;
+  width = stream->width;
+  height = stream->height;
+  return true;
 }
 ResourceCounts ReceiverGeneration::resources() const {
   std::lock_guard<std::mutex> l(mutex_);

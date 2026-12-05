@@ -36,9 +36,12 @@ class AuthorizedMediaProvider final {
   Result drain_one();
   bool end_stream(StreamType type, uint64_t stream_generation, uint64_t timestamp);
   void close() noexcept;
-  size_t pending() const noexcept { return queue_.size(); }
-  size_t retained_bytes() const noexcept { return retained_bytes_; }
-  bool active() const noexcept { return authorized_ && !closed_; }
+  size_t pending() const noexcept;
+  size_t retained_bytes() const noexcept;
+  bool active() const noexcept;
+#if defined(CLARITYLINK_TEST_DIAGNOSTICS)
+  uint64_t test_identity() const noexcept { return identity_; }
+#endif
 
  private:
   struct Binding { uint16_t id = 0; uint64_t generation = 0; uint32_t width = 0, height = 0; bool ended = false; };
@@ -47,6 +50,9 @@ class AuthorizedMediaProvider final {
   mutable std::mutex mutex_;
   uint64_t session_id_;
   uint64_t generation_;
+#if defined(CLARITYLINK_TEST_DIAGNOSTICS)
+  uint64_t identity_;
+#endif
   bool authorized_;
   bool closed_ = false;
   Binding primary_, secondary_;

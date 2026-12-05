@@ -16,6 +16,13 @@ public final class NativeBridge {
             long secondarySurface, Api17SurfaceH264DecoderFactory decoderFactory, boolean explicitLabMode);
     public static native boolean nativeSetup(long receiverHandle, long generation, int primaryConnectionId,
                                              int secondaryConnectionId, boolean includeSecondary);
+    /** Negotiated-format setup is restricted to explicit API17 laboratory receivers. */
+    public static native boolean nativeTestSetupWithFormat(long receiverHandle, long generation,
+            int primaryConnectionId, int primaryWidth, int primaryHeight,
+            int secondaryConnectionId, int secondaryWidth, int secondaryHeight,
+            boolean includeSecondary);
+    public static native boolean nativeTestSetupStreamWithFormat(long receiverHandle, long generation,
+            int stream, int connectionId, int width, int height);
     /** Explicit synthetic test envelope. Production CarPlay transport never calls this method. */
     public static native boolean nativeTestIngestSyntheticPacket(long receiverHandle, long generation, byte[] packet);
     public static native boolean nativeTestIngestSyntheticPacketAt(long receiverHandle, long generation,
@@ -25,6 +32,8 @@ public final class NativeBridge {
             byte[] packet, long presentationTimeUs, int width, int height, long streamGeneration);
     public static native boolean nativeTestProviderEnd(long receiverHandle, int stream,
             long streamGeneration, long presentationTimeUs);
+    /** Test-only stable identity for verifying persistent provider ownership in API17 lab runs. */
+    public static native long nativeTestProviderIdentity(long receiverHandle);
     public static native boolean nativeSetupStream(long receiverHandle, long generation, int stream, int connectionId);
     public static native boolean nativeSignalEndOfStream(long receiverHandle, long generation, int stream,
             long presentationTimeUs);

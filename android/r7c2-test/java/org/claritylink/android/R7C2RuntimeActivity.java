@@ -56,6 +56,7 @@ public final class R7C2RuntimeActivity extends Activity {
     private AndroidAudioAdapter activityDestroyAudio;
     private InputBridge activityDestroyInput;
     private final CountDownLatch activityDestroyed = new CountDownLatch(1);
+    private final CountDownLatch displayWithdrawal = new CountDownLatch(1);
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private volatile CountDownLatch destructionHeartbeat;
     private boolean started;
@@ -608,6 +609,7 @@ public final class R7C2RuntimeActivity extends Activity {
                         synchronized(surfaceLock) { presentationSurface=surface; }
                         if(surface==null) {
                             record("SECONDARY_SURFACE_DESTROYED");
+                            displayWithdrawal.countDown();
                             long handle=activeRaceSecondarySurface; activeRaceSecondarySurface=0;
                             if(handle>0) { NativeBridge.nativeReleaseSurface(handle); record("SECONDARY_SINK_INVALIDATED"); }
                             CountDownLatch destroyed=secondarySurfaceDestroyed;
@@ -648,6 +650,26 @@ public final class R7C2RuntimeActivity extends Activity {
             catch(Throwable t) {
                 error=t.getClass().getName()+":"+String.valueOf(t.getMessage());
                 Log.e(TAG,"integrated MediaCodec receiver case failed",t); saveResult(0,error);
+            } finally {
+                if(secondaryHost!=null) runOnUiThread(new Runnable(){public void run(){secondaryHost.close();}});
+                runOnUiThread(new Runnable(){public void run(){finish();}});
+            }
+            return;
+        }
+        if("display-withdrawal".equals(getIntent().getStringExtra("r7dMode"))) {
+            try {
+                if(!displayWithdrawal.await(15,TimeUnit.SECONDS))
+                    throw new IllegalStateException("selected display did not withdraw within the bounded test window");
+                synchronized(surfaceLock) {
+                    if(presentationSurface!=null || primarySurface==null || !primarySurface.isValid())
+                        throw new IllegalStateException("secondary withdrawal failed to preserve primary Surface ownership");
+                }
+                record("DISPLAY_REMOVAL_WITHDRAWAL=PASS secondarySurface=null primarySurface=valid");
+                focusedEvidence="secondary_surface_withdrawn=true;primary_surface_valid=true";
+                saveResult(0,null);
+            } catch(Throwable t) {
+                error=t.getClass().getName()+":"+String.valueOf(t.getMessage());
+                Log.e(TAG,"display withdrawal case failed",t); saveResult(0,error);
             } finally {
                 if(secondaryHost!=null) runOnUiThread(new Runnable(){public void run(){secondaryHost.close();}});
                 runOnUiThread(new Runnable(){public void run(){finish();}});
@@ -1346,13 +1368,24 @@ public final class R7C2RuntimeActivity extends Activity {
         long receiver = 0;
         try {
             receiver = NativeBridge.nativeCreateReceiverWithMediaCodecs(generation, p, s, factory, true);
-            if (receiver <= 0 || !NativeBridge.nativeSetup(receiver, generation, 1100, 1101, true))
+            if (receiver <= 0 || !NativeBridge.nativeTestSetupWithFormat(receiver, generation,
+                    1100, 32, 32, 1101, 64, 64, true))
                 throw new IllegalStateException("existing receiver core rejected dual MediaCodec SETUP");
             boolean duplicate = NativeBridge.nativeSetupStream(receiver, generation, 111, 1101);
             if (duplicate) throw new IllegalStateException("duplicate Type111 stream admission accepted");
 
             byte[][] primaryFrames = Api17SurfaceH264Decoder.extractVclFrames(h110);
             byte[][] secondaryFrames = Api17SurfaceH264Decoder.extractVclFrames(h111);
+            if (NativeBridge.nativeTestProviderIdentity(receiver)!=0)
+                throw new IllegalStateException("provider existed before first media submission");
+            boolean formatMismatchRejected=false;
+            try { formatMismatchRejected=!NativeBridge.nativeTestProviderIngestAt(receiver,generation,
+                    packet(generation,110,1100,primaryFrames[0]),500L,64,64,1); }
+            catch(IllegalStateException expected) { formatMismatchRejected=true; }
+            if (!formatMismatchRejected)
+                throw new IllegalStateException("provider accepted a caller format that disagrees with receiver SETUP");
+            long persistentProviderId=NativeBridge.nativeTestProviderIdentity(receiver);
+            if(persistentProviderId<=0) throw new IllegalStateException("provider was not retained after first submission");
             int admittedP = 0, admittedS = 0;
             ArrayList<Long> primaryLatencyUs = new ArrayList<Long>();
             ArrayList<Long> secondaryLatencyUs = new ArrayList<Long>();
@@ -1366,6 +1399,8 @@ public final class R7C2RuntimeActivity extends Activity {
                 primaryLatencyUs.add((SystemClock.elapsedRealtimeNanos()-frameStart)/1000L);
                 admittedP++;
             }
+            if(NativeBridge.nativeTestProviderIdentity(receiver)!=persistentProviderId)
+                throw new IllegalStateException("provider identity changed across JNI ingress calls");
             for (int i=0;i<secondaryFrames.length;i++) {
                 long frameStart = SystemClock.elapsedRealtimeNanos();
                 if (!NativeBridge.nativeTestProviderIngestAt(receiver, generation,
@@ -1406,22 +1441,77 @@ public final class R7C2RuntimeActivity extends Activity {
                 throw new IllegalStateException("primary did not continue after secondary decoder failure");
             record("MEDIACODEC_SECONDARY_FAILURE_ISOLATION=PASS primary_continued=true");
 
-            if (!NativeBridge.nativeSetupStream(receiver,generation,111,1102))
+            if (!NativeBridge.nativeTestSetupStreamWithFormat(receiver,generation,111,1102,64,64))
                 throw new IllegalStateException("secondary re-admission after isolated failure failed");
+            if(NativeBridge.nativeTestProviderIngestAt(receiver,generation,
+                    packet(generation,111,1101,secondaryFrames[0]),205000L,64,64,1))
+                throw new IllegalStateException("retired Type111 binding accepted a delayed frame");
             int restartedFrames=0;
             for(int i=0;i<secondaryFrames.length;i++) {
-                if (!NativeBridge.nativeTestIngestSyntheticPacketAt(receiver,generation,
-                        packet(generation,111,1102,secondaryFrames[i]),210000L+i*40000L))
+                if (!NativeBridge.nativeTestProviderIngestAt(receiver,generation,
+                        packet(generation,111,1102,secondaryFrames[i]),210000L+i*40000L,64,64,2))
                     throw new IllegalStateException("recreated secondary decoder failed");
                 restartedFrames++;
             }
+            if(NativeBridge.nativeTestProviderIdentity(receiver)!=persistentProviderId)
+                throw new IllegalStateException("provider identity changed during secondary stream recreation");
             if(factory.outputCount(111)<1) throw new IllegalStateException("restarted Type111 emitted no Surface output");
             record("MEDIACODEC_SECONDARY_RESTART=PASS outputs="+factory.outputCount(111));
-            if (!NativeBridge.nativeTestProviderEnd(receiver,111,2,300000L))
-                throw new IllegalStateException("Type111 API17 decoder EOS drain failed");
+            // Measure the same receiver-bound provider for a bounded sustained
+            // interval. The short fixture pass above proves lifecycle edges;
+            // this saturated, deterministic loop gives comparable delivery and
+            // Surface-submission rates over many more than six access units.
+            final long soakDurationNs=TimeUnit.SECONDS.toNanos(60);
+            final long soakStart=SystemClock.elapsedRealtimeNanos();
+            final long soakDeadline=soakStart+soakDurationNs;
+            final long soakSurface110Start=factory.outputCount(110);
+            final long soakSurface111Start=factory.outputCount(111);
+            int soak110=0,soak111=0,soakIndex110=0,soakIndex111=0;
+            ArrayList<Long> soakLatency110=new ArrayList<Long>();
+            ArrayList<Long> soakLatency111=new ArrayList<Long>();
+            long soakPts=400000L;
+            while(SystemClock.elapsedRealtimeNanos()<soakDeadline) {
+                long frameStart=SystemClock.elapsedRealtimeNanos();
+                if(!NativeBridge.nativeTestProviderIngestAt(receiver,generation,
+                        packet(generation,110,1100,primaryFrames[soakIndex110++%primaryFrames.length]),
+                        soakPts,32,32,1))
+                    throw new IllegalStateException("sustained Type110 provider delivery failed");
+                soakLatency110.add((SystemClock.elapsedRealtimeNanos()-frameStart)/1000L);
+                soak110++; soakPts+=40000L;
+                frameStart=SystemClock.elapsedRealtimeNanos();
+                if(!NativeBridge.nativeTestProviderIngestAt(receiver,generation,
+                        packet(generation,111,1102,secondaryFrames[soakIndex111++%secondaryFrames.length]),
+                        soakPts,64,64,2))
+                    throw new IllegalStateException("sustained Type111 provider delivery failed");
+                soakLatency111.add((SystemClock.elapsedRealtimeNanos()-frameStart)/1000L);
+                soak111++; soakPts+=40000L;
+            }
+            long soakElapsed=SystemClock.elapsedRealtimeNanos()-soakStart;
+            long soakOut110=factory.outputCount(110)-soakSurface110Start;
+            long soakOut111=factory.outputCount(111)-soakSurface111Start;
+            if(soak110<10 || soak111<10 || soakOut110<1 || soakOut111<1)
+                throw new IllegalStateException("sustained provider run lacked enough inputs or Surface submissions");
+            record("PROVIDER_SUSTAINED_METRICS durationMs="+(soakElapsed/1000000L)+
+                    " type110AU="+soak110+" type111AU="+soak111+
+                    " type110SurfaceSubmissions="+soakOut110+" type111SurfaceSubmissions="+soakOut111+
+                    " aggregateAUPerSecond="+String.format(java.util.Locale.US,"%.3f",
+                        ((double)(soak110+soak111))/(soakElapsed/1000000000.0))+
+                    " type110_p50_us="+percentileUs(soakLatency110,50)+" type110_p95_us="+
+                        percentileUs(soakLatency110,95)+" type111_p50_us="+percentileUs(soakLatency111,50)+
+                    " type111_p95_us="+percentileUs(soakLatency111,95)+
+                    " synthetic=true;Surface_submissions_are_not_scanout");
+            if (!NativeBridge.nativeTestProviderEnd(receiver,110,1,soakPts) ||
+                    !NativeBridge.nativeTestProviderEnd(receiver,111,2,soakPts))
+                throw new IllegalStateException("API17 decoder EOS drain failed");
             focusedEvidence="displays=0,"+secondaryId+";type110=32x32/"+admittedP+"AU/"+pOut+
                     "surfaceSubmissions;type111=64x64/"+admittedS+"AU/"+sOut+"surfaceSubmissions"+
                     ";restartFrames="+restartedFrames+";restartSurfaceSubmissions="+factory.outputCount(111)+";durationMs="+(runNanos/1000000L)+
+                    ";providerSoakDurationMs="+(soakElapsed/1000000L)+";providerSoakType110AU="+soak110+
+                    ";providerSoakType111AU="+soak111+";providerSoakType110SurfaceSubmissions="+soakOut110+
+                    ";providerSoakType111SurfaceSubmissions="+soakOut111+";providerSoakAggregateAUperSec="+
+                    String.format(java.util.Locale.US,"%.3f",((double)(soak110+soak111))/(soakElapsed/1000000000.0))+
+                    ";providerSoakType110P95us="+percentileUs(soakLatency110,95)+
+                    ";providerSoakType111P95us="+percentileUs(soakLatency111,95)+
                     ";inputMilliFps="+(((long)(admittedP+admittedS)*1000000000000L)/Math.max(1L,runNanos))+
                     ";cpuThreadMs="+(cpuNanos/1000000L)+";pssKb="+Debug.getPss()+
                     ";p50us="+percentileUs(primaryLatencyUs,50)+","+percentileUs(secondaryLatencyUs,50)+
