@@ -1,0 +1,18 @@
+# Comparative receiver surroundings
+
+The Civic and Clarity native JMCS and CarPlay proxy binaries are byte-identical. The surrounding packages require separate analysis; APK or ODEX hash changes alone do not establish a Type111 implementation.
+
+| Artifact | Actual difference | Technical implication | ClarityLink relevance | Confidence |
+| --- | --- | --- | --- | --- |
+| CarPlayService.apk | Binary manifest and resources are identical; ZIP differences are confined to signing metadata. | Package declaration, permissions, and bundled resources did not change. | No new integration interface shown by the APK. | High |
+| CarPlayService.odex | Same 106 classes; Clarity has two additional method references related to broadcast registration and power handling. | A service lifecycle change is plausible; method reference inventory alone cannot establish executed behavior. | Inspect power and receiver lifecycle before relying on factory service integration. | Medium |
+| CarPlay.apk and ODEX | Identical binary manifest; only signing entries and compiled resource table differ in the APK. Both ODEX files have 55 classes and the same 598 method references. | Package configuration is stable; resource identifiers may differ. | No evidence here of an added Type111 receiver interface. | Medium |
+| ExternalDisplayOutService.apk | Binary manifest is identical. Of 1,500 shared ZIP entries, 215 differ; Civic has four unique entries and Clarity eight. Distinct resources include model-specific meter content. | Product display resources diverged without a changed package registration contract. | Factory display ownership and content policy are model specific. | High |
+| ExternalDisplayOutService.odex | Civic: 910 classes and 7,212 method references. Clarity: 907 classes and 7,208 references. Method differences cluster in phone, audio, power and navigation interfaces. | There are implementation differences, but the inventory does not reveal a Type111 video path. | Avoid transplanting the Civic display service; further code-level analysis is required. | Medium |
+| ExternalDisplayApService.apk and ODEX | APK ZIP entries are identical. ODEX files retain the same 27 classes and 408 method references despite differing hashes. | Optimized code or build metadata differs without a changed exposed class/method inventory. | Existing display service API remains the candidate compatibility boundary; no new video method is established. | Medium |
+| VideoManagerApService.apk and ODEX | APK ZIP entries are identical. ODEX files retain the same 30 classes and 251 method references. | No inventory-level API evolution is apparent. | No new decoder handoff is demonstrated. | Medium |
+| Three Mitsubishi API JAR/ODEX pairs | JAR ZIP entries match within each pair. ODEX class and method inventories match: CarPlay 74/619, external display 17/272, video manager 9/99. | Hash differences do not show an added API surface. | Do not assume a new public factory interface exists. | Medium |
+| media_codecs.xml | Identical in both firmware sets. | Decoder declaration did not change in this artifact. | No evidence of expanded codec capacity. | High |
+| media_codecs_performance.xml | Unavailable in one comparison tree. | No comparison possible. | Unknown. | High |
+
+Method: compare APK ZIP entries and binary manifests with `aapt`; enumerate and disassemble ODEX classes and methods with `baksmali`. Detailed proprietary inventories and disassembly remain in private USB research. Disassembly confirms CarPlayService's power broadcast registration differs; most changed ExternalDisplayOutService classes are not yet classified at the instruction level. These findings do not establish a physical display Surface contract or genuine Type111 media route.

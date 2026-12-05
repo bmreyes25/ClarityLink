@@ -1360,16 +1360,16 @@ public final class R7C2RuntimeActivity extends Activity {
             long runStart = SystemClock.elapsedRealtimeNanos();
             for (int i=0;i<primaryFrames.length;i++) {
                 long frameStart = SystemClock.elapsedRealtimeNanos();
-                if (!NativeBridge.nativeTestIngestSyntheticPacketAt(receiver, generation,
-                        packet(generation,110,1100,primaryFrames[i]), 1000L+i*40000L))
+                if (!NativeBridge.nativeTestProviderIngestAt(receiver, generation,
+                        packet(generation,110,1100,primaryFrames[i]), 1000L+i*40000L, 32, 32))
                     throw new IllegalStateException("Type110 integrated access-unit ingest failed");
                 primaryLatencyUs.add((SystemClock.elapsedRealtimeNanos()-frameStart)/1000L);
                 admittedP++;
             }
             for (int i=0;i<secondaryFrames.length;i++) {
                 long frameStart = SystemClock.elapsedRealtimeNanos();
-                if (!NativeBridge.nativeTestIngestSyntheticPacketAt(receiver, generation,
-                        packet(generation,111,1101,secondaryFrames[i]), 2000L+i*40000L))
+                if (!NativeBridge.nativeTestProviderIngestAt(receiver, generation,
+                        packet(generation,111,1101,secondaryFrames[i]), 2000L+i*40000L, 64, 64))
                     throw new IllegalStateException("Type111 integrated access-unit ingest failed");
                 secondaryLatencyUs.add((SystemClock.elapsedRealtimeNanos()-frameStart)/1000L);
                 admittedS++;

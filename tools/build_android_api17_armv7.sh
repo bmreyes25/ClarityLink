@@ -47,7 +47,7 @@ fi
 target=armv7a-linux-androideabi17
 "$toolchain/bin/$target-clang++" -std=c++17 -O2 -fPIC -fvisibility=hidden -fno-rtti \
   -march=armv7-a -mfloat-abi=softfp -mfpu=vfpv3-d16 -I"$repo/native/include" -I"$out/ffmpeg/include" \
-  -fexceptions -shared "$repo/native/core/receiver.cpp" -L"$out/ffmpeg/lib" -Wl,--no-undefined -Wl,--exclude-libs,ALL \
+  -fexceptions -shared "$repo/native/core/receiver.cpp" "$repo/native/core/authorized_media_provider.cpp" -L"$out/ffmpeg/lib" -Wl,--no-undefined -Wl,--exclude-libs,ALL \
   -Wl,-soname,libclaritylink_receiver.so -lavcodec -lswscale -lavutil -lm -ldl -static-libstdc++ \
   -o "$out/libclaritylink_receiver.so"
 "$toolchain/bin/llvm-strip" --strip-unneeded "$out/libclaritylink_receiver.so"

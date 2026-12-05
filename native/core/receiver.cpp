@@ -381,6 +381,9 @@ void ReceiverGeneration::sync_state() {
   state_ = primary_ || secondary_ ? SessionState::Active : SessionState::InfoExchanged;
 }
 SessionState ReceiverGeneration::state() const { std::lock_guard<std::mutex> l(mutex_); return state_; }
+bool ReceiverGeneration::synthetic_test_mode() const {
+  std::lock_guard<std::mutex> l(mutex_); return test_mode_;
+}
 ResourceCounts ReceiverGeneration::resources() const {
   std::lock_guard<std::mutex> l(mutex_);
   const auto count = [](const Stream* stream, bool owned) -> std::size_t {
