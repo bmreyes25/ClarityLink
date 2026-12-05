@@ -3,7 +3,7 @@
     <uses-sdk android:minSdkVersion="17" android:targetSdkVersion="17" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-feature android:name="android.hardware.usb.host" android:required="false" />
-    <application android:label="ClarityLink R7C2 Offline Test">
+    <application android:label="ClarityLink R7C2 Offline Test" android:debuggable="true">
         <activity android:name="org.claritylink.android.R7C6SmokeActivity"
             android:exported="true" />
         <activity android:name="org.claritylink.android.R7C7LifecycleGuardActivity"

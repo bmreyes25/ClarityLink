@@ -11,10 +11,18 @@ public final class NativeBridge {
     public static native void nativeClearSurface(long surfaceHandle, long generation);
     public static native long nativeCreateReceiver(long generation, long primarySurface,
                                                     long secondarySurface, boolean explicitLabMode);
+    /** API17 MediaCodec injection; accepted only for explicit synthetic laboratory sessions. */
+    public static native long nativeCreateReceiverWithMediaCodecs(long generation, long primarySurface,
+            long secondarySurface, Api17SurfaceH264DecoderFactory decoderFactory, boolean explicitLabMode);
     public static native boolean nativeSetup(long receiverHandle, long generation, int primaryConnectionId,
                                              int secondaryConnectionId, boolean includeSecondary);
     /** Explicit synthetic test envelope. Production CarPlay transport never calls this method. */
     public static native boolean nativeTestIngestSyntheticPacket(long receiverHandle, long generation, byte[] packet);
+    public static native boolean nativeTestIngestSyntheticPacketAt(long receiverHandle, long generation,
+            byte[] packet, long presentationTimeUs);
+    public static native boolean nativeSetupStream(long receiverHandle, long generation, int stream, int connectionId);
+    public static native boolean nativeSignalEndOfStream(long receiverHandle, long generation, int stream,
+            long presentationTimeUs);
     public static native void nativeDisconnect(long receiverHandle);
     public static native void nativeReleaseReceiver(long receiverHandle);
     /** Present only in explicitly built R7C2 test artifacts. */
