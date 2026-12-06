@@ -9,6 +9,7 @@ See [R7C3 report](43t1-r7c3-final-android-integration-closure.md): test-only JNI
 ## Current / latest milestones
 
 - [CL-JMCS-NATIVE-41 — API17/ARMv7 receiver extension build proof](CL-JMCS-NATIVE-41.md) — existing independently authored bridge code compiles for the preserved receiver ABI and resolves against preserved libc exports; no JMCS patch, runtime load, or restoration route is established.
+- [CL-JMCS-NATIVE-INTEGRATION-42 — offline JMCS modification and API17 load proof](CL-JMCS-NATIVE-INTEGRATION-42.md) — reproduced the private appended-PT_LOAD stock-pass-through copy byte-for-byte and loaded the Campaign 41 library through the archived Honda API17 linker under ARMv7 QEMU; no receiver instruction or Type111 session was executed.
 
 - [CL-T111-COMPARATIVE-JMCS-36A — comparative surroundings and provider boundary](CL-T111-COMPARATIVE-JMCS-36A.md) — Civic/Clarity service and API comparison plus bounded synthetic media provider exercised in the API17 ARM lab; genuine media and Honda integration remain unproven.
 
