@@ -1,5 +1,10 @@
 > **Historical log.** This file accumulates dated records and is kept for provenance. For current status read [docs/status/README.md](docs/status/README.md).
 
+# CL-T111 blocker resolution 45 — 2026-12-05
+
+- [Campaign 45 findings](research/native/cl-t111-blocker-resolution-45.md) — source-backed CFLite/TextureView/Honda host/recovery boundaries; API 17 TextureView lifecycle component executed in the preserved ARM emulator; no Honda Surface admission, video presentation, calibrated geometry, accepted Type111 object path, or independent restoration is established.
+- [Campaign 45 step report](step-reports/CL-T111-BLOCKER-RESOLUTION-45.md) — implemented host-supplied TextureView Surface lifecycle adapter; API 17 instrumentation 8/8 pass; Honda integration remains fail-closed.
+
 # R7C4 final Android integration closure — 2026-10-07
 
 - [R7C4 report](step-reports/43t1-r7c4-final-android-integration-closure.md) — local environment restored; API17 Dalvik native socket/JNI probes and 100-cycle synthetic-ingest run passed; deterministic race/fault matrix remains blocked.
