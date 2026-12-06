@@ -1,93 +1,109 @@
 # ClarityLink
 
-[![Offline CI](https://github.com/bmreyes25/ClarityLink/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/bmreyes25/ClarityLink/actions/workflows/ci.yml)
+ClarityLink is an independent research and Android integration project for a 2018 Honda Clarity. Its goal is to keep factory Type110 CarPlay on the center display while routing a legitimate, independent Type111 navigation video stream through the original Honda JMCS receiver to the instrument cluster.
 
-ClarityLink is an independent automotive software research and Android integration project. It investigates how an existing main CarPlay display could remain undisturbed while navigation video is rendered on a separate secondary display.
+> **Current state:** The selected architecture is original JMCS plus a standalone Android display. The latest provider-to-renderer implementation is in [open PR #204](https://github.com/bmreyes25/ClarityLink/pull/204), not on main. Its end-to-end lab media is synthetic. Genuine Honda Type111 playback and standalone Display 1 ownership have not been demonstrated.
 
-The target under study is a 2018 Honda Clarity PHEV Touring (MY16ADA). Genuine Honda receiver integration and instrument-cluster video output have **not** been established. The Android work described here runs in a synthetic laboratory environment; it does not demonstrate a working vehicle modification.
+ClarityLink is not affiliated with Honda or Apple.
 
-## Engineering problem
+## Selected architecture
 
-The project explores two distinct boundaries: preserving the existing Type110/main-display experience while managing an independent Type111/secondary video stream, and identifying whether the OEM receiver and instrument cluster expose supported, authorized interfaces for that stream. The laboratory can test the first boundary. The required Honda contracts for the second remain unknown.
+The target path is:
 
-ClarityLink is not affiliated with Honda, Apple, or another manufacturer.
+**iPhone → modernized original Honda JMCS → legitimate independent Type111 video → existing ClarityLink media provider → ReceiverGeneration → JNI → NVIDIA MediaCodec → TextureView → standalone Android Presentation → Honda Display 1 → instrument cluster.**
 
-## What has been built
-
-The API17 laboratory prototype exercises Android 4.2.2 process and Binder behavior, actual H.264 `MediaCodec` decoding, Binder/PFD frame delivery, concurrent Type110 and Type111 streams, per-session ownership, per-stream generation fencing, stale-frame rejection, View and producer process-death recovery, warning-gated withdrawal and restoration, and a secondary output host. CL-R7 passed both API17 setup orders (Type110-first and Type111-first), with decoded-pixel verification, warning withdrawal/restoration, View-process death and reattachment, Type110 continuity, and cleanup. The final CL-R4 campaign reran that demonstration on the same candidate source.
-
-CL-R4 reliability acceptance is **API17 laboratory PASS**. On source fingerprint `90fabf6d8a31c69a82b4c23fcc00d4823ed399f321e06e262a9b0530883552c3` and APK SHA-256 `fd5b20b4e281424f6880ebc48acd9483ba094d13dec6e57a44c1e006a355beac`, all 12 required cases and all 12 priority combinations passed, including queue saturation with process death/teardown, delayed callbacks, owner/child cleanup, decoder shutdown during delivery, multiple View replacements, registration/replay security, crash recovery, and aggregate resource cleanup. The machine-readable checkpoint and detailed evidence are preserved locally under ignored `build/cl-r4-acceptance-20261019-234709-22337/`; generated emulator evidence is not published in the repository.
-
-## Architecture
+Factory Type110 CarPlay remains on the center display. ClarityLink does not replace JMCS, build a replacement cluster, or add a second media engine.
 
 ```mermaid
 flowchart LR
-  subgraph Lab[Verified synthetic Android laboratory]
-    owner[Type110 owner and session authority]
-    comp[Compositor service]
-    producer[H.264 producer and decoder]
-    view[Type111 View sink]
-    output[Secondary output host]
-    owner -->|Binder lifecycle and authorization| comp
-    producer -->|Binder plus PFD frames| comp
-    comp -->|independent Type110 / Type111 streams| view
-    view --> output
+  phone[iPhone] --> jmcs[Original Honda JMCS]
+  jmcs -->|Factory Type110 stays on center display| center[Center display]
+  jmcs -.->|Authorized Type111 admission and media handoff not established| provider[Existing ClarityLink media provider]
+  subgraph Lab[Campaign 47 synthetic API 17 lab candidate in PR 204]
+    fixtures[Synthetic Type110 and Type111 fixtures] --> provider
+    provider --> generation[ReceiverGeneration]
+    generation --> jni[JNI]
+    jni --> codec[NVIDIA MediaCodec]
+    codec --> texture[TextureView]
+    texture --> presentation[Standalone Android Presentation]
   end
-  phone[iPhone] --> receiver[Honda CarPlay receiver]
-  receiver -->|existing main-display behavior| main[Display 0]
-  receiver -.->|authenticated Type111 delegation unverified| comp
-  output -.->|OEM frame admission and restoration unverified| cluster[Instrument cluster Display 1]
+  presentation -.->|Honda Display 1 owner handoff and restoration not established| display1[Display 1]
+  display1 --> cluster[Instrument cluster]
 ```
 
-Solid links inside the lab show synthetic components that have been exercised on the emulator. Dashed links show the unverified OEM boundaries. The architecture does not claim that the laboratory receiver or output host connects to Honda hardware.
+The solid lab path has been exercised with synthetic fixtures. The dashed paths are open Honda integration boundaries. TextureView readback proves content reached the lab SurfaceTexture; it does not prove display composition or physical scanout.
 
-## Verified milestones
+## Engineering progress
 
-| Milestone | Current result | Scope |
-|---|---|---|
-| CL-R1 through CL-R3 | Lab PASS | Warning preemption, API17 isolation, and Binder-to-View rendering. |
-| CL-R4 | API17 laboratory PASS | All 12 required cases and 12 priority combinations passed on one source fingerprint/APK; see the local acceptance manifest noted above. |
-| CL-R5 / CL-R6 | Synthetic lab model | Honda authentication delegation and OEM Display 1 frame admission are unproven. |
-| CL-R7 | API17 laboratory PASS | Both setup orders, H.264 pixel checks, warning withdrawal/recovery, Type110 continuity, View reattachment, and cleanup passed after the CL-R4 fixes. This is not hardware validation. |
-| Honda vehicle validation | Not started | Requires supported OEM contracts, separate authorization, and independent safety review. |
+### Original JMCS and native work
 
-See the [current evidence and status](docs/status/current.md), [open blockers](docs/status/blockers.md), and the [legacy CL-R0–CL-R8 milestone manifest](docs/status/milestones.json). Historical reports remain available under `research/` and `step-reports/`.
+The open development stack records offline analysis of the original JMCS binary, a stock-pass-through modification prototype, API 17/ARMv7 native loading, and an offline callback-to-test-extension demonstration. Main also contains a synthetic native Type111 transaction/receiver prototype and a bounded host-memory raster/lifecycle prototype. Its `/info` augmentation is disabled for zero-initialized profiles and accepts only an explicit synthetic policy. These results help define possible integration boundaries; they do not establish a production extension ABI, genuine session authority, installed modification, or Honda Type111 behavior.
 
-The owner has authorized scoped **offline** research and reversible prototypes for a custom Type111 receiver integration and host-owned Display 1 rendering. This does not establish OEM authorization or supported interfaces. Current vehicle integration remains **NOT AUTHORIZED**: runtime admission, warning ownership, factory restoration, reversibility, and independent safety review remain deployment gates. See [integration readiness](docs/status/integration-readiness.md) and [vehicle testing and safety boundaries](docs/safety/vehicle-testing.md).
+### Campaign 47: synthetic media through the existing engine
 
-## Quickstart
+PR #204 records a synthetic API 17 pipeline through the persistent provider and ReceiverGeneration, JNI, MediaCodec, and a Presentation-hosted TextureView. Its reported run exercised concurrent Type110 and Type111 fixtures, a 60-second dual-stream soak, secondary withdrawal, stale-frame rejection, Type110 continuity, and cleanup.
 
-Run the synthetic visual twin locally; it does not connect to a phone, receiver, or vehicle:
+The run confirmed fixture content in the TextureView. It did not establish genuine iPhone media, Honda Display 1 admission, WindowManager composition, or physical panel output.
 
-```sh
-python3 src/claritylink-sim/export_visual_demo.py --screenstream-h264
-python3 -m http.server 8000 --bind 127.0.0.1 --directory demo/type111
-```
+### Campaign 48: safer Type111 withdrawal
 
-Open `http://localhost:8000` and choose **Hypothetical Type111**. For the configured offline test suite, install `requirements-test.txt`, install Node.js, then run:
+PR #204 removes a fallback that could disconnect the whole receiver when Type111-only cleanup could not be confirmed. A native regression verifies that a stale Type111 withdrawal cannot retire a newer stream or interrupt Type110. The intermittent runtime trigger remains unknown, and the added Android failure-path assertion has not run. The correction is not presented as a proven fix to that trigger.
 
-```sh
-PYTHON=.venv/bin/python ./tools/run_tests.sh
-```
+### Separate receiver and Honda evidence
 
-API17 emulator builds and tests are macOS-specific and use the project-pinned Android toolchain. The canonical resumable runner is:
+A genuine iPhone Type111 negotiation was observed with a separate PlayPort receiver. That result is useful topology evidence; it is not a ClarityLink receiver session, Honda JMCS authority, or a production credential.
 
-```sh
-python3 tools/run_cl_r4_acceptance.py
-```
+Historical Honda observations and offline artifact analysis exist in the project records, but none demonstrates genuine Type111 playback on Honda or an independent video stream on Display 1. This repository-maintenance work performed no vehicle operation.
 
-It starts an owned API17 emulator and isolated ADB server, fingerprints the source and APK, and writes a resumable manifest plus evidence under ignored `build/` output. Read [development setup](docs/getting-started/development-setup.md), [testing instructions](docs/development/testing.md), and [tools](tools/README.md) before running it. Host tests do not establish API17 results.
+## Current blockers and roadmap
+
+The main blockers are a supported original-JMCS secondary-display path, legitimate same-session Type111 media delivery, and an authorized standalone Display 1 ownership and restoration contract. Campaign 48 also needs a targeted API 17 failure-path run with event ordering and resource counts.
+
+The next task is **CL-T111-DIRECT-INTEGRATION-53**: continue offline work on original-JMCS secondary-display support while preserving Type110. It uses [`alexpotv/Clusters`](https://github.com/alexpotv/Clusters/tree/2b9844e4c174df281de99e8e084ae7ee52ad1f61) as a comparative Honda external-display reference; that 10th-generation Civic project does not prove compatibility with the 2018 Clarity. See the [authoritative next-action roadmap](docs/status/next-action.md) for scope and evidence limits.
+
+1. Establish the missing original-JMCS secondary-display functionality offline while proving stock Type110 stays unchanged.
+2. Establish legitimate independent Type111 media delivery tied to the authenticated JMCS session.
+3. Connect genuine authorized video through the existing ClarityLink media engine.
+4. Establish standalone Mitsubishi Display 1 ownership, warning priority, withdrawal, and restoration.
+5. Consider physical integration only after technical review, qualified vehicle-safety review, exact owner authorization, and independently evidenced restoration prerequisites.
+6. Refine display sizing and image quality.
+
+Do not restart completed native, provider, ReceiverGeneration, JNI, MediaCodec, TextureView, or Presentation work. Do not expand generic simulators or start another synthetic benchmark.
 
 ## Repository guide
 
-- [Project overview](docs/getting-started/overview.md), [architecture](docs/architecture/overview.md), and [glossary](docs/glossary.md)
-- [Android and Python source](src/README.md), [contribution guidance](CONTRIBUTING.md), and [test instructions](docs/development/testing.md)
-- [Current status](docs/status/current.md), [blockers](docs/status/blockers.md), and [safety guidance](docs/safety/vehicle-testing.md)
-- [CL-MASTER-01 roadmap](docs/roadmap/claritylink-master-plan.md), [integration readiness](docs/status/integration-readiness.md), and [campaign gates](docs/roadmap/milestone-acceptance-gates.md)
-- [Research and evidence classification](research/README.md), [evidence index](EVIDENCE_INDEX.md), and [milestone reports](step-reports/README.md)
+| Area | Contents |
+|---|---|
+| `src/` and `native/` | Negotiation models, existing receiver/provider engine, and native/JNI code |
+| `android/` | API 17 receiver, decoder, TextureView, Presentation, and laboratory adapters |
+| `tests/` | Offline, native, and Android contract/regression coverage |
+| `tools/` | Build, verification, safety, and repository-maintenance tools |
+| `docs/` | Current status, architecture, development setup, testing, and safety rules |
+| `research/` and `step-reports/` | Dated research and campaign evidence; read each scope and limit before relying on a result |
 
-## Safety, evidence, and license
+Start with [current status](docs/status/current.md), [active blockers](docs/status/blockers.md), [integration readiness](docs/status/integration-readiness.md), and [development setup](docs/getting-started/development-setup.md).
 
-`safeForHonda()` remains unconditionally `false`. Offline research authorization does not permit installation, Honda ADB, firmware/service replacement, cluster modification, vehicle-side experiments, or connected-iPhone integration. Vehicle deployment/testing requires separate explicit owner authorization and qualified safety review. No physical compatibility or complete disconnect safety follows from emulator evidence.
+## Development and testing
 
-The repository has **no selected license**. The owner must choose one; do not assume public reuse permission. See the [license decision](docs/project/license-decision.md). Do not publish private firmware, vehicle captures, credentials, signing material, or personal information.
+For the configured offline regression suite:
+
+```sh
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install -r requirements-test.txt
+PYTHON=.venv/bin/python ./tools/run_tests.sh
+```
+
+The suite may also require Node.js for the visual simulator checks. Read [testing instructions](docs/development/testing.md) for the complete local setup. API 17 builds use the project's pinned Android SDK, JDK, and NDK; follow [development setup](docs/getting-started/development-setup.md) and [tool guidance](tools/README.md). Run emulator-only checks through the guarded project runners. Never use Honda ADB or run vehicle-facing commands as part of ordinary development.
+
+Maintainer workspaces use the ClarityLink USB Studio environment so project files, toolchains, build products, and temporary outputs remain on the external project drive. Contributors should follow the tool paths documented for their own environment and avoid duplicating large toolchains.
+
+## Collaboration
+
+Contributions are useful in offline original-JMCS analysis, native/API 17 integration, provider-to-decoder lifecycle tests, standalone Presentation behavior, and evidence review. Please keep changes source-backed, synthetic where runtime proof is needed, and explicit about what each result does not prove. Do not submit vehicle modifications, authentication bypasses, third-party credentials, raw Honda captures, or firmware.
+
+## Safety and licensing
+
+`safeForHonda() == false`. No vehicle operation is authorized by this README or by offline research. Do not connect to Honda ADB, modify installed JMCS, alter firmware or boot configuration, interfere with factory displays or warnings, or change vehicle controls.
+
+See the [vehicle-testing policy](docs/safety/vehicle-testing.md) for the complete boundary. No software license has been selected. Do not assume the repository grants permission to reuse its contents; see the [license decision](docs/project/license-decision.md).

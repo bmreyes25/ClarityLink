@@ -1,12 +1,12 @@
-> **Historical log.** This file accumulates dated records and is kept for provenance. For current status read [docs/status/README.md](docs/status/README.md).
+> **Historical log.** Its dated action snapshots are retained for provenance and are not current instructions. Start at the [status guide](docs/status/README.md); the authoritative next action is [docs/status/next-action.md](docs/status/next-action.md), and current status is in [docs/status/current.md](docs/status/current.md).
 
-# Next action
+# Historical next-action log
 
-## Current action — CL-MASTER-01 public roadmap and campaign tracking — 2026-10-20
+## Historical action — CL-MASTER-01 public roadmap and campaign tracking — 2026-10-20
 
-The current program source of truth is [CL-MASTER-01](docs/roadmap/claritylink-master-plan.md). This roadmap is based on `origin/main` `c30a385455449b3c1d7b5cc65bb74c88c694b7f8`; it preserves the active CL-R4 worktree and its private untracked research. Honda integration remains NO-GO: receiver Type111 ownership and Display 1 frame admission contracts are unknown, and `safeForHonda() == false`.
+At the time, the program source of truth was [CL-MASTER-01](docs/roadmap/claritylink-master-plan.md), based on `origin/main` `c30a385455449b3c1d7b5cc65bb74c88c694b7f8`. Its statements below preserve that historical snapshot; consult the current status documents for today's architecture and blockers.
 
-**NEXT:** finish the existing CL-R13-A reference-library PR #53 review without duplicating its work, then complete CL-R12-F's full API17 runtime/performance acceptance and reconcile CL-R11-A/R12-B/C/D/E evidence. CL-R12-F PR #52 is partial; its hosted runtime smoke passed, but Offline CI failed. Do not run Honda ADB, connect a vehicle, or start a live-iPhone test under CL-MASTER-01. See the [campaign gates](docs/roadmap/milestone-acceptance-gates.md), [readiness](docs/status/integration-readiness.md), and [safety boundary](docs/security/vehicle-safety-gates.md).
+**Historical next step at the time:** finish CL-R13-A review, complete CL-R12-F acceptance, and reconcile CL-R11-A/R12 evidence. Those are not current project instructions. See [the current next action](docs/status/next-action.md).
 
 Historical action snapshots follow. They are preserved as records and are not current instructions.
 
@@ -120,7 +120,7 @@ R5C's official 2016/2017 Civic versions remain valid. R5X and R5Y are host-only 
 43T0-A completed offline at starting HEAD `10d39e5998f9c8018639b26a4bb4636683d10b0f`: **`40E_PARTIAL_PRECISE_DELTA_REQUIRED` / `RETURN_TO_ECC_WITH_EXACT_DELTA_PLAN`**. The verified host-only 40E bundle has three phase-tagged global socket snapshots and a CarPlay-correlated IPv6 link-local exchange, but no interface inventory, address-to-interface mapping, or route capture. G11 remains partial; the socket rows do not prove `jmcs` ownership or listener reachability. Next: review the exact five-read, three-phase offline dry-run delta in the [43T0-A report](step-reports/43t0a-40e-network-evidence-reanalysis.md). No car visit is authorized. No Honda or ADB contact occurred in 43T0-A.
 
 43S2 completed offline with decision **`43S2_PASS`** for the helper/reentrancy objective. G5 and G12 pass within emulator/host bounds; G11 remains partial because Honda listener reachability is unknown; G19 passes for the offline attachment seam with the Honda CoreFoundation response bridge explicitly unimplemented. The separate [43T0 ECC preflight review](step-reports/43t0-ecc-preflight-review.md) returned **`43T0_ECC_NO_GO`** and directed the now-completed 40E reanalysis above. No Type111 negotiation or deployment is authorized; Honda runtime/deployment remains disabled. Honda Type111 acceptance/security, actual CF response ownership, listener ABI/reachability, media compatibility, controls, and geometry remain `HONDA_UNKNOWN`. See the [43S2 report](step-reports/43s2-native-helper-reentrancy-readiness.md), [native transaction design](research/carplay/native-setup-transaction-core.md), [43S1 report](step-reports/43s1-executable-trampoline-listener-proof.md), and [43S report](step-reports/43s-honda-runtime-readiness-review.md).
-## Current action — R7C6 remains blocked — 2026-10-08
+## Historical action — R7C6 remains blocked — 2026-10-08
 
 The owned API17 AVD is restored. A fresh 100/100 native-socket cycle phase and
 the Type110/Type111 surface, Presentation, peer-close, setup/decode, and
@@ -132,10 +132,10 @@ commit/push, exact-head CI, merge, or R7D entry. See
 [R7C6 decision](research/runtime/r7c6-r7d-entry-decision.md). Preserve all
 uncommitted R7C4/R7C5/R7C6 work. No Honda or vehicle execution occurred.
 
-## Current action — R7C7 software closure, 2026-10-08
+## Historical action — R7C7 software closure, 2026-10-08
 
 R7C7 closes the cumulative API17 Activity lifecycle blocker, completes the production Dalvik socket fault matrix, and passes the current-code combined 100-cycle suite plus 25/25 independent Activity-destroy repetitions. Local software evidence and repository gates are being finalized. Commit/push the accumulated R7C4–R7C7 work, require exact-head Offline CI and CodeQL, then merge PR #17 if those gates pass. Only after merge, start R7D from that merge head using the owned emulator. Honda, physical-device, vehicle, iPhone/MFi, and firmware actions remain outside scope. See [R7C7 decision](research/runtime/r7c7-r7d-entry-decision.md).
 
-## Current action — R7D integrated target simulation (2026-10-08)
+## Historical action — R7D integrated target simulation (2026-10-08)
 
 R7C is merged at `f9ef5fa3f24ed89b32d0eddf62b1065fbef66562` after exact-head Offline CI and CodeQL passed. R7D is active in `../clarity-r7d-target-simulation` on `architecture/r7d-integrated-target-simulation`. Scope is offline API17/Dalvik owned emulator, synthetic media only. Current implementation adds 30-minute dual-stream runtime, Type111 restarts while Type110 remains active, display recreation, network recovery, decoder stress, and 500-session churn. Finish all R7D gates and evidence before opening the R7D PR. No Honda, real iPhone, MFi, or vehicle execution.
