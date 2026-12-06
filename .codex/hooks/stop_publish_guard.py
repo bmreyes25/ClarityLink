@@ -16,10 +16,10 @@ def respond(value):
     print(json.dumps(value))
 
 
-def git_output(root, *args):
+def git_output(root, *args, timeout=1):
     try:
         proc = subprocess.run(["git", "-C", root, *args], capture_output=True,
-                              text=True, timeout=1)
+                              text=True, timeout=timeout)
     except subprocess.TimeoutExpired:
         return None, f"git {args[0]} timed out"
     except OSError as exc:
@@ -56,7 +56,7 @@ def verify_main_publication(root):
         return {"result": "LOCAL_CHANGES_PENDING", "branch": branch, "head": head,
                 "reason": "canonical main has uncommitted or untracked files"}
 
-    live, error = git_output(root, "ls-remote", "--heads", "origin", "refs/heads/main")
+    live, error = git_output(root, "ls-remote", "--heads", "origin", "refs/heads/main", timeout=2)
     if error:
         return {"result": "NO_REMOTE_BRANCH", "branch": branch, "head": head, "reason": error}
     rows = [line.split() for line in live.splitlines() if line.strip()]
