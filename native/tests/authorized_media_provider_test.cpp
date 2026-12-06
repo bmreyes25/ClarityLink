@@ -109,6 +109,31 @@ int main() {
   check(provider.drain_one()==AuthorizedMediaProvider::Result::Accepted);
   check(provider.enqueue(unit(StreamType::Type110, 10, 1)) == AuthorizedMediaProvider::Result::Accepted);
   check(provider.drain_one() == AuthorizedMediaProvider::Result::Accepted);
+  for (int i=0;i<2;++i)
+    check(provider.enqueue(unit(StreamType::Type110,10,1))==AuthorizedMediaProvider::Result::Accepted);
+  auto queued_secondary=unit(StreamType::Type111,14,4);
+  queued_secondary.width=192; queued_secondary.height=108;
+  check(provider.enqueue(std::move(queued_secondary))==AuthorizedMediaProvider::Result::Accepted);
+  check(provider.pending()==3);
+  check(provider.close_stream(StreamType::Type111,4));
+  check(provider.pending()==2); // Secondary queue ownership is discarded; primary remains queued.
+  check(receiver.resources().streams==1 &&
+        receiver.admitted_stream(StreamType::Type110,10,42) &&
+        !receiver.admitted_stream(StreamType::Type111,14,42));
+  check(provider.enqueue(unit(StreamType::Type111,14,4))==AuthorizedMediaProvider::Result::Stale);
+  check(!provider.close_stream(StreamType::Type111,4));
+  check(provider.enqueue(unit(StreamType::Type110,10,1))==AuthorizedMediaProvider::Result::Accepted);
+  check(provider.drain_one()==AuthorizedMediaProvider::Result::Accepted);
+  for (int i=0;i<2;++i) check(provider.drain_one()==AuthorizedMediaProvider::Result::Accepted);
+  check(receiver.setup(42,{{StreamType::Type111,15,false,192,108}}));
+  check(provider.bind(StreamType::Type111,15,5,192,108));
+  auto rebound_secondary=unit(StreamType::Type111,15,5);
+  rebound_secondary.width=192; rebound_secondary.height=108;
+  check(provider.enqueue(std::move(rebound_secondary))==AuthorizedMediaProvider::Result::Accepted);
+  check(provider.drain_one()==AuthorizedMediaProvider::Result::Accepted);
+  check(provider.end_stream(StreamType::Type111,5,456));
+  check(provider.close_stream(StreamType::Type111,5));
+  check(receiver.resources().streams==1 && receiver.admitted_stream(StreamType::Type110,10,42));
   provider.close(); receiver.close();
   check(provider.pending() == 0 && provider.retained_bytes() == 0);
   check(receiver.resources().streams == 0 && a->closed >= 1 && b->closed >= 1);

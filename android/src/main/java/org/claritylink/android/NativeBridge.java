@@ -32,6 +32,9 @@ public final class NativeBridge {
             byte[] packet, long presentationTimeUs, int width, int height, long streamGeneration);
     public static native boolean nativeTestProviderEnd(long receiverHandle, int stream,
             long streamGeneration, long presentationTimeUs);
+    /** Synchronously retires the synthetic Type111 binding before its Surface is released. */
+    public static native boolean nativeTestProviderCloseSecondary(long receiverHandle,
+            long streamGeneration);
     /** Test-only stable identity for verifying persistent provider ownership in API17 lab runs. */
     public static native long nativeTestProviderIdentity(long receiverHandle);
     public static native boolean nativeSetupStream(long receiverHandle, long generation, int stream, int connectionId);

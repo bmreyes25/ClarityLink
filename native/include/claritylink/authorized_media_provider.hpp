@@ -35,6 +35,10 @@ class AuthorizedMediaProvider final {
   Result enqueue(Unit unit);
   Result drain_one();
   bool end_stream(StreamType type, uint64_t stream_generation, uint64_t timestamp);
+  // Retires one admitted stream while preserving the other stream and the
+  // provider session. The stream generation is retained so a later binding
+  // must advance monotonically.
+  bool close_stream(StreamType type, uint64_t stream_generation);
   void close() noexcept;
   size_t pending() const noexcept;
   size_t retained_bytes() const noexcept;
