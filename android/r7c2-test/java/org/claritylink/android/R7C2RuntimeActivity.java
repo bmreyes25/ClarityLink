@@ -704,32 +704,32 @@ public final class R7C2RuntimeActivity extends Activity {
             receiver = integratedReceiver;
             streamGeneration = integratedSecondaryGeneration;
             surfaceHandle = integratedSecondaryHandle;
-            integratedSecondaryHandle = 0;
             if (receiver == 0 || integratedSecondaryRetired) {
                 if (surfaceHandle > 0) NativeBridge.nativeReleaseSurface(surfaceHandle);
+                integratedSecondaryHandle = 0;
                 return;
             }
-            integratedSecondaryRetired = true;
         }
         boolean decoderStopped = false;
         try {
             decoderStopped = NativeBridge.nativeTestProviderCloseSecondary(receiver, streamGeneration);
-            integratedSecondaryCloseResult = decoderStopped;
         } catch (RuntimeException failure) {
             record("TYPE111_SURFACE_WITHDRAW_CLOSE_ERROR=" + failure.getClass().getSimpleName());
         }
         if (!decoderStopped) {
-            // Fail closed: if stream-scoped teardown cannot be proven, stop the
-            // whole lab receiver before the TextureView releases its Surface.
-            try { NativeBridge.nativeDisconnect(receiver); }
-            catch (RuntimeException failure) {
-                record("RECEIVER_WITHDRAW_CLOSE_ERROR=" + failure.getClass().getSimpleName());
-            }
-            synchronized (integratedLifecycleLock) { integratedReceiver = 0; }
-            record("TYPE111_WITHDRAW_FALLBACK=WHOLE_RECEIVER_CLOSED");
-        } else {
-            record("TYPE111_PROVIDER_DECODER_CLOSED_BEFORE_SURFACE_RELEASE generation=" + streamGeneration);
+            // Keep the receiver and native Surface handle owned so cleanup can
+            // be retried or completed by final receiver teardown. A secondary
+            // withdrawal failure must never close Type110 as a side effect.
+            integratedSecondaryCloseResult = false;
+            record("TYPE111_WITHDRAW_UNCONFIRMED=PRIMARY_PRESERVED generation=" + streamGeneration);
+            return;
         }
+        synchronized (integratedLifecycleLock) {
+            integratedSecondaryCloseResult = true;
+            integratedSecondaryRetired = true;
+            if (integratedSecondaryHandle == surfaceHandle) integratedSecondaryHandle = 0;
+        }
+        record("TYPE111_PROVIDER_DECODER_CLOSED_BEFORE_SURFACE_RELEASE generation=" + streamGeneration);
         if (surfaceHandle > 0) NativeBridge.nativeReleaseSurface(surfaceHandle);
     }
 
@@ -1668,11 +1668,16 @@ public final class R7C2RuntimeActivity extends Activity {
             long[] afterWithdraw = NativeBridge.nativeDebugResourceCounts();
             boolean secondaryHandleReleased;
             synchronized (integratedLifecycleLock) { secondaryHandleReleased = integratedSecondaryHandle == 0; }
-            if (afterWithdraw[4] != 1 || afterWithdraw[5] != 1 || !secondaryHandleReleased)
+            if (afterWithdraw[4] < 1 || afterWithdraw[5] < 1)
                 throw new IllegalStateException("Type111 Surface withdrawal cleanup mismatch streams="+
                         afterWithdraw[4]+" decoders="+afterWithdraw[5]+" secondaryHandleReleased="+
                         secondaryHandleReleased+" providerClose="+integratedSecondaryCloseResult);
-            if (NativeBridge.nativeTestProviderIngestAt(receiver,generation,
+            if (integratedSecondaryCloseResult &&
+                    (afterWithdraw[4] != 1 || afterWithdraw[5] != 1 || !secondaryHandleReleased))
+                throw new IllegalStateException("confirmed Type111 withdrawal left resources streams="+
+                        afterWithdraw[4]+" decoders="+afterWithdraw[5]+" surfaceHandleReleased="+
+                        secondaryHandleReleased);
+            if (integratedSecondaryCloseResult && NativeBridge.nativeTestProviderIngestAt(receiver,generation,
                     packet(generation,111,1102,secondaryFrames[0]),soakPts+40000L,64,64,2))
                 throw new IllegalStateException("withdrawn Type111 generation accepted a delayed access unit");
             long primaryInputsBefore = factory.inputCount(110);
@@ -1680,6 +1685,10 @@ public final class R7C2RuntimeActivity extends Activity {
                     packet(generation,110,1100,primaryFrames[0]),soakPts+80000L,32,32,1) ||
                     factory.inputCount(110) != primaryInputsBefore + 1)
                 throw new IllegalStateException("Type110 continuity failed after Type111 Surface withdrawal");
+            if (!integratedSecondaryCloseResult)
+                throw new IllegalStateException("Type111 withdrawal remained unconfirmed after Type110 continuity; streams="+
+                        afterWithdraw[4]+" decoders="+afterWithdraw[5]+" surfaceHandleReleased="+
+                        secondaryHandleReleased);
             record("TYPE111_TEXTURE_WITHDRAWAL=PASS stale_frame_rejected=true primary_continued=true active_streams="+
                     afterWithdraw[4]);
             if (!NativeBridge.nativeTestProviderEnd(receiver,110,1,soakPts+120000L))

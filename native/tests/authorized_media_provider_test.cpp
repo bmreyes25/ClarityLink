@@ -131,6 +131,14 @@ int main() {
   rebound_secondary.width=192; rebound_secondary.height=108;
   check(provider.enqueue(std::move(rebound_secondary))==AuthorizedMediaProvider::Result::Accepted);
   check(provider.drain_one()==AuthorizedMediaProvider::Result::Accepted);
+  // A stale withdrawal callback must not retire the newer Type111 binding or
+  // affect Type110 continuity while the current stream is active.
+  check(!provider.close_stream(StreamType::Type111,4));
+  check(receiver.resources().streams==2 &&
+        receiver.admitted_stream(StreamType::Type110,10,42) &&
+        receiver.admitted_stream(StreamType::Type111,15,42));
+  check(provider.enqueue(unit(StreamType::Type110,10,1))==AuthorizedMediaProvider::Result::Accepted);
+  check(provider.drain_one()==AuthorizedMediaProvider::Result::Accepted);
   check(provider.end_stream(StreamType::Type111,5,456));
   check(provider.close_stream(StreamType::Type111,5));
   check(receiver.resources().streams==1 && receiver.admitted_stream(StreamType::Type110,10,42));
