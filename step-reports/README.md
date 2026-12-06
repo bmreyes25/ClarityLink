@@ -8,6 +8,7 @@ See [R7C3 report](43t1-r7c3-final-android-integration-closure.md): test-only JNI
 
 ## Current / latest milestones
 
+- [CL-T111-BLOCKER-RESOLUTION-45 — TextureView lifecycle and Honda integration blockers](CL-T111-BLOCKER-RESOLUTION-45.md) — API 17 host-supplied TextureView Surface lifecycle implemented and exercised on the preserved ARM emulator; receiver descriptor consumption, Mitsubishi host admission, calibrated geometry, genuine media, and independent recovery remain unproven.
 - [CL-JMCS-SECONDARY-DISPLAY-44 — Honda display capability and recovery evidence](CL-JMCS-SECONDARY-DISPLAY-44.md) — reconciles the real Campaign 43 display object with Honda's single-screen/singleton receiver path, the Honda-owned rendering hierarchy, physical geometry evidence, and a conditional Android-startup recovery lead; production interfaces and independent recovery remain unproven, so no speculative code was added.
 
 - [CL-JMCS-FUNCTIONAL-INTEGRATION-43 — offline JMCS-to-ClarityLink callback execution](CL-JMCS-FUNCTIONAL-INTEGRATION-43.md) — executed a real receiver display-information function in the archived API17/ARMv7 environment and verified synchronous delivery of its returned object to a test-only ClarityLink DSO; no Type111 media or vehicle integration is established.

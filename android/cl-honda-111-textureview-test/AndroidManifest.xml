@@ -1,0 +1,12 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="org.claritylink.textureview.test">
+    <uses-sdk android:minSdkVersion="17" android:targetSdkVersion="17" />
+    <application android:label="ClarityLink TextureView lifecycle test"
+        android:hardwareAccelerated="true">
+        <activity android:name="org.claritylink.android.TextureViewHostTestActivity" />
+        <uses-library android:name="android.test.runner" />
+    </application>
+    <instrumentation android:name="android.test.InstrumentationTestRunner"
+        android:targetPackage="org.claritylink.textureview.test"
+        android:label="TextureView Surface lifecycle" />
+</manifest>
