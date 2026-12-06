@@ -1,4 +1,4 @@
-> **Historical log.** This file accumulates dated records and is kept for provenance. For current status read [docs/status/README.md](docs/status/README.md).
+> **Historical project-state log.** This file preserves dated records; its campaign labels and next steps are not current instructions. Start with [current status](docs/status/current.md) and the [authoritative next action](docs/status/next-action.md).
 
 ## R7C2 Android API17 runtime integration — partial — 2026-10-07
 
@@ -14,7 +14,7 @@ R7C1 started from exact `25bf1436f71587e9984940b88d7766a9fa2f44fb`, continuing P
 
 R7B PR #16 merged at `087f17fb9268f623eabd520c3542b00db0d512b9`; R7C started at that exact merge. The original R7C implementation added generic API17 Java DisplayManager/Presentation, AudioTrack, USB host, input/auth/iAP2/process boundaries, opaque JNI handles, bounded native `ANativeWindow` RGBA sink, and IPv4 socket adapter. API17 Java and ARMv7 build/import audit passed. Original R7C's exact hosted check at `fc9a70df15f98ac41198e35261c67ec8fffa9b9b` passed Offline CI and CodeQL; that historical pass does not certify R7C1 revisions. R7C decision was `R7C_INTEGRATION_PARTIAL`; R7D was gated on integration closure. Honda admission, warning safety, genuine MFi, real iPhone/setup, Type110/111 security/framing, audio/control equivalence, USB ownership, executable and restoration remain `EVIDENCE_REQUIRED`. No Honda/ADB/vehicle action occurred. See [R7C report](step-reports/43t1-r7c-honda-target-adapter-implementation.md).
 
-# ClarityLink project state
+# Historical ClarityLink project-state log
 
 ## R7C4 final Android integration closure — blocked — 2026-10-07
 

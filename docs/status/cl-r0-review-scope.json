@@ -8,7 +8,7 @@
   "candidate_base": "edea469044c1e259a43e3dd441600e95e148670a",
   "remote_publication": "VERIFIED_IN_MAIN",
   "scope_excludes": "Raw emulator captures, private firmware, local path inventories, and generated binary artifacts.",
-  "workflow_review_note": "For CL-OPS-PRIVATE-PRESERVATION, the AGENTS.md and .gitignore workflow delta was reviewed against the ECC security-review checklist for sensitive-data exposure and public/private boundary handling; this is not an independent approval claim. Current campaign scope hashes were refreshed to the reviewed working-tree contents on 2026-10-19 after the CL-R4 and CL-R7 candidate updates; this refresh is not an independent approval claim. Current campaign scope hashes were refreshed to the reviewed staged source contents on 2026-10-19 after the CL-R4 and CL-R7 candidate updates; this refresh is not an independent approval claim. Current CL-R4 P08 scope hashes were refreshed after ECC review and the 2026-10-19 API17 P08 run; the acceptance result is focused and does not claim full CL-R4 completion. Codex automatic Git workflow policy update reviewed by separate read-only code and security reviewers on 2026-10-20; actionable findings were corrected and no independent approval is claimed. The AGENTS.md scope hash was refreshed for this policy update; historical CL-R0 approval status remains unchanged. CL-R12-F PR #52 exact-head scope digest refresh (2026-10-21): the experimental candidate intentionally changes only the recorded .gitignore workflow-script allowlist, IPC test service selection, and API17 build inputs/portable permission matcher. Their hashes now match this candidate tree so health validation checks the exact content. This is an integrity refresh only; it does not extend or claim independent ECC review, alter review_status, or claim approval. CL-R12-F2 scope digest refresh (2026-10-21): tools/build_cl_imp_03_apks.sh now accepts an explicit shared lab keystore path for same-certificate baseline/optimized emulator comparisons; default signing remains output-local. Hash refresh records exact content only, extends no ECC review, leaves review_status unchanged, and makes no approval claim. CL-GH-LOCAL-01 scope digest refresh (2026-10-21): hashes record the exact updated policy and tools guidance required by repository health. This is an integrity refresh only; it does not claim ECC review, alter review_status, or claim approval. CL-HONDA-CP-ECC-OPTIONAL (2026-10-30): refreshed the AGENTS.md digest for the proposed bounded passive C-P policy amendment. This integrity refresh does not extend historical ECC review, change review_status, or claim ECC review, independent approval, or policy adoption. CL-HONDA-RUNTIME-EVIDENCE-FOLLOWUP-20261031: refreshed exact-content digests for AGENTS.md and docs/status/milestones.json so repository hygiene validates this public engineering candidate. Integrity refresh only; it does not extend CL-R0 review, claim independent approval, or change review_status/approval_claimed. CL-REPO-CONSOLIDATION-19 (2026-11-30): refreshed the exact-content digest for docs/status/current.md after recording the consolidation snapshot. Integrity refresh only; it does not extend historical CL-R0 review, change review_status, or claim independent approval. CL-REPO-CONSOLIDATION-19 (2026-11-30): refreshed the exact-content digest for docs/status/current.md after adding the merged PR #181 synthetic host-raster result. Integrity refresh only; it does not extend historical CL-R0 review, change review_status, or claim independent approval.",
+  "workflow_review_note": "For CL-OPS-PRIVATE-PRESERVATION, the AGENTS.md and .gitignore workflow delta was reviewed against the ECC security-review checklist for sensitive-data exposure and public/private boundary handling; this is not an independent approval claim. Current campaign scope hashes were refreshed to the reviewed working-tree contents on 2026-10-19 after the CL-R4 and CL-R7 candidate updates; this refresh is not an independent approval claim. Current campaign scope hashes were refreshed to the reviewed staged source contents on 2026-10-19 after the CL-R4 and CL-R7 candidate updates; this refresh is not an independent approval claim. Current CL-R4 P08 scope hashes were refreshed after ECC review and the 2026-10-19 API17 P08 run; the acceptance result is focused and does not claim full CL-R4 completion. Codex automatic Git workflow policy update reviewed by separate read-only code and security reviewers on 2026-10-20; actionable findings were corrected and no independent approval is claimed. The AGENTS.md scope hash was refreshed for this policy update; historical CL-R0 approval status remains unchanged. CL-R12-F PR #52 exact-head scope digest refresh (2026-10-21): the experimental candidate intentionally changes only the recorded .gitignore workflow-script allowlist, IPC test service selection, and API17 build inputs/portable permission matcher. Their hashes now match this candidate tree so health validation checks the exact content. This is an integrity refresh only; it does not extend or claim independent ECC review, alter review_status, or claim approval. CL-R12-F2 scope digest refresh (2026-10-21): tools/build_cl_imp_03_apks.sh now accepts an explicit shared lab keystore path for same-certificate baseline/optimized emulator comparisons; default signing remains output-local. Hash refresh records exact content only, extends no ECC review, leaves review_status unchanged, and makes no approval claim. CL-GH-LOCAL-01 scope digest refresh (2026-10-21): hashes record the exact updated policy and tools guidance required by repository health. This is an integrity refresh only; it does not claim ECC review, alter review_status, or claim approval. CL-HONDA-CP-ECC-OPTIONAL (2026-10-30): refreshed the AGENTS.md digest for the proposed bounded passive C-P policy amendment. This integrity refresh does not extend historical ECC review, change review_status, or claim ECC review, independent approval, or policy adoption. CL-HONDA-RUNTIME-EVIDENCE-FOLLOWUP-20261031: refreshed exact-content digests for AGENTS.md and docs/status/milestones.json so repository hygiene validates this public engineering candidate. Integrity refresh only; it does not extend CL-R0 review, claim independent approval, or change review_status/approval_claimed. CL-REPO-CONSOLIDATION-19 (2026-11-30): refreshed the exact-content digest for docs/status/current.md after recording the consolidation snapshot. Integrity refresh only; it does not extend historical CL-R0 review, change review_status, or claim independent approval. CL-REPO-CONSOLIDATION-19 (2026-11-30): refreshed the exact-content digest for docs/status/current.md after adding the merged PR #181 synthetic host-raster result. Integrity refresh only; it does not extend historical CL-R0 review, change review_status, or claim independent approval. CL-REPO-FINAL-CONSOLIDATION-51 (2026-12-06): refreshed exact-content hashes only for README.md and the current status, blockers, and integration-readiness pages after the documentation refresh. This is an integrity refresh only; it does not extend the historical CL-R0 review, alter reviewed_head or review ranges, claim independent review or approval, or change review_status/approval_claimed. The pinned build script and historical review evidence are unchanged. CL-REPO-FINAL-CONSOLIDATION-51 (2026-12-06) follow-up: refreshed exact-content hashes only for docs/README.md and docs/status/capabilities.md after link/index and capability-matrix edits. Integrity refresh only; no historical review or approval claim, reviewed_head, review range, review_status, or approval_claimed change. README.md also links to the vehicle-testing policy; its exact-content digest was refreshed with the documentation scope. Integrity only; no review or approval claim.",
   "files": [
     {
       "path": ".github/pull_request_template.md",
@@ -28,7 +28,7 @@
     },
     {
       "path": "README.md",
-      "sha256": "90b33a9f3ac2107b3bfaa486372a9bb75b9ec724aa5c6e65e0391e27f2dad051"
+      "sha256": "a12edc57b3111bb267802fd788ff26d663309f908baf1624c53579f5dc16dce9"
     },
     {
       "path": "android/cl-imp-03-app/java/org/claritylink/android/ClarityLinkDisplayActivity.java",
@@ -48,7 +48,7 @@
     },
     {
       "path": "docs/README.md",
-      "sha256": "45d7581d44de19358803074860731c3866d2bb20dd40354f0e6262be836ebd5f"
+      "sha256": "ab3c39501b85566b55f2c9f8f12d0db6231bdf8252237eb47c54abe4ed7c55b2"
     },
     {
       "path": "docs/development/blocker-resolution.md",
@@ -76,11 +76,11 @@
     },
     {
       "path": "docs/status/blockers.md",
-      "sha256": "deb283051220e658bd11e761de687fe8d3cb5899f0212273cd3127dfb0602c15"
+      "sha256": "bd8a2f4b7c9a8aae18b7e4142082d5522f0938bd8c2539a88548f427107bcc4b"
     },
     {
       "path": "docs/status/capabilities.md",
-      "sha256": "f22cee48db5468f797cf76437031f3fbcdf26fc9bf0b915ac8114b5ca0f8d6ef"
+      "sha256": "fb0cb04390dd4c36475d5ca5e4f1bd5d06d2dcb8ea9f96dfd995ad42eaad43b1"
     },
     {
       "path": "docs/status/cl-r0-main-test-receipt.md",
@@ -92,7 +92,7 @@
     },
     {
       "path": "docs/status/current.md",
-      "sha256": "8f32b1afd0644e3a610801bb88dd3a75509001e41078ddbf507046f4c34195f0"
+      "sha256": "5b79cc7b25274f2e06203b842cb98203d0735a218d265fbdd81f8dea15be1347"
     },
     {
       "path": "docs/status/milestones.json",
@@ -192,7 +192,7 @@
     },
     {
       "path": "docs/status/integration-readiness.md",
-      "sha256": "64f4d9f1d3fd248e200b833463a97eba756ff97edccb75c19dc01eab35cd7e19"
+      "sha256": "d0c706d0febc7c95a8e5d85b80e44f115892a6e9fc1ac452bd49992712274fcd"
     }
   ],
   "reviewed_head": "cb6ccd0c78bd6e6f3c63988cd99185f5d8a087c4",

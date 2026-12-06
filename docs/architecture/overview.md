@@ -2,40 +2,54 @@
 
 ## Goal
 
-> **PRIMARY GOAL: iPhone-origin Type111 secondary CarPlay video on factory Display 1, simultaneous with normal Type110 on Display 0.** See the canonical [primary goal](../project/primary-goal.md) for non-goals and the ten-stage traceability matrix.
+Keep factory Type110 CarPlay on the center display while a legitimate, independent Type111 navigation video stream reaches the 2018 Honda Clarity instrument cluster. The selected design extends the original Honda JMCS session and uses the existing ClarityLink media engine. It does not replace the receiver, replace the cluster, or create a second media engine.
 
-Keep factory CarPlay on the Honda Clarity center display while the connected iPhone's genuine secondary CarPlay video, delivered over Type111, is presented in the instrument cluster's existing Navigation region. What that video shows is decided by iOS and the app, not by ClarityLink; no particular app output (for example Apple Maps or Waze) is promised, and ClarityLink does not draw its own navigation. Other stock safety and cluster content must remain intact.
-
-## Evidence-backed architecture boundary
-
-Apple documents independent vehicle-system CarPlay display streams. Honda's archived receiver evidence confirms its Type110 path and confirms that unsupported Type111 is currently skipped. The architecture below is therefore a target, not a working Honda Type111 implementation.
+## Target architecture and evidence
 
 ```mermaid
 flowchart LR
-  iPhone[iPhone] --> session[Authenticated CarPlay session]
-  session --> jmcs[Honda jmcs]
-  jmcs -->|Honda-confirmed stock Type110| center[Stock center display]
-  jmcs -.->|proposed Type111 integration; not implemented| cl[ClarityLink Type111 state]
-  cl -.->|modeled ScreenStream / H.264| renderer[Renderer adapter]
-  renderer -.->|real handoff unknown| host[ExternalDisplay host]
-  host --> cluster[Instrument-cluster Navigation region]
+  phone[iPhone] --> jmcs[Original Honda JMCS]
+  jmcs -->|Factory Type110 remains stock| center[Center display]
+  jmcs -.->|Type111 admission and authorized media handoff unproven| provider[Existing ClarityLink media provider]
+  subgraph Lab[Campaign 47 synthetic API 17 pipeline in open PR 204]
+    fixture[Synthetic Type110 and Type111 fixtures] --> provider
+    provider --> generation[ReceiverGeneration]
+    generation --> jni[JNI]
+    jni --> codec[NVIDIA MediaCodec]
+    codec --> texture[TextureView]
+    texture --> presentation[Standalone Android Presentation]
+  end
+  presentation -.->|Honda Display 1 ownership and restoration unproven| display1[Display 1]
+  display1 --> cluster[Instrument cluster]
 ```
+
+The solid lab path has been exercised with synthetic fixtures in the PR #204 API 17 candidate. The dashed links are unresolved Honda integration boundaries. The logical-display TextureView readback does not prove WindowManager composition or physical panel scanout.
+
+## Implemented in the current candidate
+
+PR #204 records a persistent receiver-bound media provider, stream-generation checks, JNI delivery to MediaCodec, and a Presentation-hosted TextureView. Campaign 47's synthetic API 17 run exercised concurrent Type110 and Type111 fixture streams, withdrawal, stale-frame rejection, primary continuity, and resource cleanup.
+
+Campaign 48 removes a failure branch that could disconnect the entire receiver when Type111-only closure was unconfirmed. The native stale-generation regression passed. The intermittent trigger remains unknown, and the added Android failure-path assertion has not run. PR #204 is open and unmerged; these results are not yet on main.
+
+Earlier public campaign reports document offline JMCS binary analysis, an offline modification prototype, and a callback-to-test-extension demonstration. They do not establish a production JMCS extension ABI or Honda runtime behavior.
+
+## Evidence classes
+
+| Evidence | What it establishes | What it does not establish |
+|---|---|---|
+| Offline JMCS analysis and native demonstrations | Source-matched analysis and limited offline execution against archived artifacts. | A supported production hook, initialized live session, installed modification, or Honda Type111 behavior. |
+| Campaign 47 synthetic API 17 pipeline | Existing provider-to-renderer plumbing can carry synthetic fixtures to TextureView content. | Genuine iPhone media, Honda Display 1 admission, warning ownership, or physical scanout. |
+| Separate PlayPort iPhone observation | Genuine Type111 negotiation with that separate third-party receiver. | ClarityLink authentication, Honda JMCS delegation, or production credentials. |
+| Historical Honda observations | Bounded receiver/platform facts from earlier authorized observation reports. | Honda Type111 playback, independent cluster video, or current authorization. |
 
 ## Invariants
 
-- Honda stock Setup runs first in the target design.
-- Type110 response, listener, crypto state, display behavior, and audio remain stock-owned.
-- Type111 state is independent; its failure must not disturb Type110.
-- Current Type111 response fields, display correlation, security behavior, and iPhone trigger are unknown for Honda.
-- The offline twin's H.264 media and renderer frames are synthetic values; they do not prove Honda wire acceptance or the ExternalDisplay handoff.
+- Preserve factory Type110 handling on the center display.
+- Type111 authority, media, generation, teardown, and failure must remain independent from Type110.
+- Use the existing ClarityLink provider, ReceiverGeneration, JNI, MediaCodec, TextureView, and standalone Presentation path.
+- Do not infer Honda protocol fields or a callback ABI from prior art or synthetic models.
+- A Type111 failure must not silently terminate Type110.
+- `CARPLAY_DISCONNECTED => FACTORY_BEHAVIOR_ONLY` is a required target invariant, not a demonstrated property.
+- `safeForHonda() == false`.
 
-## State separation hypothesis
-
-Keep three candidate domains separate: (1) Type111 transport/listener lifetime, (2) UI ownership and selected content, and (3) ViewArea/cluster geometry. This decomposition is informed by external MHI2 prior art and is a `HYPOTHESIS` until Honda evidence verifies it.
-
-## Pointers
-
-- [Source-pinned prior art](../research/carplay-altscreen-prior-art.md)
-- [Honda-specific research plan](../research/honda-type111-research-plan.md)
-- [Current state](../../PROJECT_STATE.md)
-- [Next technical action](../../NEXT_ACTION.md)
+See [current status](../status/current.md), [blockers](../status/blockers.md), and the [next-action roadmap](../status/next-action.md).

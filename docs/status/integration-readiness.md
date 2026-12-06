@@ -1,26 +1,30 @@
-# Integration readiness
+# Integration readiness — 2026-12-06
 
-**Updated:** 2026-10-30
-**Campaign:** CL-POLICY-02 revised engineering authorization
-**Source base:** `origin/main` at `46039d90922e7bbe60c92aaa441d0ae8360e457e` (fetched for this policy amendment; includes merged PR #118)
-**Offline development track:** `CUSTOM_INTEGRATION_RESEARCH_AUTHORIZED_OFFLINE`
-**Vehicle deployment:** `VEHICLE_DEPLOYMENT_NOT_AUTHORIZED`. `safeForHonda()` remains `false`.
+## Selected architecture
 
-The owner authorizes Level A offline research/prototypes and Level B offline prototypes subject to technical design and safety/security review as defined in [vehicle testing and safety boundaries](../safety/vehicle-testing.md). This updates the development direction only. It does not grant OEM authorization or approve Honda installation, ADB, firmware/service replacement, cluster modification, vehicle-side display work, or connected-iPhone integration. Those remain separately gated by explicit owner authorization and qualified safety review. Preserve prior CL-OBS-02 observations and decisions as historical evidence; older reports reflect the more restrictive operating model in effect when written and are not retroactive records of this authorization.
+iPhone → original Honda JMCS → legitimate independent Type111 video → existing ClarityLink media provider → ReceiverGeneration → JNI → NVIDIA MediaCodec → TextureView → standalone Android Presentation → Honda Display 1 → instrument cluster.
 
-| Boundary | Current evidence | Gate |
+Factory Type110 CarPlay remains on the center display. The architecture is a target. The end-to-end Honda integration has not been demonstrated.
+
+## Evidence by boundary
+
+| Boundary | Demonstrated state | Readiness |
 |---|---|---|
-| Factory Type110 continuity | API17 lab result exists; reviewed static Honda path is Type110-only. No simultaneous approved target acceptance. | Lab PASS only; factory pass not established. |
-| Genuine Honda Type111 receiver handoff | No supported capability, SETUP, session delegation, crypto context, data-port ownership, revocation, or teardown contract established in reviewed evidence. Offline custom receiver research is now permitted; no OEM authorization is established. | Historical gate `RECEIVER_AUTHORIZED_SPEC_REQUIRED` remains a vehicle deployment gate; it no longer bars offline research. |
-| Honda Display 1 frame admission | No supported caller/admission contract, navigation geometry, page ownership, warning precedence, host-death handling, or restore contract established. Offline host-owned rendering investigation is now permitted. | Historical gate `DISPLAY_SUPPORTED_PATH_NOT_FOUND` remains a vehicle deployment gate; it no longer bars offline research. |
-| API17 runtime/performance | CL-R4/R7 accepted; PR #52's exact-head API17 runtime, Offline CI, and CodeQL passed, but the controlled performance comparison missed its declared gates. | `PARTIAL`; full performance and reliability acceptance remain open. |
-| Independent Type111 receiver | Step 43P is a PlayPort observation, not Honda evidence and not an approved bench acceptance for this campaign. | `AUTHORIZATION REQUIRED` for another live iPhone session. |
-| Vehicle observation | Historical 43T0-D ended at zero targets before target commands. A prospective owner-assumed-risk exception is proposed for the fixed PR #118 C-P profile only. | `NOT AUTHORIZED` until protected-main policy adoption, exact Codex/Claude/ECC source-bound reviews and separate exact-run owner authorization. AI review is not human safety certification. |
-| Synthetic Type111 lifecycle and disconnect fail-safe | Merged PR #92 adds a host-owned synthetic Display 1 lease/fail-safe model, including expiry and producer-stand-in death cases; merged PR #97 hardens fail-closed ingest and cleanup errors. | Offline synthetic evidence only. The full disconnect invariant and failure matrix remain incomplete; no Honda, real-iPhone, or complete factory-restoration behavior is established. |
-| Restoration/reversibility | No complete target-specific restoration contract and independent recovery demonstration recorded. | Required before vehicle deployment; cluster firmware changes without independent recovery remain blocked for deployment. |
-| Safety review | No independent vehicle-safety review for a target integration is recorded. | Required before any vehicle deployment/experiment. |
-| Public/private preservation | Main status and reports are on GitHub; generated runtime evidence and Honda proprietary artifacts are private. | Verify private encrypted backup and restore independently; do not publish raw evidence. |
+| Factory Type110 | Existing factory path and archived analysis are preserved. The current project does not replace it. | Preserve as the baseline; no Type111 coexistence claim follows from this alone. |
+| Original JMCS secondary display | Offline binary analysis, a native modification prototype, and an offline callback demonstration are recorded in the open JMCS campaign stack. Main also has a synthetic native Type111 transaction/receiver model; `/info` augmentation requires explicit synthetic opt-in. A production extension ABI and genuine initialized-session callback are not established. | **Open.** Implement only against an evidence-backed, version-matched boundary. |
+| Type111 authentication and media | Genuine iPhone Type111 negotiation was seen with a separate PlayPort receiver. ClarityLink has no legitimate Honda session authority, Type111 format/configuration, or production media source. | **Blocked.** No credential reuse, auth bypass, or fabricated session. |
+| Existing media provider and ReceiverGeneration | The integrated path in PR #204 accepts deterministic synthetic Type110/Type111 fixtures and enforces stream ownership and generation checks. | **Synthetic API 17 lab evidence only; PR unmerged.** |
+| JNI and NVIDIA MediaCodec | The synthetic lab path decodes fixtures through the existing JNI/MediaCodec components and submits content to a TextureView Surface. | **Synthetic API 17 lab evidence only.** No Honda decoder or hardware compatibility claim. |
+| Standalone Presentation / Display 1 | A Presentation-hosted TextureView was exercised in a logical API 17 lab display. Honda-owned display-host release, ordinary-app admission, warning priority, physical geometry, and restoration are not proven. | **Blocked for Honda integration.** |
+| Campaign 48 withdrawal | The native stale-withdrawal regression passed and Java no longer disconnects the whole receiver on an unconfirmed secondary close. Its Android failure-path assertion is unexecuted; the intermittent trigger remains unknown. | **Partial.** Do not claim the intermittent issue is fixed. |
+| Physical Honda integration | No genuine Honda Type111 stream or independent video on Display 1 has been demonstrated. No vehicle operation is authorized by this campaign. | **NO-GO.** `safeForHonda() == false`. |
 
-The two historical OEM-interface gates remain unresolved and must not be described as OEM permission. They no longer prevent offline custom integration research. Runtime admission, warning ownership, complete disconnect/recovery behavior, and independently verified restoration remain unestablished deployment blockers. A bench receiver or successful emulator cannot replace OEM authorization or vehicle acceptance. Do not claim the original vehicle goal is complete.
+## Required gates before target integration
 
-See [the dependency graph](../roadmap/master-dependency-graph.md), [acceptance gates](../roadmap/milestone-acceptance-gates.md), and [evidence ledger](evidence-ledger.md).
+1. Establish the version-matched original JMCS secondary-display and Type111 callback contract while preserving stock Type110 ownership.
+2. Demonstrate legitimate same-session Type111 negotiation, media authority, negotiated format, independent teardown, and Type110 continuity.
+3. Verify the existing receiver-to-renderer path with genuine, authorized media in an isolated API 17 environment.
+4. Establish a supported standalone Display 1 owner handoff, warning precedence, process-death behavior, withdrawal, and independent factory restoration.
+5. Complete exact-source technical and security review, qualified vehicle-safety review, and separate owner authorization before any physical integration.
+
+No emulator, synthetic model, static analysis, or third-party receiver result substitutes for those target gates.

@@ -1,4 +1,6 @@
-# CL-MASTER-01 — end-to-end Type111 Honda integration program
+# CL-MASTER-01 — historical end-to-end Type111 Honda integration program
+
+> This plan preserves its original evidence gates and decisions for provenance. Its campaign ordering and next actions are historical. Current architecture, blockers, and work order live in [current status](../status/current.md), [integration readiness](../status/integration-readiness.md), and [the authoritative next-action roadmap](../status/next-action.md).
 
 > **PRIMARY GOAL: iPhone-origin Type111 secondary CarPlay video on factory Display 1, simultaneous with normal Type110 on Display 0.** Canonical statement and traceability matrix: [primary goal](../project/primary-goal.md). It takes precedence over any ambiguous wording below.
 
