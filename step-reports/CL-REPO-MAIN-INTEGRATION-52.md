@@ -1,7 +1,8 @@
 # CL-REPO-MAIN-INTEGRATION-52 — Main Integration and Campaign 53 Preparation
 
-**Status:** integration candidate prepared; protected-main merge awaits one
-approving review and exact-head checks.
+**Status:** PR [#210](https://github.com/bmreyes25/ClarityLink/pull/210) is
+open against protected `main`; hosted checks are running and an independent
+approving review is required before merge.
 
 ## Question → method → observation → conclusion → next action
 
@@ -33,6 +34,22 @@ It begins at the fetched `main` SHA and contains the PR #204 stack as a merge
 parent. The candidate retains current-main Stop-hook behavior, including the
 main-specific live-SHA check, and adds the stack's precise task/worktree
 failure messages and focused tests.
+
+The candidate was committed and published through the guarded publisher as
+`c8b114f1691ce2a0756728807b0c141fa2936f65`. PR #210 targets the literal
+`main` branch, and `verify_remote_publication.py` confirmed the PR head, remote
+branch, and local commit all match. PR #210 is open and not merged. At the time
+of this record, Offline CI and CodeQL checks are running; it has no review
+submissions or reviewer requests. Earlier dependent PRs #197–204 remain open
+while this candidate is pending review; they will not be closed before the new
+candidate is reviewed and merged. PR #200 alone was closed after its head was
+verified as preserved in PR #204 ancestry.
+
+A documentation-only follow-up to update this persistent checklist and report
+will advance PR #210's head without changing implementation code. The final
+remote SHA and hosted-check state are verified after that publication and
+reported in the campaign closeout; this paragraph records the first guarded
+publication receipt, not a promise that `c8b114f` remains the PR head.
 
 The six reports omitted from the indexes are now linked from both
 `EVIDENCE_INDEX.md` and `step-reports/README.md`. Their report contents were not
@@ -89,16 +106,14 @@ pins listed above. No historical hash or approval was changed. The x86
 emulator repair remains deferred. `safeForHonda() == false` is preserved; no
 vehicle or Honda ADB operation occurred.
 
-Hosted CI/CodeQL and the required independent PR approval remain pending until
-the single main-target candidate PR is published and reviewed. Branch
-protection requires an approving review; the author account cannot approve its
-own PR. This report does not claim that approval or merge occurred.
-
-Branch protection requires one approving review. The authenticated account is
-the only listed repository collaborator and will author the candidate PR; no
-independent approval is available from that account. The PR must remain
-unmerged until an eligible reviewer approves it and required checks pass. This
-is not a vehicle-safety review or authorization.
+Offline CI and CodeQL are currently running on PR #210. Branch protection
+requires one approving review; the authenticated account `bmreyes25` is the
+only listed repository collaborator and authored the PR, so no independent
+approval is available from that account. This report does not claim an
+approval or merge. Canonical `main` remains at
+`37c43aff9af8dc6c687aff17758774eb1e33bbd2`, and the public default-branch
+README does not yet include the candidate. This is not a vehicle-safety review
+or authorization.
 
 ## Campaign 53 handoff
 

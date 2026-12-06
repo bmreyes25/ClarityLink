@@ -37,7 +37,9 @@ outputs stay on the ClarityLink USB Drive.
 
 ## In progress
 
-- [ ] Publish the exact candidate and open one coherent PR targeting `main`; hosted CI/CodeQL have not run on this candidate yet.
+- [x] Publish the exact candidate through `tools/publish_checkpoint.sh` and open PR [#210](https://github.com/bmreyes25/ClarityLink/pull/210) targeting literal `main`.
+- [x] Verify the initial PR head and remote branch match `c8b114f1691ce2a0756728807b0c141fa2936f65`; record the final PR head in the Campaign 52 closeout after the status-only follow-up.
+- [ ] Wait for hosted CI and CodeQL on the final PR head; current checks are in progress.
 - [ ] Obtain an eligible independent approving review and pass required branch checks. Do not self-approve or bypass protection.
 - [ ] Merge only after review and required checks pass; then synchronize canonical `main` and Campaign 53 non-destructively.
 
@@ -45,6 +47,7 @@ outputs stay on the ClarityLink USB Drive.
 
 - [ ] Re-run repository health after review: the historical CL-R0 hash check currently reports the original `tools/build_cl_imp_03_apks.sh` mismatch and four exact-content pins on README/status files refreshed by Campaign 51. The original record is unchanged; no hashes were rewritten to silence the checker.
 - [ ] Verify public README and final `main` SHA after merge.
+- [ ] Keep dependent PRs #197–204 intact until PR #210 merges and each source head/task dependency is confirmed; PR #200 alone is already closed as superseded and its commits remain preserved.
 - [ ] Verify task guard reservations are completed and no files were staged outside the reviewed scope.
 - [ ] Preserve `safeForHonda() == false`; no vehicle operation is authorized.
 - [ ] Record exact Campaign 53 branch, SHA, working directory, launch command, and next JMCS modernization task using `alexpotv/Clusters` as the primary display reference.
@@ -53,8 +56,9 @@ outputs stay on the ClarityLink USB Drive.
 
 Branch protection currently requires one approving pull-request review. The
 authenticated GitHub account is `bmreyes25`; it is the only repository
-collaborator and will author the integration PR, so it cannot supply that
-approval. Do not self-approve or bypass the protected-branch requirement.
+collaborator and authored PR #210, so it cannot supply that approval. PR #210
+is open, targets `main`, and has no review submissions or reviewer requests.
+Do not self-approve or bypass the protected-branch requirement.
 
 ## Time-boxed integrity note
 
