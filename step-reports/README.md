@@ -8,6 +8,8 @@ See [R7C3 report](43t1-r7c3-final-android-integration-closure.md): test-only JNI
 
 ## Current / latest milestones
 
+- [CL-JMCS-SECONDARY-DISPLAY-44 — Honda display capability and recovery evidence](CL-JMCS-SECONDARY-DISPLAY-44.md) — reconciles the real Campaign 43 display object with Honda's single-screen/singleton receiver path, the Honda-owned rendering hierarchy, physical geometry evidence, and a conditional Android-startup recovery lead; production interfaces and independent recovery remain unproven, so no speculative code was added.
+
 - [CL-JMCS-FUNCTIONAL-INTEGRATION-43 — offline JMCS-to-ClarityLink callback execution](CL-JMCS-FUNCTIONAL-INTEGRATION-43.md) — executed a real receiver display-information function in the archived API17/ARMv7 environment and verified synchronous delivery of its returned object to a test-only ClarityLink DSO; no Type111 media or vehicle integration is established.
 
 - [CL-JMCS-NATIVE-41 — API17/ARMv7 receiver extension build proof](CL-JMCS-NATIVE-41.md) — existing independently authored bridge code compiles for the preserved receiver ABI and resolves against preserved libc exports; no JMCS patch, runtime load, or restoration route is established.
