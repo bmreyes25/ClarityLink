@@ -59,9 +59,9 @@ Historical Honda observations and offline artifact analysis exist in the project
 
 The main blockers are a supported original-JMCS secondary-display path, legitimate same-session Type111 media delivery, and an authorized standalone Display 1 ownership and restoration contract. Campaign 48 also needs a targeted API 17 failure-path run with event ordering and resource counts.
 
-The current order of work is in the [authoritative next-action roadmap](docs/status/next-action.md):
+The next task is **CL-T111-DIRECT-INTEGRATION-53**: continue offline work on original-JMCS secondary-display support while preserving Type110. It uses [`alexpotv/Clusters`](https://github.com/alexpotv/Clusters/tree/2b9844e4c174df281de99e8e084ae7ee52ad1f61) as a comparative Honda external-display reference; that 10th-generation Civic project does not prove compatibility with the 2018 Clarity. See the [authoritative next-action roadmap](docs/status/next-action.md) for scope and evidence limits.
 
-1. Implement the missing original-JMCS secondary-display functionality offline while proving stock Type110 stays unchanged.
+1. Establish the missing original-JMCS secondary-display functionality offline while proving stock Type110 stays unchanged.
 2. Establish legitimate independent Type111 media delivery tied to the authenticated JMCS session.
 3. Connect genuine authorized video through the existing ClarityLink media engine.
 4. Establish standalone Mitsubishi Display 1 ownership, warning priority, withdrawal, and restoration.

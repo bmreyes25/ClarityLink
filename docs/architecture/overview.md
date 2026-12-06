@@ -35,6 +35,8 @@ Campaign 48 removes a failure branch that could disconnect the entire receiver w
 
 Earlier public campaign reports document offline JMCS binary analysis, an offline modification prototype, and a callback-to-test-extension demonstration. They do not establish a production JMCS extension ABI or Honda runtime behavior.
 
+For the next offline campaign, [alexpotv/Clusters at a pinned commit](https://github.com/alexpotv/Clusters/tree/2b9844e4c174df281de99e8e084ae7ee52ad1f61) is the primary comparative Honda external-display reference. It targets a 10th-generation Civic, so its external-display service and overlay implementation do not establish a Clarity display contract or restoration behavior. See the [campaign 53 next action](../status/next-action.md) for the evidence boundary.
+
 ## Evidence classes
 
 | Evidence | What it establishes | What it does not establish |
