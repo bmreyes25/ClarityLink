@@ -1,4 +1,4 @@
-> **Historical log.** Its dated action snapshots are retained for provenance and are not current instructions. The authoritative next action is [docs/status/next-action.md](docs/status/next-action.md); current status is in [docs/status/current.md](docs/status/current.md).
+> **Historical log.** Its dated action snapshots are retained for provenance and are not current instructions. Start at the [status guide](docs/status/README.md); the authoritative next action is [docs/status/next-action.md](docs/status/next-action.md), and current status is in [docs/status/current.md](docs/status/current.md).
 
 # Historical next-action log
 

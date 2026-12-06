@@ -2,6 +2,8 @@
 
 ## Goal
 
+PRIMARY GOAL: iPhone-origin Type111 secondary CarPlay video on factory Display 1, simultaneous with normal Type110 on Display 0.
+
 Keep factory Type110 CarPlay on the center display while a legitimate, independent Type111 navigation video stream reaches the 2018 Honda Clarity instrument cluster. The selected design extends the original Honda JMCS session and uses the existing ClarityLink media engine. It does not replace the receiver, replace the cluster, or create a second media engine.
 
 ## Target architecture and evidence

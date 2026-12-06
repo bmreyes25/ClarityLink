@@ -1,4 +1,4 @@
-> **Historical project-state log.** This file preserves dated records; its campaign labels and next steps are not current instructions. Start with [current status](docs/status/current.md) and the [authoritative next action](docs/status/next-action.md).
+> **Historical log.** This project-state file preserves dated campaign records, not current instructions. Start with the [status guide](docs/status/README.md), [current status](docs/status/current.md), and the [authoritative next action](docs/status/next-action.md).
 
 ## R7C2 Android API17 runtime integration — partial — 2026-10-07
 
