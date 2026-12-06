@@ -8,6 +8,8 @@ See [R7C3 report](43t1-r7c3-final-android-integration-closure.md): test-only JNI
 
 ## Current / latest milestones
 
+- [CL-JMCS-FUNCTIONAL-INTEGRATION-43 — offline JMCS-to-ClarityLink callback execution](CL-JMCS-FUNCTIONAL-INTEGRATION-43.md) — executed a real receiver display-information function in the archived API17/ARMv7 environment and verified synchronous delivery of its returned object to a test-only ClarityLink DSO; no Type111 media or vehicle integration is established.
+
 - [CL-JMCS-NATIVE-41 — API17/ARMv7 receiver extension build proof](CL-JMCS-NATIVE-41.md) — existing independently authored bridge code compiles for the preserved receiver ABI and resolves against preserved libc exports; no JMCS patch, runtime load, or restoration route is established.
 - [CL-JMCS-NATIVE-INTEGRATION-42 — offline JMCS modification and API17 load proof](CL-JMCS-NATIVE-INTEGRATION-42.md) — reproduced the private appended-PT_LOAD stock-pass-through copy byte-for-byte and loaded the Campaign 41 library through the archived Honda API17 linker under ARMv7 QEMU; no receiver instruction or Type111 session was executed.
 
