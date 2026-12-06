@@ -16,6 +16,41 @@ def git(root: Path, *args: str, timeout: float = 5) -> subprocess.CompletedProce
     return subprocess.run(["git", "-C", str(root), *args], text=True, capture_output=True, timeout=timeout)
 
 
+def verify_merged_pr_base(root: Path, base: str, data: dict, timeout: float) -> dict:
+    merge_commit = data.get("mergeCommit")
+    merge_sha = merge_commit.get("oid") if isinstance(merge_commit, dict) else None
+    if not isinstance(merge_sha, str) or len(merge_sha) != 40 or any(
+            char not in "0123456789abcdefABCDEF" for char in merge_sha):
+        return {"result": "REMOTE_SHA_MISMATCH",
+                "reason": "merged PR has no valid merge commit SHA"}
+
+    base_ref = f"refs/heads/{base}"
+    live_base = git(root, "ls-remote", "--heads", "origin", base_ref, timeout=timeout)
+    if live_base.returncode:
+        return {"result": "NO_REMOTE_BRANCH",
+                "reason": (live_base.stderr or "could not read the live PR base").strip()[:500]}
+    rows = live_base.stdout.strip().splitlines()
+    if not rows:
+        return {"result": "NO_REMOTE_BRANCH", "reason": "the PR base branch is missing remotely"}
+    live_sha = rows[0].split()[0]
+
+    fetched = git(root, "fetch", "--quiet", "origin", base, timeout=max(timeout, 15))
+    if fetched.returncode:
+        return {"result": "NO_REMOTE_BRANCH",
+                "reason": (fetched.stderr or "could not fetch the PR base").strip()[:500]}
+    tracking_ref = f"refs/remotes/origin/{base}"
+    tracked_base = git(root, "rev-parse", tracking_ref, timeout=timeout)
+    if tracked_base.returncode or tracked_base.stdout.strip() != live_sha:
+        return {"result": "REMOTE_SHA_MISMATCH",
+                "reason": "the PR base moved while its merged state was being verified"}
+    ancestor = git(root, "merge-base", "--is-ancestor", merge_sha, tracking_ref, timeout=timeout)
+    if ancestor.returncode:
+        return {"result": "REMOTE_SHA_MISMATCH",
+                "reason": "the PR merge commit is not contained in the current base branch"}
+    return {"result": "REMOTE_VERIFIED", "merge_commit_sha": merge_sha,
+            "merged_base_sha": live_sha}
+
+
 def run(root: Path, branch: str | None = None, pr: int | None = None,
         timeout: float = 5, base: str = "main") -> dict:
     root = Path(git(root, "rev-parse", "--show-toplevel", timeout=timeout).stdout.strip() or root)
@@ -66,7 +101,7 @@ def run(root: Path, branch: str | None = None, pr: int | None = None,
               "unpushed_commit_count": 0, "uncommitted_source_count": 0, "pr": None}
     if pr:
         gh = subprocess.run(["gh", "pr", "view", str(pr), "-R", REPO, "--json",
-                             "url,headRefName,headRefOid,baseRefName,state,isCrossRepository"],
+                             "url,headRefName,headRefOid,baseRefName,state,isCrossRepository,mergedAt,mergeCommit"],
                             text=True, capture_output=True, timeout=timeout)
         if gh.returncode:
             output["result"] = "NO_REMOTE_BRANCH"
@@ -80,10 +115,20 @@ def run(root: Path, branch: str | None = None, pr: int | None = None,
                 return output
             output["pr"] = data
             if (data.get("headRefName") != branch or data.get("headRefOid") != remote_sha
-                    or data.get("baseRefName") != base or data.get("state") != "OPEN"
+                    or data.get("baseRefName") != base
                     or data.get("isCrossRepository") is not False):
                 output["result"] = "REMOTE_SHA_MISMATCH"
-                output["reason"] = f"PR must be open, target {base}, and match the verified branch name and SHA"
+                output["reason"] = f"PR must target {base} and match the verified branch name and SHA"
+            elif data.get("state") == "MERGED":
+                merged = verify_merged_pr_base(root, base, data, timeout)
+                if merged["result"] != "REMOTE_VERIFIED":
+                    output["result"] = merged["result"]
+                    output["reason"] = merged["reason"]
+                else:
+                    output.update(merged)
+            elif data.get("state") != "OPEN":
+                output["result"] = "REMOTE_SHA_MISMATCH"
+                output["reason"] = f"PR must be open or merged into {base}"
     return output
 
 
