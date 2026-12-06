@@ -2,7 +2,7 @@
 
 ClarityLink is an independent research and Android integration project for a 2018 Honda Clarity. Its goal is to keep factory Type110 CarPlay on the center display while routing a legitimate, independent Type111 navigation video stream through the original Honda JMCS receiver to the instrument cluster.
 
-> **Current state:** The selected architecture is original JMCS plus a standalone Android display. The latest provider-to-renderer implementation is in [open PR #204](https://github.com/bmreyes25/ClarityLink/pull/204), not on main. Its end-to-end lab media is synthetic. Genuine Honda Type111 playback and standalone Display 1 ownership have not been demonstrated.
+> **Current state:** The selected architecture is original JMCS plus a standalone Android display. The main-target integration record for the latest provider-to-renderer implementation is the [Campaign 52 branch](https://github.com/bmreyes25/ClarityLink/tree/codex/cl-repo-main-integration-52), which consolidates the compatible PR #197–204 stack on current main. The linked integration record determines whether that candidate has merged. Its end-to-end lab media is synthetic; genuine Honda Type111 playback and standalone Display 1 ownership have not been demonstrated.
 
 ClarityLink is not affiliated with Honda or Apple.
 

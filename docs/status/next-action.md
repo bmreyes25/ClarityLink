@@ -12,6 +12,8 @@ Do not fabricate an initialized JMCS session or infer an ABI from another receiv
 
 Use [`alexpotv/Clusters`](https://github.com/alexpotv/Clusters/tree/2b9844e4c174df281de99e8e084ae7ee52ad1f61) as the primary comparative Honda external-display reference for this campaign. Pin the reviewed source to commit `2b9844e4c174df281de99e8e084ae7ee52ad1f61`; the relevant entrypoints are [`ClusterDisplayService.java`](https://github.com/alexpotv/Clusters/blob/2b9844e4c174df281de99e8e084ae7ee52ad1f61/app/src/main/java/com/example/clusterapp/ClusterDisplayService.java) and [`INSTALL.md`](https://github.com/alexpotv/Clusters/blob/2b9844e4c174df281de99e8e084ae7ee52ad1f61/INSTALL.md). The project describes a 2016–2021 10th-generation Civic Android 4.2.2 head unit and shows an external-display service, display-context/window handling, and Mitsubishi service bindings. It is a comparative implementation, not proof of 2018 Clarity compatibility, a supported JMCS callback, factory-display restoration, or safe vehicle behavior. Extract lifecycle and ownership questions from it; do not copy its code or installation procedure, reuse its undocumented Binder transaction values, or perform vehicle operations.
 
+The project owner reports that the Civic developer said root was needed for vehicle telemetry, not cluster rendering, and that factory rendering remains underneath the application's independent window. Treat this as developer-reported Civic behavior, not independently verified Clusters evidence and not a Clarity compatibility result. Campaign 53 should inspect the source's rendering and window-ownership path separately from its telemetry access; it must not infer that Clarity rendering needs root or that the same display handoff exists on the Clarity.
+
 ## Roadmap
 
 1. Implement the missing original JMCS secondary-display functionality through an evidence-backed, version-matched boundary while preserving stock Type110.
@@ -23,7 +25,7 @@ Use [`alexpotv/Clusters`](https://github.com/alexpotv/Clusters/tree/2b9844e4c174
 
 ## Existing work to reuse
 
-- PR #204 contains the Campaign 47 synthetic provider-to-renderer pipeline and the Campaign 48 stream-withdrawal correction. It is open and unmerged.
+- Campaign 52 consolidates the current-main base with the full compatible PR #197–204 implementation stack, including Campaign 47's synthetic provider-to-renderer pipeline and Campaign 48's stream-withdrawal correction. The main-target integration branch and its PR state are recorded in the [Campaign 52 closeout](../../step-reports/CL-REPO-MAIN-INTEGRATION-52.md).
 - Campaign 47 is synthetic API 17 evidence. It does not establish genuine iPhone media, Honda Display 1 admission, or physical scanout.
 - Campaign 48's native regression passed, but the intermittent trigger remains unknown and its Android failure-path assertion has not run.
 - Genuine iPhone Type111 negotiation observed with a separate PlayPort receiver is prior-art evidence only.

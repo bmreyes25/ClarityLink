@@ -59,15 +59,20 @@ def _runtime(*, with_secondary: bool = True):
     if with_secondary:
         streams.append({"type": 111, "streamConnectionID": 1111})
     transport = ReplaySessionTransport(handoff, [
+        *([ControlRequest("SETUP", "/session", {"features": ["altScreen"]}, 1)]
+          if with_secondary else []),
         ControlRequest("GET", "/info", {}, 1),
         ControlRequest("SETUP", "/session", {"streams": streams}, 1),
     ])
     primary, secondary = NullDisplay(), NullDisplay()
     receiver = Receiver(clear_lab=True, primary_display=primary, display=secondary)
     session = ReceiverSession(ReplayAuthenticationProvider(handoff), receiver, _profile(),
-                              allow_replay=True)
+                              allow_replay=True,
+                              implemented_features=("altScreen",) if with_secondary else ())
     runtime = DualDisplayRuntime(session)
     assert runtime.start(transport) == 1
+    if with_secondary:
+        assert runtime.handle_control_once().status == 200
     assert runtime.handle_control_once().status == 200
     assert runtime.handle_control_once().status == 200
     return runtime, receiver, primary, secondary

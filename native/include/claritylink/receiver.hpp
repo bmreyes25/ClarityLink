@@ -34,6 +34,27 @@ class FrameSink {
   virtual void clear(uint64_t generation) noexcept = 0;
 };
 
+// Optional platform decoder used when the receiver owner has a compatible
+// API-level codec implementation. Returning 0 means the access unit was
+// accepted but produced no output yet; a negative result is a stream failure.
+// Output is owned by the decoder (for example, an Android Surface).
+class EncodedVideoDecoder {
+ public:
+  virtual ~EncodedVideoDecoder() = default;
+  virtual int decode(const std::vector<uint8_t>& access_unit,
+                     uint64_t generation, uint64_t timestamp) noexcept = 0;
+  virtual int signal_end_of_stream(uint64_t generation,
+                                   uint64_t timestamp) noexcept = 0;
+  virtual void close() noexcept = 0;
+};
+
+class EncodedVideoDecoderFactory {
+ public:
+  virtual ~EncodedVideoDecoderFactory() = default;
+  virtual std::unique_ptr<EncodedVideoDecoder> create(StreamType type,
+                                                      uint64_t generation) = 0;
+};
+
 class MediaTransport {
  public:
   virtual ~MediaTransport() = default;
@@ -103,6 +124,11 @@ struct StreamConfig {
   StreamType type;
   uint16_t connection_id;
   bool fail_setup = false;
+  // Negotiated stream format. Zero/zero means the transport has not supplied
+  // a video format yet; such a stream may be admitted but cannot be bound to
+  // an encoded-media provider.
+  uint32_t width = 0;
+  uint32_t height = 0;
 };
 
 struct ResourceCounts {
@@ -119,7 +145,8 @@ class ReceiverGeneration final {
  public:
   ReceiverGeneration(uint64_t generation, std::shared_ptr<FrameSink> display0,
                      std::shared_ptr<FrameSink> display1,
-                     const std::shared_ptr<AuthenticationAuthority>& authority);
+                     const std::shared_ptr<AuthenticationAuthority>& authority,
+                     std::shared_ptr<EncodedVideoDecoderFactory> decoder_factory = nullptr);
   ~ReceiverGeneration();
   ReceiverGeneration(const ReceiverGeneration&) = delete;
   ReceiverGeneration& operator=(const ReceiverGeneration&) = delete;
@@ -128,11 +155,19 @@ class ReceiverGeneration final {
   bool setup(uint64_t generation, const std::vector<StreamConfig>& streams);
   bool ingest(uint64_t generation, uint16_t connection_id,
               const std::vector<uint8_t>& packet, uint64_t timestamp);
+  bool signal_end_of_stream(uint64_t generation, StreamType type,
+                            uint64_t timestamp);
   void close_stream(StreamType type);
   void request_close() noexcept;
   void request_close_stream(StreamType type) noexcept;
   void close();
   SessionState state() const;
+  bool synthetic_test_mode() const;
+  bool admitted_stream(StreamType type, uint16_t connection_id,
+                       uint64_t generation) const;
+  bool admitted_stream_format(StreamType type, uint16_t connection_id,
+                              uint64_t generation, uint32_t& width,
+                              uint32_t& height) const;
   ResourceCounts resources() const;
   uint64_t generation() const { return generation_; }
   std::vector<std::string> events() const;
@@ -150,6 +185,7 @@ class ReceiverGeneration final {
   SessionState state_ = SessionState::Authenticated;
   std::shared_ptr<FrameSink> display0_;
   std::shared_ptr<FrameSink> display1_;
+  std::shared_ptr<EncodedVideoDecoderFactory> decoder_factory_;
   bool test_mode_;
   std::unique_ptr<Stream> primary_;
   std::unique_ptr<Stream> secondary_;

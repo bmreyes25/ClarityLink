@@ -1,5 +1,23 @@
 > **Historical log.** This file accumulates dated records and is kept for provenance. For current status read [docs/status/README.md](docs/status/README.md).
 
+# Report index reconciliation — 2026-12-06
+
+These preserved records were missing from the public report indexes. This entry
+adds navigation only; it does not alter their source evidence or conclusions.
+
+- [Campaign 52 integration checklist](step-reports/CL-REPO-MAIN-INTEGRATION-52-CHECKLIST.md) and [closeout](step-reports/CL-REPO-MAIN-INTEGRATION-52.md) — exact scope, candidate, verification, review, and integration state.
+- [Publication hook root audit](step-reports/CL-PUBLICATION-HOOK-ROOT-AUDIT-01.md) — prior hook/worktree mismatch, bounded evidence, and focused test result.
+- [CL-T111 Car Test 29 record](step-reports/CL-T111-CAR-TEST-29-result.md) — fixed-profile diagnostic record and its required review/owner-session boundary.
+- [Campaign 47 complete pipeline](step-reports/CL-T111-COMPLETE-PIPELINE-47.md) — synthetic API 17 ARM provider-to-TextureView pipeline evidence and limits.
+- [CL-T111 framework roadmap 25](step-reports/CL-T111-FRAMEWORK-25.md) — preserved framework evidence ledger and unresolved receiver/display contracts.
+- [Genuine media integration 37](step-reports/CL-T111-GENUINE-MEDIA-INTEGRATION-37.md) — persistent provider and synthetic integration results; no authorized Honda media source.
+- [CL-T111 zero-budget result 28](step-reports/CL-T111-ZERO-BUDGET-28-result.md) — offline preparation only; no vehicle, ADB, iPhone, or root command was run.
+
+# CL-T111 blocker resolution 45 — 2026-12-05
+
+- [Campaign 45 findings](research/native/cl-t111-blocker-resolution-45.md) — source-backed CFLite/TextureView/Honda host/recovery boundaries; API 17 TextureView lifecycle component executed in the preserved ARM emulator; no Honda Surface admission, video presentation, calibrated geometry, accepted Type111 object path, or independent restoration is established.
+- [Campaign 45 step report](step-reports/CL-T111-BLOCKER-RESOLUTION-45.md) — implemented host-supplied TextureView Surface lifecycle adapter; API 17 instrumentation 8/8 pass; Honda integration remains fail-closed.
+
 # R7C4 final Android integration closure — 2026-10-07
 
 - [R7C4 report](step-reports/43t1-r7c4-final-android-integration-closure.md) — local environment restored; API17 Dalvik native socket/JNI probes and 100-cycle synthetic-ingest run passed; deterministic race/fault matrix remains blocked.
@@ -384,7 +402,7 @@ This is the claim-level provenance ledger. Read each classification with its sou
 | Type-110 request fields | `research/carplay/honda-setup-stream-identity.md`; hash-matched `jmcs` SHA-256 `cbc7ba881648fb8ffdfcc4c1100a028345c37134a2ae3b9dff7d76572851c232` | `HONDA_CONFIRMED`: Setup iterates `streams[]`, reads `type`; Type 110 reads a nonzero uint64 `streamConnectionID` and passes it with receiver-session master material to screen crypto derivation. Other candidate keys remain unrecovered. |
 | Type-110 response | Same report; `0x286124`, `0x28614a–0x286168`; `_AddResponseStream` `0x284db8` | `HONDA_CONFIRMED`: listener port selected from requested port 0 becomes `dataPort`; response stream entry inserts constant `type=110`; no streamConnectionID echo observed in that entry. |
 | Type 111 stock behavior | `research/carplay/honda-mixed-stream-setup.md`; Step 43D report | `HONDA_CONFIRMED`: unsupported type is logged/skipped without a stock Type-111 response entry; this says nothing about iPhone selection. |
-| UUID correlation | `research/carplay/honda-display-uuid-flow.md`; Setup trace | `/info` numeric Screen UUID is inserted via a separate path. No direct UUID-to-streamConnectionID link found in inspected dataflow; UUID semantic role remains `HONDA_UNKNOWN`. |
+| UUID correlation | `research/carplay/honda-display-uuid-flow.md`; Setup trace | `/info` inserts a copied Screen `uuid` object; CL-61 observed CFString on the initialized default profile only. No direct UUID-to-streamConnectionID link found; production representation and semantic role remain unknown. |
 | Prior art | `research/carplay/setup-stream-identity-prior-art.md` | `APPLE_PUBLIC_ARCHITECTURE`: Apple WWDC19 multi-H.264 cluster streams. `EXTERNAL_PRIOR_ART`: carlink_linux pinned `fbbfa59400dac4704f34a5d76e745080ce7d6338`; MHI2 pinned `c2f811f1a5c84dae3a62f4cf9b4a9e65fc3f7b3c`; CPC200 pinned `e3e5d005552d3fa6f264634b377d30b0794dd1eb`. None proves Honda Type111. |
 | Readiness / next | Step 43D report; `NEXT_ACTION.md` | Type111 response shape, Honda display selection/binding, jmcs seam, and real renderer remain unresolved; all live gates remain NO; LD_PRELOAD PARKED. Step 43E now classifies the seam as a static candidate; next: prove instruction liveness and CF/runtime cleanup through serialization. |
 
@@ -403,7 +421,7 @@ This is the claim-level provenance ledger. Read each classification with its sou
 |---|---|---|
 | ELF identity and debug data | `extracted/system/system/bin/jmcs`; SHA-256 `cbc7ba881648fb8ffdfcc4c1100a028345c37134a2ae3b9dff7d76572851c232`; `research/native/jmcs/{symbols.json,disassembly.txt,focused-annotated.txt}` | Exact matching Honda binary; ARM32 ELF with symbols and DWARF. Offline static evidence only. |
 | Descriptor/object path | `research/carplay/honda-copy-displays-info.md`; `research/carplay/honda-screencopymain-property-sources.md`; function `0x287ae0` and `ScreenCopyMain` `0x2a17fc` | `HONDA_CONFIRMED`: one descriptor copies eight properties from first registered Screen; fallback creates/registers main Screen. Geometry/FPS derive from configuration-backed globals. |
-| UUID and stream binding | `research/carplay/honda-display-uuid-flow.md`; Type110 Setup/KDF reports | Numeric UUID insertion confirmed; generated/default source only candidate. UUID-to-stream binding not found in analyzed flow; semantics remain unknown. |
+| UUID and stream binding | `research/carplay/honda-display-uuid-flow.md`; Type110 Setup/KDF reports | Copied-object UUID insertion confirmed; CL-61 observed CFString on the initialized default profile only. UUID-to-stream binding not found; production representation and semantics remain unknown. |
 | Parallel descriptor and role | Step 43B report; `honda-server-info.md` | Mutable collection can hold more entries structurally; Honda producer appends once. No alternate builder found in audited call path; binary-wide structural conclusion remains inconclusive. No role/type insertion recovered. |
 | Force-keyframe | strings at `0x337352`, `0x33737b`, `0x3379fb`; DWARF source name `AirPlayReceiverSessionForceKeyFrame` | `HONDA_UNKNOWN`: full function body/callers and Type111 relation were not recovered. Do not treat as cluster semantics. |
 | Readiness / next | `step-reports/43b-screencopymain-property-source-trace.md`; `NEXT_ACTION.md` | Descriptor feasibility is only structural; Type111, live test, jmcs integration, ExternalDisplay rendering remain NOT READY; LD_PRELOAD PARKED. Step 43C supersedes its ForceKeyFrame next action; current task is Setup `type` / `streamConnectionID` versus display UUID/Screen identity. |
@@ -414,7 +432,7 @@ This is the claim-level provenance ledger. Read each classification with its sou
 |---|---|---|
 | xcertplay descriptor builder | [Pinned commit `de9647f4bdfb1be356bed4cac0519400473712a6`](https://github.com/shilapi/xcertplay/commit/de9647f4bdfb1be356bed4cac0519400473712a6); [`AirPlayInfoPlist.kt`](https://github.com/shilapi/xcertplay/blob/de9647f4bdfb1be356bed4cac0519400473712a6/shared/src/main/java/com/shilapi/xcertplay/airplay/AirPlayInfoPlist.kt), lines 24–72, 141–189 | `EXTERNAL_PRIOR_ART`: configured type 110 main + conditional type 111 cluster with distinct configured UUID; shared fields include geometry, features, input device, viewAreas, initialViewArea, optional initialURL, and nested safeArea. Does not establish Honda requirements. |
 | Honda `/info` object path | `step-reports/32-airplay-info-phone-path.md`; matching `jmcs` SHA-256 `cbc7ba881648fb8ffdfcc4c1100a028345c37134a2ae3b9dff7d76572851c232` | `HONDA_CONFIRMED`: `/info` -> `_requestProcessInfo` -> `AirPlayCopyServerInfo` -> plist serializer -> HTTP/SocketWriteData/writev static flow; `displays` is phone-facing in code. No live phone transaction observed. |
-| Honda display descriptor | `research/carplay/honda-copy-displays-info.md`, function `AirPlayReceiverSessionScreen_CopyDisplaysInfo` `0x287ae0`; `research/carplay/honda-display-uuid-flow.md` | `HONDA_CONFIRMED`: one `ScreenCopyMain()` descriptor with `edid`, `features`, `maxFPS`, pixel/physical dimensions, numeric `uuid`; exact values/semantics partly unknown. No Type111 descriptor recovered. |
+| Honda display descriptor | `research/carplay/honda-copy-displays-info.md`, function `AirPlayReceiverSessionScreen_CopyDisplaysInfo`; `research/carplay/honda-display-uuid-flow.md` | `HONDA_CONFIRMED`: one `ScreenCopyMain()` descriptor with `edid`, `features`, `maxFPS`, pixel/physical dimensions, and copied-object `uuid`; CL-61 observed CFString on the default profile only. Production representation and semantics remain unknown. No Type111 descriptor recovered. |
 | Differential and literal scope | `research/carplay/honda-info-type111-differential.md`; `step-reports/43a-honda-info-type111-differential.md` | `type` is `HONDA_INDIRECT_CANDIDATE` only (Honda uses it in Setup stream dictionaries, not a confirmed display role). `primaryInputDevice`, `viewAreas`, `initialViewArea`, `initialURL`, and `safeArea` are `HONDA_ABSENT_LITERAL` in the inspected scope. `forceKeyFrame` is an indirect candidate with no second-display semantics proven. Literal absence is not semantic absence. |
 | Readiness | `PROJECT_STATE.md`; `NEXT_ACTION.md` | No Type111 requirement, security, display-to-stream correlation, jmcs seam, or ExternalDisplay live path was proven. Implementation/live gates remain closed; LD_PRELOAD remains parked. |
 
@@ -471,7 +489,7 @@ This is the claim-level provenance ledger. Read each classification with its sou
 
 | Area | Primary evidence | Finding |
 |---|---|---|
-| `/info` display shape | `step-reports/32-airplay-info-phone-path.md`; `research/carplay/honda-copy-displays-info.md` | Phone-facing `displays` CFArray is confirmed by static dataflow. The stock builder calls `ScreenCopyMain()` once and adds one descriptor. Field names are recovered; numeric `uuid` insertion is confirmed, but value semantics are unknown. |
+| `/info` display shape | `step-reports/32-airplay-info-phone-path.md`; `research/carplay/honda-copy-displays-info.md` | Phone-facing `displays` CFArray is confirmed by static dataflow. The stock builder calls `ScreenCopyMain()` once and adds one descriptor. Field names are recovered; `uuid` is inserted as a copied object and CL-61 observed CFString on the default profile only. Production semantics remain unknown. |
 | Type 110 Setup | `research/carplay/honda-stream-entry-schema.md`, `honda-screen-crypto.md`, `honda-mixed-stream-setup.md` | Request `type=110` and nonzero uint64 `streamConnectionID` feed per-screen crypto; response is `{type:110,dataPort}` from ephemeral listener. No UUID/ID binding found. |
 | Type 111 stock behavior | `step-reports/38-type111-setup-security-contract.md`, `research/carplay/honda-mixed-stream-setup.md` | Unsupported type-111 entry is logged/skipped and adds no response; transaction can still succeed if common PlatformControl and supported entries succeed. Honda Type111 schema/security is absent. |
 | ExternalDisplay host/API | `research/resources/ExternalDisplayOutService/AndroidManifest.xml`, `research/decompiled/ExternalDisplayOutService/.../ExternalDisplayOutService.java`, `InterfaceWindow.java`, `research/decompiled/ExternalDisplayLib/.../IExternalDisplayApService.java` | ExternalDisplayOutService owns Android View roots but `onBind` returns null; static `addView` is in-process. AP Binder controls LVDS/meter state and exposes no arbitrary frames/Surface/H.264 method. |
@@ -642,7 +660,7 @@ This is the claim-level provenance ledger. Read each classification with its sou
 | Area | Primary evidence | Finding |
 |---|---|---|
 | Stream identifier | `research/carplay/stream-connection-id.md`, `honda-screen-session-binding.md` | Type-110 reads `streamConnectionID` as uint64 and passes it to screen AES key/IV derivation; persistence/accepted-socket mapping remain partial |
-| Display identity | `research/carplay/honda-display-uuid-flow.md` | Phone-facing numeric `uuid` property from `ScreenCopyMain`; no use found in analyzed SETUP path |
+| Display identity | `research/carplay/honda-display-uuid-flow.md` | Phone-facing copied-object `uuid` property from `ScreenCopyMain`; CL-61 observed CFString on the default profile only. No use found in analyzed SETUP path |
 | Correlation | `research/carplay/display-stream-correlation.md` | No UUID ↔ connection-ID structure found; display-to-stream binding UNKNOWN |
 | Type 111 models | `research/carplay/type111-request-model.md`, `type111-response-model.md`, `honda-type111-intercept.md` | Honda rejects 111; request, response, crypto, and partial delegation remain unproven |
 | Architecture | `research/carplay/claritylink-display-b-architecture.md` | Offline server-info boundary model ready; complete Type-111 model/live connection test not ready |
@@ -677,7 +695,7 @@ Step 29 was offline-only. Available tracked artifacts do not include the matchin
 
 ## Step 28 — Honda display capability gating (2026-09-29)
 
-`AirPlayReceiverSessionScreen_CopyDisplaysInfo` returns one mutable dictionary from one `ScreenCopyMain()` object. Recovered keys: `edid`, `features`, `maxFPS`, `widthPhysical`, `heightPhysical`, `widthPixels`, `heightPixels`, `uuid`; numeric `uuid` setter path and masked `features` semantics need clarification. No display array/loop exists in this function. Generated disassembly contains no direct call to it; indirect caller remains possible. No parent message, serializer, protocol phase, or phone-facing edge is established. Request-side type parsing, Type-111 acceptance, and display/stream correlation remain unknown. No live work or code was performed. See `step-reports/28-honda-display-capability-gating.md`, `research/carplay/honda-display-capabilities.md`, `honda-copy-displays-info.md`, `honda-identification-receiver-info.md`, `honda-alt-screen-gating.md`, `honda-stream-type-dispatch.md`, `display-stream-correlation.md`, and `altscreen-control-plane.md`.
+Step 28 is an offline historical snapshot. Later Steps 32 and 43B recovered the phone-facing `/info` dataflow and the one-Screen descriptor source. CL-61 observed CFString on the initialized default profile only; CL-62 did not execute the `displays` callback because the archived guest lacked a genuinely initialized receiver session. Production-profile identity, a second descriptor source, and Honda Type111 behavior remain unknown. See `step-reports/28-honda-display-capability-gating.md`, `step-reports/32-airplay-info-phone-path.md`, and the linked research notes.
 
 # ClarityLink evidence index — 2026-09-29
 

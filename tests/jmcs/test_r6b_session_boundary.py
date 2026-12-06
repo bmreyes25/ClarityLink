@@ -14,7 +14,7 @@ from claritylink_jmcs.authentication import (AuthenticationError, HondaAuthentic
 from claritylink_jmcs.capabilities import SecondaryDisplayCapability
 from claritylink_jmcs.identity import IdentityError, load_or_create_identity
 from claritylink_jmcs.info import InfoError, InfoProfile, build_info, validate_info_shape
-from claritylink_jmcs.receiver import Receiver
+from claritylink_jmcs.receiver import FaultInjector, Receiver
 from claritylink_jmcs.session import ReceiverSession, SessionError
 from claritylink_jmcs.session_transport import (ControlRequest, ControlResponse, LabSessionTransport,
     ReplaySessionTransport, TransportError)
@@ -88,16 +88,25 @@ def test_session_rejects_type111_when_secondary_capability_is_disabled(tmp_path:
             {"type": 110, "streamConnectionID": 1100},
             {"type": 111, "streamConnectionID": 1110},
         ]}, 1),
+        ControlRequest("SETUP", "/session", {"streams": [
+            {"type": 110, "streamConnectionID": 1100},
+            {"type": 111, "streamConnectionID": 1110},
+        ]}, 1),
     ])
     receiver = Receiver(clear_lab=True)
     session = ReceiverSession(ReplayAuthenticationProvider(handoff), receiver,
                               disabled_profile, allow_replay=True)
     session.open(transport)
-    session.handle_one()
-    with pytest.raises(SessionError, match="secondary_capability_disabled"):
-        session.handle_one()
-    assert receiver.snapshot().sessions == 0
+    info = session.handle_one()
+    setup = session.handle_one()
+    retry = session.handle_one()
+    assert [entry["type"] for entry in info.body["displays"]] == [110]
+    assert [entry["type"] for entry in setup.body["streams"]] == [110]
+    assert retry.status == 200 and retry.body == setup.body
+    assert receiver.primary is not None
+    assert receiver.snapshot().sessions == 1
     assert receiver.snapshot().secondary_listeners == 0
+    session.close()
 
 
 def test_info_diff_never_emits_identity_values(tmp_path: Path):
@@ -130,18 +139,26 @@ def test_trace_rejects_private_metadata_and_values():
 
 def test_replay_session_info_type110_type111_and_teardown(tmp_path: Path):
     handoff = replay_handoff(1)
-    requests = [ControlRequest("GET", "/info", {}, 1),
+    requests = [ControlRequest("SETUP", "/session", {"features": [
+                    "altScreen", "viewAreas", "uiContext"]}, 1),
+                ControlRequest("GET", "/info", {}, 1),
                 ControlRequest("SETUP", "/session", {"streams": [
                     {"type": 111, "streamConnectionID": 1111},
                     {"type": 110, "streamConnectionID": 1100}]}, 1)]
     transport = ReplaySessionTransport(handoff, requests)
     session = ReceiverSession(ReplayAuthenticationProvider(handoff), Receiver(clear_lab=True),
-                              profile(tmp_path), allow_replay=True)
+                              profile(tmp_path), allow_replay=True,
+                              implemented_features=("altScreen", "viewAreas"),
+                              stock_enabled_features=("iAPChannel",))
     session.open(transport)
+    features = session.handle_one()
     info = session.handle_one()
     setup = session.handle_one()
+    assert features.body == {"enabledFeatures": ["iAPChannel", "altScreen", "viewAreas"]}
     assert info.status == 200 and validate_info_shape(info.body) == ()
+    assert [x["type"] for x in info.body["displays"]] == [110, 111]
     assert [x["type"] for x in setup.body["streams"]] == [110, 111]
+    assert session.receiver.primary_id == 1100 and session.receiver.secondary_id == 1111
     assert not transport.authenticated
     session.close()
     assert session.receiver.snapshot().sessions == 0
@@ -190,22 +207,175 @@ def test_live_handoff_contract_with_external_channel(tmp_path: Path):
     # This proves only the adapter contract; the channel above is a test double.
 
 
-def test_truncated_malformed_setup_and_stale_generation_contained(tmp_path: Path):
+def test_authenticated_lab_channel_cannot_receive_synthetic_alt_screen_authority(tmp_path: Path):
+    class Channel:
+        def __init__(self):
+            self.authenticated = True
+            self.session_identifier = "opaque-lab-session"
+            self.generation = 1
+            self.requests = [
+                ControlRequest("SETUP", "/session", {"features": ["altScreen", "viewAreas"]}, 1),
+                ControlRequest("GET", "/info", {}, 1),
+                ControlRequest("SETUP", "/session", {"streams": [
+                    {"type": 110, "streamConnectionID": 4100},
+                    {"type": 111, "streamConnectionID": 4111}]}, 1),
+            ]
+            self.responses = []
+        def read_request(self, timeout): return self.requests.pop(0)
+        def write_response(self, response): self.responses.append(response)
+        def close(self): pass
+
+    channel = Channel()
+    class ContractAuthority:
+        identity = "test-contract-only"
+        authority_type = AuthorityType.GENUINE_HARDWARE
+        explicitly_authorized = True
+        def open(self, generation):
+            return SessionHandoff("opaque-lab-session", generation, SessionOrigin.AUTHENTICATED_LAB,
+                                  self.identity, channel, authority_type=self.authority_type,
+                                  authenticated=True)
+        def close(self): pass
+
+    receiver = Receiver(clear_lab=True)
+    session = ReceiverSession(
+        LabAuthenticationProvider(authority=ContractAuthority()), receiver, profile(tmp_path),
+        implemented_features=("altScreen", "viewAreas"))
+    session.open()
+    feature_response = session.handle_one()
+    info = session.handle_one()
+    setup = session.handle_one()
+    assert feature_response.body == {"enabledFeatures": ["viewAreas"]}
+    assert [entry["type"] for entry in info.body["displays"]] == [110]
+    assert [entry["type"] for entry in setup.body["streams"]] == [110]
+    assert receiver.secondary is None
+    session.close()
+
+
+def test_inconsistent_secondary_identity_falls_back_to_stock_primary(tmp_path: Path):
     handoff = replay_handoff(1)
     malformed = ControlRequest("SETUP", "/session", {"streams": [
         {"type": 110, "streamConnectionID": 1},
         {"type": 111, "streamConnectionID": 1}]}, 1)
-    transport = ReplaySessionTransport(handoff, [ControlRequest("GET", "/info", {}, 1), malformed])
-    session = ReceiverSession(ReplayAuthenticationProvider(handoff), Receiver(clear_lab=True),
-                              profile(tmp_path), allow_replay=True)
+    transport = ReplaySessionTransport(handoff, [
+        ControlRequest("SETUP", "/session", {"features": ["altScreen"]}, 1),
+        ControlRequest("GET", "/info", {}, 1), malformed])
+    receiver = Receiver(clear_lab=True)
+    session = ReceiverSession(ReplayAuthenticationProvider(handoff), receiver,
+                              profile(tmp_path), allow_replay=True,
+                              implemented_features=("altScreen",))
     session.open(transport)
     session.handle_one()
-    with pytest.raises(Exception, match="duplicate_stream_connection_id"):
-        session.handle_one()
+    session.handle_one()
+    fallback = session.handle_one()
+    assert fallback.status == 200
+    assert [entry["type"] for entry in fallback.body["streams"]] == [110]
+    assert receiver.primary is not None and receiver.secondary is None
+    assert receiver.snapshot().sessions == 1
     session.close()
     assert session.receiver.snapshot().secondary_listeners == 0
     with pytest.raises(TransportError, match="transport_closed"):
         transport.read_request(1)
+
+
+def test_feature_negotiation_retry_and_stream_retry_are_idempotent(tmp_path: Path):
+    handoff = replay_handoff(1)
+    feature_request = ControlRequest("SETUP", "/session", {
+        "features": ["altScreen", "viewAreas"]}, 1)
+    streams = [{"type": 111, "streamConnectionID": 2111},
+               {"type": 110, "streamConnectionID": 2110}]
+    stream_request = ControlRequest("SETUP", "/session", {"streams": streams}, 1)
+    transport = ReplaySessionTransport(handoff, [
+        feature_request, feature_request, ControlRequest("GET", "/info", {}, 1),
+        stream_request, stream_request])
+    receiver = Receiver(clear_lab=True)
+    session = ReceiverSession(ReplayAuthenticationProvider(handoff), receiver,
+                              profile(tmp_path), allow_replay=True,
+                              implemented_features=("altScreen", "viewAreas"))
+    session.open(transport)
+    first_features = session.handle_one()
+    second_features = session.handle_one()
+    info = session.handle_one()
+    first_setup = session.handle_one()
+    retry_setup = session.handle_one()
+    assert first_features.body == second_features.body
+    assert [entry["type"] for entry in info.body["displays"]] == [110, 111]
+    assert first_setup.body == retry_setup.body
+    assert receiver.snapshot().primary_listeners == 1
+    assert receiver.snapshot().secondary_listeners == 1
+    session.close()
+
+
+def test_secondary_admission_fails_closed_without_accepted_alt_screen(tmp_path: Path):
+    handoff = replay_handoff(1)
+    transport = ReplaySessionTransport(handoff, [
+        ControlRequest("SETUP", "/session", {"features": ["altScreen", "viewAreas"]}, 1),
+        ControlRequest("GET", "/info", {}, 1),
+        ControlRequest("SETUP", "/session", {"streams": [
+            {"type": 111, "streamConnectionID": 2511}]}, 1),
+    ])
+    receiver = Receiver(clear_lab=True)
+    session = ReceiverSession(
+        ReplayAuthenticationProvider(handoff), receiver, profile(tmp_path),
+        allow_replay=True, implemented_features=("viewAreas",))
+    session.open(transport)
+    features = session.handle_one()
+    info = session.handle_one()
+    denied = session.handle_one()
+    assert features.body == {"enabledFeatures": ["viewAreas"]}
+    assert [entry["type"] for entry in info.body["displays"]] == [110]
+    assert denied.status == 409 and denied.body == {"streams": []}
+    assert receiver.snapshot().sessions == 1
+    assert receiver.snapshot().primary_listeners == 0
+    assert receiver.secondary is None
+    session.close()
+
+
+def test_conflicting_feature_retry_fails_closed(tmp_path: Path):
+    handoff = replay_handoff(1)
+    transport = ReplaySessionTransport(handoff, [
+        ControlRequest("SETUP", "/session", {"features": ["altScreen"]}, 1),
+        ControlRequest("SETUP", "/session", {"features": ["viewAreas"]}, 1),
+    ])
+    session = ReceiverSession(
+        ReplayAuthenticationProvider(handoff), Receiver(clear_lab=True), profile(tmp_path),
+        allow_replay=True, implemented_features=("altScreen", "viewAreas"))
+    session.open(transport)
+    accepted = session.handle_one()
+    with pytest.raises(SessionError, match="feature_negotiation_conflict"):
+        session.handle_one()
+    assert accepted.body == {"enabledFeatures": ["altScreen"]}
+    assert session.transport is None
+    assert session.receiver.snapshot().sessions == 0
+    session.close()
+
+
+def test_secondary_prepare_failure_rolls_back_child_and_keeps_primary(tmp_path: Path):
+    handoff = replay_handoff(1)
+    transport = ReplaySessionTransport(handoff, [
+        ControlRequest("SETUP", "/session", {"features": ["altScreen"]}, 1),
+        ControlRequest("GET", "/info", {}, 1),
+        ControlRequest("SETUP", "/session", {"streams": [
+            {"type": 110, "streamConnectionID": 3100},
+            {"type": 111, "streamConnectionID": 3111}]}, 1),
+        ControlRequest("SETUP", "/session", {"streams": [
+            {"type": 111, "streamConnectionID": 3111}]}, 1),
+    ])
+    receiver = Receiver(clear_lab=True, faults=FaultInjector("security"))
+    session = ReceiverSession(ReplayAuthenticationProvider(handoff), receiver,
+                              profile(tmp_path), allow_replay=True,
+                              implemented_features=("altScreen",))
+    session.open(transport)
+    session.handle_one()
+    session.handle_one()
+    fallback = session.handle_one()
+    assert [entry["type"] for entry in fallback.body["streams"]] == [110]
+    assert receiver.primary is not None and receiver.secondary is None
+    retry = session.handle_one()
+    assert [entry["type"] for entry in retry.body["streams"]] == [110, 111]
+    assert receiver.primary is not None and receiver.secondary is not None
+    session.close()
+    assert receiver.snapshot().sessions == 0
+    assert receiver.snapshot().primary_listeners == receiver.snapshot().secondary_listeners == 0
 
 
 def test_100_replay_auth_session_cycles(tmp_path: Path):

@@ -52,7 +52,7 @@ This is Honda stock behavior in the analyzed binary. It does not establish wheth
 
 ## Identity correlation result
 
-The recovered `/info` path advertises a main display descriptor whose `uuid` is a numeric Screen property. The Type-110 Setup path reads `type` and `streamConnectionID`; the latter enters screen crypto derivation. In the analyzed paths, no display UUID, display index, HID `displayUUID`, or Screen UUID comparison is shown in the Setup stream code; no streamConnectionID is shown in the display descriptor builder.
+The recovered `/info` path advertises a main display descriptor whose `uuid` is copied from a Screen property; CL-61 observed CFString on the initialized default profile only. The Type-110 Setup path reads `type` and `streamConnectionID`; the latter enters screen crypto derivation. In the analyzed paths, no display UUID, display index, HID `displayUUID`, or Screen UUID comparison is shown in the Setup stream code; no streamConnectionID is shown in the display descriptor builder. Production UUID representation and identity semantics remain unknown.
 
 | Relationship | Honda status |
 |---|---|

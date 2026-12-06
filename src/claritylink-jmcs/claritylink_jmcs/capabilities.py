@@ -296,6 +296,70 @@ def host_info(capability: SecondaryDisplayCapability) -> dict[str, object]:
         for resource in (1, 2)]}, "statusFlags": 4}
 
 
+@dataclass(frozen=True)
+class NegotiatedHostInfo:
+    """Offline feature response and matching /info; never Honda wire authority."""
+    enabled_features: tuple[str, ...]
+    info: dict[str, object]
+    evidence: EvidenceClass
+
+    @property
+    def setup_feature_response(self) -> dict[str, list[str]]:
+        """Candidate SETUP field only; caller merges it into a stock response."""
+        return {"enabledFeatures": list(self.enabled_features)}
+
+
+def negotiate_host_info(
+    capability: SecondaryDisplayCapability,
+    requested_features: tuple[str, ...] | list[str],
+    *,
+    stock_enabled_features: tuple[str, ...] | list[str] = (),
+    implemented_features: tuple[str, ...] | list[str] = (),
+) -> NegotiatedHostInfo:
+    """Construct a fail-closed synthetic control-SETUP response + /info pair.
+
+    Stock enabledFeatures values are retained. New values are the ordered
+    intersection of the request and this explicit implementation profile.
+    The secondary descriptor is visible only when altScreen is accepted and
+    the synthetic secondary descriptor is enabled. No Honda profile exists.
+    """
+    if not isinstance(capability, SecondaryDisplayCapability):
+        raise CapabilityError("invalid_display_capability")
+    collections = (requested_features, stock_enabled_features, implemented_features)
+    if any(not isinstance(values, (tuple, list)) for values in collections):
+        raise CapabilityError("invalid_feature_list")
+    for values in collections:
+        if any(not isinstance(value, str) or not value for value in values):
+            raise CapabilityError("invalid_feature_token")
+    stock = tuple(stock_enabled_features)
+    if len(set(stock)) != len(stock):
+        raise CapabilityError("duplicate_stock_enabled_feature")
+    requested = set(requested_features)
+    accepted = list(stock)
+    for feature in implemented_features:
+        if (feature in requested and feature not in accepted and
+                (feature != "altScreen" or capability.enabled)):
+            accepted.append(feature)
+    if "altScreen" in accepted and not capability.enabled:
+        raise CapabilityError("accepted_alt_screen_missing_descriptor")
+    profile = capability
+    if capability.enabled and "altScreen" not in accepted:
+        profile = SecondaryDisplayCapability(
+            enabled=False,
+            mode=CapabilityMode.DISABLED,
+            width=capability.width,
+            height=capability.height,
+            fps=capability.fps,
+            physical_width_mm=capability.physical_width_mm,
+            physical_height_mm=capability.physical_height_mm,
+            main_uuid=capability.main_uuid,
+            secondary_uuid=capability.secondary_uuid,
+            initial_url=capability.initial_url,
+        )
+    return NegotiatedHostInfo(
+        tuple(accepted), host_info(profile), EvidenceClass.SYNTHETIC_TEST_VALUE)
+
+
 def lab_info(capability: SecondaryDisplayCapability) -> dict[str, object]:
     """Keep the original R5Z synthetic fixture separate from host protocol data."""
     displays: list[dict[str, object]] = [{"streamType": 110, "widthPixels": 800, "heightPixels": 480}]

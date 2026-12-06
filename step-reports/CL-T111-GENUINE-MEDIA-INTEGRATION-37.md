@@ -1,0 +1,7 @@
+# CL-T111-GENUINE-MEDIA-INTEGRATION-37
+
+Persistent receiver-bound provider changes: provider state is mutex protected and retained in JNI by receiver handle; provider is closed and erased before receiver teardown. Admission binding verifies receiver stream ID and session generation. Bindings carry negotiated dimensions and stream generation; dimension changes fail closed until receiver teardown/reconfiguration. Secondary decoder failure retires its provider binding so a new stream generation can bind after re-admission. Synthetic-only authorization remains required.
+
+Native provider test PASS: invalid binding, format mismatch, stale generations, bounded queue, secondary failure, primary continuity, recreation and teardown. API17 ARMv7 native library and APK build PASS. API17 integrated run PASS with separate synthetic Type110/Type111 Surface submissions, stale generation rejection, secondary isolation, EOS and cleanup. Surface submissions do not establish visible scanout.
+
+43P retained evidence is redacted metadata, not encoded media. PlayPort's experimental DiPlay identity is explicitly not a legitimate production credential. Existing factory research has no supported Type111 pixel handoff. No authorized genuine media provider is available from current evidence/equipment; no credentials reused and no auth bypass attempted. Honda unchanged; safeForHonda remains false. Genuine Type111 playback, Honda surface contract, independent recovery and Tegra decoder concurrency remain unproven.
