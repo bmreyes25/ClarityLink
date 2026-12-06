@@ -115,6 +115,32 @@ bool AuthorizedMediaProvider::end_stream(StreamType type, uint64_t stream_genera
   return true;
 }
 
+bool AuthorizedMediaProvider::close_stream(StreamType type, uint64_t stream_generation) {
+  std::lock_guard<std::mutex> lock(mutex_);
+  if (closed_ || !authorized_ ||
+      (type != StreamType::Type110 && type != StreamType::Type111)) return false;
+  Binding& b = binding(type);
+  if (!b.id || b.generation != stream_generation) return false;
+
+  // Stop queue ownership before asking ReceiverGeneration to destroy the
+  // decoder. This call is synchronous: the caller may release its borrowed
+  // Surface only after close_stream returns.
+  for (auto it = queue_.begin(); it != queue_.end();) {
+    if (it->type == type) {
+      retained_bytes_ -= it->access_unit.size() + it->codec_configuration.size();
+      it = queue_.erase(it);
+    } else {
+      ++it;
+    }
+  }
+  receiver_.close_stream(type);
+  b.id = 0;
+  b.width = 0;
+  b.height = 0;
+  b.ended = true;
+  return true;
+}
+
 void AuthorizedMediaProvider::close() noexcept {
   std::lock_guard<std::mutex> lock(mutex_);
   closed_ = true; queue_.clear(); retained_bytes_ = 0;

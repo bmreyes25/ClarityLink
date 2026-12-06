@@ -401,6 +401,20 @@ Java_org_claritylink_android_NativeBridge_nativeTestProviderEnd(JNIEnv* env, jcl
       static_cast<uint64_t>(streamGeneration), static_cast<uint64_t>(timestamp)) ? JNI_TRUE : JNI_FALSE;
 }
 
+extern "C" JNIEXPORT jboolean JNICALL
+Java_org_claritylink_android_NativeBridge_nativeTestProviderCloseSecondary(JNIEnv* env, jclass,
+    jlong id, jlong streamGeneration) {
+  if (streamGeneration <= 0) return JNI_FALSE;
+  bool is_lab = false;
+  { std::lock_guard<std::mutex> lock(registry_mutex); is_lab = lab_receivers.count(id) != 0; }
+  if (!is_lab) { fail(env, "secondary stream close is restricted to an explicit lab receiver"); return JNI_FALSE; }
+  std::lock_guard<std::mutex> lock(provider_mutex);
+  auto found = providers.find(id);
+  if (found == providers.end()) return JNI_FALSE;
+  return found->second->close_stream(StreamType::Type111,
+      static_cast<uint64_t>(streamGeneration)) ? JNI_TRUE : JNI_FALSE;
+}
+
 extern "C" JNIEXPORT jlong JNICALL
 Java_org_claritylink_android_NativeBridge_nativeTestProviderIdentity(JNIEnv* env, jclass, jlong id) {
   bool is_lab = false;
