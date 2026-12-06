@@ -402,6 +402,8 @@ class VerifyResultTests(unittest.TestCase):
         self.status_output = ""
         self.upstream_output = "origin/feature/synthetic"
         self.ancestor_result = 0
+        self.merged_ancestor_result = 0
+        self.fetched_base_sha = "b" * 40
 
     def git_result(self, root, *args, **kwargs):
         values = {
@@ -482,6 +484,56 @@ class VerifyResultTests(unittest.TestCase):
              patch.object(verifier.subprocess, "run", return_value=response):
             result = verifier.run(self.root, branch="feature/synthetic", pr=7, base="codex/cycle12")
         self.assertEqual(result["result"], "REMOTE_VERIFIED")
+
+    def merged_git_result(self, root, *args, **kwargs):
+        if args and args[0] == "ls-remote" and args[-1] == "refs/heads/main":
+            return subprocess.CompletedProcess(args, 0, "b" * 40 + "\trefs/heads/main\n", "")
+        if args[:1] == ("fetch",):
+            return subprocess.CompletedProcess(args, 0, "", "")
+        if args == ("rev-parse", "refs/remotes/origin/main"):
+            return subprocess.CompletedProcess(args, 0, self.fetched_base_sha + "\n", "")
+        if args and args[0] == "merge-base":
+            return subprocess.CompletedProcess(args, self.merged_ancestor_result, "", "not ancestor")
+        return self.git_result(root, *args, **kwargs)
+
+    def test_merged_pr_is_verified_when_merge_commit_is_in_live_base(self):
+        merge_sha = "c" * 40
+        payload = {"url": "https://github.com/bmreyes25/ClarityLink/pull/7",
+                   "headRefName": "feature/synthetic", "headRefOid": "abc123",
+                   "baseRefName": "main", "state": "MERGED", "isCrossRepository": False,
+                   "mergedAt": "2026-12-06T20:00:00Z", "mergeCommit": {"oid": merge_sha}}
+        response = subprocess.CompletedProcess([], 0, json.dumps(payload), "")
+        with patch.object(verifier, "git", side_effect=self.merged_git_result), \
+             patch.object(verifier.subprocess, "run", return_value=response):
+            actual = verifier.run(self.root, pr=7)
+        self.assertEqual(actual["result"], "REMOTE_VERIFIED")
+        self.assertEqual(actual["merge_commit_sha"], merge_sha)
+        self.assertEqual(actual["merged_base_sha"], "b" * 40)
+
+    def test_merged_pr_is_rejected_when_merge_commit_is_absent_from_live_base(self):
+        payload = {"url": "https://github.com/bmreyes25/ClarityLink/pull/7",
+                   "headRefName": "feature/synthetic", "headRefOid": "abc123",
+                   "baseRefName": "main", "state": "MERGED", "isCrossRepository": False,
+                   "mergedAt": "2026-12-06T20:00:00Z", "mergeCommit": {"oid": "c" * 40}}
+        response = subprocess.CompletedProcess([], 0, json.dumps(payload), "")
+        self.merged_ancestor_result = 1
+        with patch.object(verifier, "git", side_effect=self.merged_git_result), \
+             patch.object(verifier.subprocess, "run", return_value=response):
+            actual = verifier.run(self.root, pr=7)
+        self.assertEqual(actual["result"], "REMOTE_SHA_MISMATCH")
+        self.assertIn("not contained", actual["reason"])
+
+    def test_merged_pr_requires_a_valid_merge_commit(self):
+        payload = {"url": "https://github.com/bmreyes25/ClarityLink/pull/7",
+                   "headRefName": "feature/synthetic", "headRefOid": "abc123",
+                   "baseRefName": "main", "state": "MERGED", "isCrossRepository": False,
+                   "mergedAt": "2026-12-06T20:00:00Z", "mergeCommit": {"oid": "bad"}}
+        response = subprocess.CompletedProcess([], 0, json.dumps(payload), "")
+        with patch.object(verifier, "git", side_effect=self.merged_git_result), \
+             patch.object(verifier.subprocess, "run", return_value=response):
+            actual = verifier.run(self.root, pr=7)
+        self.assertEqual(actual["result"], "REMOTE_SHA_MISMATCH")
+        self.assertIn("valid merge commit SHA", actual["reason"])
 
     def test_unpushed_commit_is_detected_even_with_stale_tracking_metadata(self):
         self.remote_out = "def456\trefs/heads/feature/synthetic\n"
