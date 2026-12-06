@@ -10,12 +10,14 @@ guard = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(guard)
 
 
-def audit_with(overrides=None):
+def audit_with(overrides=None, observed_timeouts=None):
     overrides = overrides or {}
     head = "a" * 40
 
     def fake_run(command, **kwargs):
         args = tuple(command[3:])
+        if observed_timeouts is not None:
+            observed_timeouts[args] = kwargs.get("timeout")
         values = {
             ("remote", "get-url", "origin"): (0, "https://github.com/bmreyes25/ClarityLink.git", ""),
             ("branch", "--show-current"): (0, "main", ""),
@@ -59,3 +61,10 @@ def test_remote_lookup_failure_is_not_a_verified_checkpoint():
                          (128, "", "network unavailable")})
     assert result["result"] == "NO_REMOTE_BRANCH"
     assert "network unavailable" in result["reason"]
+
+
+def test_live_remote_lookup_has_two_seconds_within_the_hook_budget():
+    observed = {}
+    result = audit_with(observed_timeouts=observed)
+    assert result["result"] == "REMOTE_VERIFIED"
+    assert observed[("ls-remote", "--heads", "origin", "refs/heads/main")] == 2
