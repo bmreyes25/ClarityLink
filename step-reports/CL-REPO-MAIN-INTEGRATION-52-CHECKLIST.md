@@ -38,19 +38,24 @@ outputs stay on the ClarityLink USB Drive.
 ## In progress
 
 - [x] Publish the exact candidate through `tools/publish_checkpoint.sh` and open PR [#210](https://github.com/bmreyes25/ClarityLink/pull/210) targeting literal `main`.
-- [x] Verify the initial PR head and remote branch match `c8b114f1691ce2a0756728807b0c141fa2936f65`; record the final PR head in the Campaign 52 closeout after the status-only follow-up.
-- [ ] Wait for hosted CI and CodeQL on the final PR head; current checks are in progress.
+- [x] Verify initial publication `c8b114f1691ce2a0756728807b0c141fa2936f65` and the status-only follow-up `a84a14bdb4dba14fcae9d10cd6f121612aa2834e` against the remote branch and PR.
+- [ ] Hosted Offline CI on `a84a14b` failed at repository health with the five documented CL-R0 pin mismatches; its later regression job did not run. CodeQL Actions, C/C++, JavaScript/TypeScript, and Python passed; Java/Kotlin was still running at last poll. Recheck the final report-only head after publication.
 - [ ] Obtain an eligible independent approving review and pass required branch checks. Do not self-approve or bypass protection.
 - [ ] Merge only after review and required checks pass; then synchronize canonical `main` and Campaign 53 non-destructively.
 
 ## Remaining acceptance checks
 
-- [ ] Re-run repository health after review: the historical CL-R0 hash check currently reports the original `tools/build_cl_imp_03_apks.sh` mismatch and four exact-content pins on README/status files refreshed by Campaign 51. The original record is unchanged; no hashes were rewritten to silence the checker.
+- [ ] Resolve the five CL-R0 exact-content mismatches through an appropriate integrity review; the original `tools/build_cl_imp_03_apks.sh` pin and four README/status pins remain unchanged.
 - [ ] Verify public README and final `main` SHA after merge.
 - [ ] Keep dependent PRs #197–204 intact until PR #210 merges and each source head/task dependency is confirmed; PR #200 alone is already closed as superseded and its commits remain preserved.
-- [ ] Verify task guard reservations are completed and no files were staged outside the reviewed scope.
-- [ ] Preserve `safeForHonda() == false`; no vehicle operation is authorized.
+- [x] Verify Campaign 52 task guard reservations completed and no files were staged outside the 115-path reserved scope.
+- [x] Preserve `safeForHonda() == false`; no vehicle operation was authorized.
 - [ ] Record exact Campaign 53 branch, SHA, working directory, launch command, and next JMCS modernization task using `alexpotv/Clusters` as the primary display reference.
+
+Campaign 53 remains clean at `codex/cl-t111-direct-integration-53`, SHA
+`3c7215e3a66827dc2cd480708f661d0e10f0941c`, in the existing
+`/Volumes/ClarityLink USB Drive/ClarityLinkStudio/worktrees/cl-t111-direct-integration-53`
+worktree. It is not synchronized to the unmerged PR candidate.
 
 ## Review gate
 

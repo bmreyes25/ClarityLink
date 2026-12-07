@@ -39,17 +39,16 @@ The candidate was committed and published through the guarded publisher as
 `c8b114f1691ce2a0756728807b0c141fa2936f65`. PR #210 targets the literal
 `main` branch, and `verify_remote_publication.py` confirmed the PR head, remote
 branch, and local commit all match. PR #210 is open and not merged. At the time
-of this record, Offline CI and CodeQL checks are running; it has no review
-submissions or reviewer requests. Earlier dependent PRs #197–204 remain open
+of the initial publication, Offline CI and CodeQL checks were running; it had
+no review submissions or reviewer requests. Earlier dependent PRs #197–204 remain open
 while this candidate is pending review; they will not be closed before the new
 candidate is reviewed and merged. PR #200 alone was closed after its head was
 verified as preserved in PR #204 ancestry.
 
-A documentation-only follow-up to update this persistent checklist and report
-will advance PR #210's head without changing implementation code. The final
-remote SHA and hosted-check state are verified after that publication and
-reported in the campaign closeout; this paragraph records the first guarded
-publication receipt, not a promise that `c8b114f` remains the PR head.
+The first documentation-only status follow-up was published at
+`a84a14bdb4dba14fcae9d10cd6f121612aa2834e`, without implementation changes.
+This paragraph preserves both initial guarded publication receipts; PR #210
+and the final campaign closeout identify the current head.
 
 The six reports omitted from the indexes are now linked from both
 `EVIDENCE_INDEX.md` and `step-reports/README.md`. Their report contents were not
@@ -106,14 +105,23 @@ pins listed above. No historical hash or approval was changed. The x86
 emulator repair remains deferred. `safeForHonda() == false` is preserved; no
 vehicle or Honda ADB operation occurred.
 
-Offline CI and CodeQL are currently running on PR #210. Branch protection
-requires one approving review; the authenticated account `bmreyes25` is the
-only listed repository collaborator and authored the PR, so no independent
-approval is available from that account. This report does not claim an
-approval or merge. Canonical `main` remains at
-`37c43aff9af8dc6c687aff17758774eb1e33bbd2`, and the public default-branch
-README does not yet include the candidate. This is not a vehicle-safety review
-or authorization.
+At PR head `a84a14bdb4dba14fcae9d10cd6f121612aa2834e`, hosted Offline CI
+failed at `tools/check_repo_health.py` on the five exact-content CL-R0 pins;
+its hosted regression stage did not run. This is the same failure reproduced
+locally; the full configured local suite passed. CodeQL Actions, C/C++,
+JavaScript/TypeScript, and Python analyses passed; Java/Kotlin was still
+running at the last poll. A report-only update advances the PR head, so the
+hosted workflow must be rechecked after that publication.
+
+Branch protection requires one approving review; the authenticated account
+`bmreyes25` is the only listed repository collaborator and authored the PR, so
+no independent approval is available from that account. This report does not
+claim approval or merge. Canonical `main` remains at
+`37c43aff9af8dc6c687aff17758774eb1e33bbd2`; its README blob is
+`2d75ed8bfbb1e92de55f3290605b4d1896650426`, while the candidate README blob
+is `1fc957e0e7d04014273e314edae9ed5d0d73d779`. The default-branch README
+therefore does not yet include the candidate. This is not a vehicle-safety
+review or authorization.
 
 ## Campaign 53 handoff
 
