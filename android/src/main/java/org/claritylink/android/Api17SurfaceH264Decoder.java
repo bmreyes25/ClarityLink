@@ -27,6 +27,8 @@ public final class Api17SurfaceH264Decoder {
     private boolean started;
     private boolean closed;
     private boolean configurationPending;
+    private long inputAccessUnits;
+    private long outputFrames;
 
     public Api17SurfaceH264Decoder(int width, int height, Surface surface, long generation,
                                    byte[] codecConfig) {
@@ -48,7 +50,7 @@ public final class Api17SurfaceH264Decoder {
             throw new DecodeException("stale_frame_or_timestamp");
         }
         if (accessUnit == null || accessUnit.length == 0 || accessUnit.length > MAX_ACCESS_UNIT_BYTES ||
-                !hasAnnexBStartCode(accessUnit)) {
+                !validAccessUnit(accessUnit)) {
             throw new DecodeException("invalid_h264_access_unit");
         }
         if (timeoutMs < 1 || timeoutMs > 5000) throw new DecodeException("invalid_decode_timeout");
@@ -79,6 +81,7 @@ public final class Api17SurfaceH264Decoder {
             int flags = containsNalType(accessUnit, 5) ? MediaCodec.BUFFER_FLAG_SYNC_FRAME : 0;
             codec.queueInputBuffer(inputIndex, 0, accessUnit.length, presentationTimeUs, flags);
             lastQueuedPresentationTimeUs = presentationTimeUs;
+            inputAccessUnits++;
             MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
             int rendered = 0;
             while (System.nanoTime() < deadline) {
@@ -94,6 +97,7 @@ public final class Api17SurfaceH264Decoder {
                     codec.releaseOutputBuffer(outputIndex, render);
                     if (render) {
                         lastOutputPresentationTimeUs = info.presentationTimeUs;
+                        outputFrames++;
                         rendered++;
                         if (rendered > 0) return rendered;
                     }
@@ -133,6 +137,42 @@ public final class Api17SurfaceH264Decoder {
         closed = true;
     }
 
+    /** API17 EOS drain. Returns the number of final output buffers submitted to Surface. */
+    public synchronized int signalEndOfStream(long presentationTimeUs, long frameGeneration,
+                                               long timeoutMs) {
+        ensureOpen();
+        if (frameGeneration != generation || presentationTimeUs < 0 ||
+                presentationTimeUs <= lastQueuedPresentationTimeUs || timeoutMs < 1 || timeoutMs > 5000)
+            throw new DecodeException("invalid_end_of_stream");
+        long deadline = System.nanoTime() + timeoutMs * 1000000L;
+        try {
+            int inputIndex = awaitInput(deadline);
+            codec.queueInputBuffer(inputIndex, 0, 0, presentationTimeUs,
+                    MediaCodec.BUFFER_FLAG_END_OF_STREAM);
+            lastQueuedPresentationTimeUs = presentationTimeUs;
+            MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
+            int rendered = 0;
+            boolean ended = false;
+            while (!ended && System.nanoTime() < deadline) {
+                int outputIndex = codec.dequeueOutputBuffer(info, CODEC_POLL_US);
+                if (outputIndex >= 0) {
+                    boolean render = info.size > 0;
+                    if (render) { codec.releaseOutputBuffer(outputIndex, true); rendered++; outputFrames++; }
+                    else codec.releaseOutputBuffer(outputIndex, false);
+                    ended = (info.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0;
+                } else if (outputIndex == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                    validateOutputFormat(codec.getOutputFormat());
+                }
+            }
+            if (!ended) throw new DecodeException("decoder_eos_timeout");
+            return rendered;
+        } catch (DecodeException error) { throw error; }
+        catch (RuntimeException error) { throw new DecodeException("mediacodec_eos_failed", error); }
+    }
+
+    public synchronized long getInputAccessUnitCount() { return inputAccessUnits; }
+    public synchronized long getOutputFrameCount() { return outputFrames; }
+
     private void configure(int newWidth, int newHeight, Surface newSurface, long newGeneration,
                            byte[] newCodecConfig) {
         if (closed || newWidth < 2 || newHeight < 2 || newWidth > 4096 || newHeight > 4096 ||
@@ -155,6 +195,8 @@ public final class Api17SurfaceH264Decoder {
             height = newHeight;
             lastQueuedPresentationTimeUs = -1;
             lastOutputPresentationTimeUs = -1;
+            inputAccessUnits = 0;
+            outputFrames = 0;
             if (codecConfig != null) Arrays.fill(codecConfig, (byte) 0);
             codecConfig = newCodecConfig.clone();
             started = true;
@@ -210,10 +252,29 @@ public final class Api17SurfaceH264Decoder {
         try { old.release(); } catch (RuntimeException ignored) { }
     }
 
-    private static boolean hasAnnexBStartCode(byte[] data) {
-        return data.length >= 4 && data[0] == 0 && data[1] == 0 &&
-                (data[2] == 1 || (data[2] == 0 && data[3] == 1));
+    private static boolean validAccessUnit(byte[] data) {
+        if (data.length < 5 || startCodeLength(data, 0) == 0) return false;
+        boolean hasVcl = false;
+        int position = 0;
+        while (position < data.length) {
+            int start = findStartCode(data, position);
+            if (start != position) return false;
+            int nalStart = start + startCodeLength(data, start);
+            if (nalStart >= data.length) return false;
+            int next = findStartCode(data, nalStart);
+            int end = next < 0 ? data.length : next;
+            while (end > nalStart && data[end - 1] == 0) end--;
+            if (end <= nalStart) return false;
+            int header = data[nalStart] & 255;
+            int type = header & 31;
+            if ((header & 128) != 0 || type == 0 || type >= 24) return false;
+            if ((type >= 1 && type <= 5) || type == 19 || type == 20 || type == 21) hasVcl = true;
+            position = next < 0 ? data.length : next;
+        }
+        return hasVcl;
     }
+
+    static boolean isValidAccessUnitForTest(byte[] data) { return validAccessUnit(data); }
 
     /** Extracts Annex-B SPS/PPS into MediaCodec's API17 csd-0 input. */
     public static byte[] extractCodecConfig(byte[] annexB) {

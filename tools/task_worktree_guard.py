@@ -16,6 +16,7 @@ from pathlib import Path
 import subprocess
 import sys
 import time
+import stat
 
 REPO_URLS = {
     "https://github.com/bmreyes25/ClarityLink.git",
@@ -159,6 +160,58 @@ def validate_paths(root: Path, values: list[str]) -> list[str]:
     return result
 
 
+def verify_publishable_base(root: Path, branch: str, base: str, base_sha: str) -> None:
+    """Require a task base that the approved publisher can publish against.
+
+    Main is the canonical starting point. A stacked task must start from the
+    exact head of an open, same-repository PR; a local branch name alone is not
+    sufficient evidence that the publisher supports it.
+    """
+    if base == branch:
+        raise GuardError("task base is the task branch itself; choose main or an open PR head")
+    if base == "main":
+        return
+    result = guard_run(["gh", "pr", "list", "-R", "bmreyes25/ClarityLink",
+                        "--head", base, "--state", "open", "--json",
+                        "headRefName,headRefOid,isCrossRepository"])
+    if result.returncode:
+        raise GuardError("publication preflight could not verify stacked PR base: " +
+                         (result.stderr or result.stdout).strip())
+    try:
+        rows = json.loads(result.stdout)
+    except (TypeError, ValueError) as exc:
+        raise GuardError("publication preflight received invalid stacked PR base data") from exc
+    if (not isinstance(rows, list) or not any(
+            isinstance(row, dict) and row.get("headRefName") == base and
+            row.get("headRefOid") == base_sha and row.get("isCrossRepository") is False
+            for row in rows)):
+        raise GuardError("stacked task base must be the exact head of an open same-repository PR")
+
+
+def publication_preflight(root: Path, base: str = "main") -> dict:
+    """Fail before reservation if this clean branch cannot be published safely."""
+    root = Path(git(root, "rev-parse", "--show-toplevel")).resolve()
+    canonical_origin(root)
+    branch = branch_and_owner(root)
+    if (not isinstance(base, str) or base.startswith("-") or "@{" in base or
+            subprocess.run(["git", "check-ref-format", f"refs/heads/{base}"],
+                           capture_output=True).returncode):
+        raise GuardError(f"invalid task base branch: {base}")
+    if porcelain(root):
+        raise GuardError("publication preflight requires a clean worktree; preserve and reconcile changes first")
+    git(root, "fetch", "--quiet", "origin", base)
+    head = git(root, "rev-parse", "HEAD")
+    base_sha = git(root, "rev-parse", f"refs/remotes/origin/{base}")
+    if head != base_sha:
+        raise GuardError(
+            f"publication preflight failed: HEAD {head} is not the fetched origin/{base} {base_sha}; "
+            "create a clean continuation from the declared base or use audited legacy recovery"
+        )
+    verify_publishable_base(root, branch, base, base_sha)
+    return {"result": "PUBLICATION_READY", "branch": branch, "base": base,
+            "starting_sha": head, "status": []}
+
+
 def path_key(value: str) -> str:
     return hashlib.sha256(value.encode()).hexdigest()
 
@@ -244,7 +297,17 @@ def manifest(root: Path) -> tuple[Path, Path, dict]:
     return file, lock_dir, data
 
 
-def release_reservations(lock_dir: Path, data: dict) -> None:
+def require_active_task(data: dict) -> None:
+    transfer = data.get("transferred_to")
+    if data.get("transfer_status") == "TRANSFERRED" and isinstance(transfer, dict):
+        raise GuardError(
+            "task reservations were transferred by audited recovery "
+            f"{transfer.get('transaction_id', 'unknown')} to {transfer.get('task_id', 'unknown')}; "
+            "continue in the recorded target worktree"
+        )
+
+
+def release_reservations(lock_dir: Path, data: dict, *, allow_missing: bool = False) -> None:
     expected = {"task_id": data["task_id"], "branch": data["branch"],
                 "worktree": data["worktree"]}
     with scope_transaction(lock_dir):
@@ -252,6 +315,8 @@ def release_reservations(lock_dir: Path, data: dict) -> None:
         for path in data["files"]:
             lock = lock_dir / path_key(path)
             if not lock.is_file():
+                if allow_missing:
+                    continue
                 raise GuardError(f"scope reservation is missing for {path}; preserve remaining state")
             owner = json.loads(lock.read_text())
             if any(owner.get(key) != value for key, value in expected.items()) or owner.get("path") != path:
@@ -261,6 +326,105 @@ def release_reservations(lock_dir: Path, data: dict) -> None:
             lock.unlink()
 
 
+
+def recover_task(root: Path, task_id: str, archive: str, reason: str) -> dict:
+    """Retire an abandoned task reservation only after its work is archived.
+
+    The source worktree and files are never changed. A private Git metadata
+    receipt records the archived task manifest, archive hash, observed status,
+    operator task, and reason before reservations are released.
+    """
+    root = Path(git(root, "rev-parse", "--show-toplevel")).resolve()
+    _operator_file, lock_dir, operator = manifest(root)
+    if not task_id or task_id == operator["task_id"]:
+        raise GuardError("recovery must name a different task from the active operator task")
+    if not reason or not reason.strip():
+        raise GuardError("recovery requires a concise reason")
+    common = Path(git(root, "rev-parse", "--git-common-dir"))
+    if not common.is_absolute():
+        common = (root / common).resolve()
+    common = common.resolve()
+    manifest_files = [common / "claritylink-task.json",
+                      *sorted((common / "worktrees").glob("*/claritylink-task.json"))]
+    matches = []
+    for candidate in manifest_files:
+        if candidate.is_symlink() or not candidate.is_file():
+            continue
+        try:
+            data = json.loads(candidate.read_text())
+        except (OSError, ValueError):
+            continue
+        if isinstance(data, dict) and data.get("task_id") == task_id:
+            matches.append((candidate, data))
+    if len(matches) != 1:
+        raise GuardError("recovery requires exactly one matching task manifest")
+    task_file, data = matches[0]
+    required = ("task_id", "branch", "worktree", "starting_sha", "files")
+    if (any(not isinstance(data.get(key), str if key != "files" else list) for key in required)
+            or not data["files"] or len(data["files"]) != len(set(data["files"]))
+            or any(not isinstance(path, str) for path in data["files"])):
+        raise GuardError("recovery task manifest is malformed; preserve its reservations")
+    if data.get("transfer_status") == "TRANSFERRED":
+        raise GuardError("task reservations are already transferred; use the recorded target")
+    target = Path(data["worktree"]).resolve()
+    if target == root or not target.is_dir():
+        raise GuardError("recovery source must be a different existing worktree")
+    if str(target) != data["worktree"] or branch_and_owner(target) != data["branch"]:
+        raise GuardError("recovery source worktree or branch ownership is ambiguous")
+    target_common = Path(git(target, "rev-parse", "--git-common-dir"))
+    if not target_common.is_absolute():
+        target_common = (target / target_common).resolve()
+    if target_common.resolve() != common:
+        raise GuardError("recovery source belongs to a different Git repository")
+    archive_input = Path(archive).expanduser()
+    if archive_input.is_symlink():
+        raise GuardError("recovery archive must not be a symlink")
+    archive_path = archive_input.resolve()
+    repository_root = Path(git(root, "rev-parse", "--show-toplevel")).resolve()
+    if (not archive_path.is_file() or archive_path.is_symlink()
+            or repository_root == archive_path or repository_root in archive_path.parents):
+        raise GuardError("recovery archive must be an existing file outside the repository")
+    digest = hashlib.sha256()
+    with archive_path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    observed_status = porcelain(target)
+    receipt_dir = common / "claritylink-task-recovery"
+    if receipt_dir.is_symlink():
+        raise GuardError("private recovery receipt directory is a symlink")
+    receipt_dir.mkdir(mode=0o700, exist_ok=True)
+    receipt_dir.chmod(0o700)
+    receipt_path = receipt_dir / f"{time.time_ns()}-{hashlib.sha256(task_id.encode()).hexdigest()[:12]}.json"
+    receipt = {
+        "result": "RECOVERY_PREPARED",
+        "task_id": task_id,
+        "source_manifest": data,
+        "observed_status": observed_status,
+        "archive": str(archive_path),
+        "archive_sha256": digest.hexdigest(),
+        "reason": reason.strip(),
+        "operator": {key: operator.get(key) for key in ("task_id", "branch", "worktree")},
+        "prepared_at": int(time.time()),
+    }
+    atomic_manifest_write(receipt_path, receipt)
+    try:
+        with manifest_transaction(target):
+            if json.loads(task_file.read_text()) != data:
+                raise GuardError("source task manifest changed during recovery; preserve its reservations")
+            release_reservations(lock_dir, data)
+            task_file.unlink()
+        receipt["result"] = "TASK_RECOVERED"
+        receipt["recovered_at"] = int(time.time())
+        atomic_manifest_write(receipt_path, receipt)
+    except Exception as exc:
+        receipt["result"] = "RECOVERY_INCOMPLETE"
+        receipt["failure"] = str(exc)
+        atomic_manifest_write(receipt_path, receipt)
+        raise
+    return {"result": "TASK_RECOVERED", "task_id": task_id,
+            "archive": str(archive_path), "archive_sha256": digest.hexdigest(),
+            "receipt": str(receipt_path), "released_files": data["files"]}
+
 def begin(root: Path, task: str, files: list[str], base: str = "main") -> dict:
     root = Path(git(root, "rev-parse", "--show-toplevel")).resolve()
     canonical_origin(root)
@@ -268,14 +432,9 @@ def begin(root: Path, task: str, files: list[str], base: str = "main") -> dict:
     if base.startswith("-") or "@{" in base or subprocess.run(
             ["git", "check-ref-format", f"refs/heads/{base}"], capture_output=True).returncode:
         raise GuardError(f"invalid task base branch: {base}")
-    dirty = porcelain(root)
-    if dirty:
-        raise GuardError("task start requires a clean worktree; preserve and reconcile existing changes first")
-    git(root, "fetch", "--quiet", "origin", base)
-    head = git(root, "rev-parse", "HEAD")
-    base_sha = git(root, "rev-parse", f"refs/remotes/origin/{base}")
-    if head != base_sha:
-        raise GuardError(f"task branch must start at fetched origin/{base} ({base_sha}); current HEAD is {head}")
+    readiness = publication_preflight(root, base)
+    head = readiness["starting_sha"]
+    base_sha = head
     paths = validate_paths(root, files)
     file, lock_dir = layout(root)
     owner = {"task_id": task, "branch": branch, "worktree": str(root),
@@ -308,6 +467,7 @@ def begin(root: Path, task: str, files: list[str], base: str = "main") -> dict:
 def extend(root: Path, files: list[str]) -> dict:
     with manifest_transaction(root):
         file, lock_dir, data = manifest(root)
+        require_active_task(data)
         paths = validate_paths(Path(data["worktree"]), files)
         additions = [path for path in paths if path not in data["files"]]
         if not additions:
@@ -322,6 +482,7 @@ def bind_pull_request(root: Path, pr: int, base: str) -> dict:
     """Bind a continuation task to its published starting SHA's open stacked PR."""
     with manifest_transaction(root):
         file, _lock_dir, data = manifest(root)
+        require_active_task(data)
         root = Path(data["worktree"])
         branch = data["branch"]
         changed = changed_paths(root)
@@ -385,6 +546,13 @@ def bind_pull_request(root: Path, pr: int, base: str) -> dict:
 
 def classify(root: Path) -> dict:
     file, _lock_dir, data = manifest(root)
+    if data.get("transfer_status") == "TRANSFERRED":
+        transfer = data.get("transferred_to", {})
+        return {"result": "TASK_TRANSFERRED", "manifest": str(file),
+                "task_id": data["task_id"], "branch": data["branch"],
+                "worktree": data["worktree"], "scope": data["files"],
+                "transferred_to": transfer, "status": [], "scoped_pending": [],
+                "outside_scope": []}
     status = porcelain(root)
     owned = set(data["files"])
     changed = changed_paths(Path(data["worktree"]))
@@ -397,6 +565,7 @@ def classify(root: Path) -> dict:
 def finish(root: Path, pr: int, base: str | None = None) -> dict:
     with manifest_transaction(root):
         file, lock_dir, data = manifest(root)
+        require_active_task(data)
         expected_base = data.get("base", "main")
         if (not isinstance(expected_base, str) or expected_base.startswith("-") or "@{" in expected_base
                 or expected_base == data["branch"]
@@ -421,20 +590,119 @@ def finish(root: Path, pr: int, base: str | None = None) -> dict:
             receipt = {"result": "VERIFY_FAILED", "reason": result.stderr[-500:]}
         if result.returncode or receipt.get("result") != "REMOTE_VERIFIED":
             raise GuardError("remote branch/PR is not verified; scope remains reserved: " + json.dumps(receipt))
-        release_reservations(lock_dir, data)
+        recovered = data.get("recovered_from")
+        if recovered:
+            finalize_recovery(root, data, recovered, receipt, pr)
+        release_reservations(lock_dir, data, allow_missing=bool(data.get("recovered_from")))
         file.unlink()
         return {"result": "TASK_COMPLETE", "task_id": data["task_id"], "branch": data["branch"],
                 "head": receipt.get("head"), "pr": receipt.get("pr")}
 
 
+def finalize_recovery(root: Path, manifest_data: dict, recovered: dict,
+                      publication: dict, pr_number: int) -> None:
+    """Record exact remote publication before releasing a recovered task's scope."""
+    transaction_id = recovered.get("transaction_id")
+    try:
+        import uuid
+        if str(uuid.UUID(transaction_id)) != transaction_id:
+            raise ValueError("non-canonical transaction ID")
+    except (ValueError, TypeError, AttributeError) as exc:
+        raise GuardError("recovered task has an invalid transaction ID; scope remains reserved") from exc
+    common = Path(git(root, "rev-parse", "--git-common-dir"))
+    if not common.is_absolute():
+        common = (root / common).resolve()
+    store = common / "claritylink-legacy-recovery"
+    transaction = store / transaction_id
+    try:
+        store_info = store.lstat()
+    except OSError as exc:
+        raise GuardError("recovery publication store is missing or unsafe; scope remains reserved") from exc
+    if (stat.S_ISLNK(store_info.st_mode) or not stat.S_ISDIR(store_info.st_mode)
+            or store_info.st_uid != os.getuid() or stat.S_IMODE(store_info.st_mode) & 0o077):
+        raise GuardError("recovery publication store must be a private owned directory; scope remains reserved")
+    state_path = transaction / "state.json"
+    receipt_path = transaction / "receipt.json"
+    for path in (transaction, state_path, receipt_path):
+        if path.is_symlink() or not path.exists():
+            raise GuardError("recovery publication receipt is missing or unsafe; scope remains reserved")
+    if transaction.resolve(strict=True).parent != store.resolve(strict=True):
+        raise GuardError("recovery transaction escaped its private store; scope remains reserved")
+    info = transaction.stat()
+    if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or stat.S_IMODE(info.st_mode) & 0o077:
+        raise GuardError("recovery publication store is not private and owned; scope remains reserved")
+    def read_private_file(path: Path) -> bytes:
+        flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+        fd = os.open(path, flags)
+        with os.fdopen(fd, "rb") as stream:
+            file_info = os.fstat(stream.fileno())
+            if (not stat.S_ISREG(file_info.st_mode) or file_info.st_uid != os.getuid()
+                    or stat.S_IMODE(file_info.st_mode) & 0o077 or file_info.st_nlink != 1):
+                raise GuardError("recovery publication files must be private, singly linked regular files; "
+                                 "scope remains reserved")
+            return stream.read()
+
+    receipt_bytes = read_private_file(receipt_path)
+    receipt_hash = hashlib.sha256(receipt_bytes).hexdigest()
+    try:
+        provenance = json.loads(receipt_bytes)
+        state = json.loads(read_private_file(state_path))
+    except (OSError, ValueError) as exc:
+        raise GuardError("recovery publication receipt is unreadable; scope remains reserved") from exc
+    prior_state = state.get("state")
+    already_published = prior_state == "PUBLICATION_VERIFIED"
+    if (state.get("receipt_sha256") != receipt_hash or prior_state not in {"TRANSFERRED", "PUBLICATION_VERIFIED"}
+            or provenance.get("transaction_id") != transaction_id
+            or provenance.get("target_task_id") != manifest_data.get("task_id")
+            or provenance.get("target_branch") != manifest_data.get("branch")
+            or provenance.get("target_worktree") != str(root.resolve())
+            or publication.get("head") != publication.get("remote_sha")
+            or publication.get("branch") != manifest_data.get("branch")
+            or publication.get("pr", {}).get("baseRefName") != manifest_data.get("base")
+            or publication.get("pr", {}).get("url") is None
+            or publication.get("pr", {}).get("number") not in (None, pr_number)):
+        raise GuardError("recovery publication does not match its exact prepared transaction; scope remains reserved")
+    expected_publication = {"published_head": publication["head"], "remote_sha": publication["remote_sha"],
+                            "pull_request": publication["pr"]["url"], "pull_request_number": pr_number,
+                            "pull_request_base": manifest_data["base"]}
+    if already_published and any(state.get(key) != value for key, value in expected_publication.items()):
+        raise GuardError("recorded recovery publication differs from the reverified remote result; "
+                         "scope remains reserved")
+    state.update({"state": "PUBLICATION_VERIFIED", "published_at": int(time.time()),
+                  **expected_publication})
+    temp = state_path.with_name(f"state.json.finish.{os.getpid()}.{uuid.uuid4().hex}.tmp")
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
+    fd = os.open(temp, flags, 0o600)
+    try:
+        with os.fdopen(fd, "w") as stream:
+            json.dump(state, stream, sort_keys=True)
+            stream.write("\n")
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temp, state_path)
+        directory_fd = os.open(transaction, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+        try:
+            os.fsync(directory_fd)
+        finally:
+            os.close(directory_fd)
+    except Exception:
+        try:
+            temp.unlink()
+        except FileNotFoundError:
+            pass
+        raise
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("begin", "extend", "bind-pr", "status", "finish", "preflight", "postflight"))
+    parser.add_argument("command", choices=("begin", "extend", "bind-pr", "status", "finish", "recover", "preflight", "postflight"))
     parser.add_argument("--repo", type=Path, default=Path.cwd())
     parser.add_argument("--task")
     parser.add_argument("--file", action="append", default=[])
     parser.add_argument("--pr", type=int)
     parser.add_argument("--base", help="task or PR base branch; defaults to main on begin and task manifest on finish")
+    parser.add_argument("--archive", help="verified private archive file required by recover")
+    parser.add_argument("--reason", help="owner-authorized reason required by recover")
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args()
     try:
@@ -450,6 +718,10 @@ def main() -> int:
             if not args.pr or not args.base:
                 raise GuardError("bind-pr requires --pr and --base")
             result = {"result": "TASK_BOUND_TO_PR", **bind_pull_request(root, args.pr, args.base)}
+        elif args.command == "recover":
+            if not args.task or not args.archive or not args.reason:
+                raise GuardError("recover requires --task, --archive, and --reason")
+            result = recover_task(root, args.task, str(args.archive), args.reason)
         elif args.command in ("status", "postflight"):
             try:
                 result = {"result": "TASK_STATUS", **classify(root)}
@@ -459,9 +731,7 @@ def main() -> int:
                 else:
                     raise
         elif args.command == "preflight":
-            status = porcelain(root)
-            result = {"result": "READY" if not status else "DIRTY_WORKTREE", "status": status,
-                      "instruction": "begin with an exact scope before editing" if not status else "preserve and reconcile; do not enter"}
+            result = publication_preflight(root, args.base or "main")
         else:
             if not args.pr:
                 raise GuardError("finish requires --pr for live remote and PR verification")

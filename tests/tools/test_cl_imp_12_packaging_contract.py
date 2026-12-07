@@ -2,7 +2,10 @@
 from __future__ import annotations
 
 from pathlib import Path
+import io
+import subprocess
 import sys
+import tarfile
 import pytest
 
 from tests.tools.local_tool_gate import require_local_tools
@@ -43,6 +46,28 @@ def test_build_script_uses_pinned_api17_armv7_pipeline():
     assert "audit_r7c_api17_symbols.py" in script
     assert "compile_android_api17_java.sh" in script
     assert "build_cl_imp_03_apks.sh" in script
+
+
+def test_r7c_ffmpeg_extraction_creates_parent_and_moves_source(tmp_path):
+    repo = tmp_path / "ClarityLink USB Drive" / "worktree"
+    archive = tmp_path / "ffmpeg-fixture.tar.xz"
+    destination = repo / "build" / "r7c" / "ffmpeg-6.1.6-api17"
+    payload = b"#!/bin/sh\nexit 0\n"
+
+    with tarfile.open(archive, "w:xz") as bundle:
+        member = tarfile.TarInfo("ffmpeg-6.1.6/configure")
+        member.size = len(payload)
+        bundle.addfile(member, io.BytesIO(payload))
+
+    subprocess.run(
+        ["sh", str(ROOT / "tools/extract_r7c_ffmpeg_source.sh"),
+         str(repo), str(archive), str(destination)],
+        check=True,
+    )
+
+    assert (repo / "build" / "r7b").is_dir()
+    assert (destination / "configure").read_bytes() == payload
+    assert not (repo / "build" / "r7b" / "ffmpeg-6.1.6").exists()
 
 
 def test_package_refuses_symlink_destination(tmp_path):

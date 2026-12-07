@@ -29,7 +29,7 @@ if [ "$r7d_long_run" -eq 1 ]; then
 fi
 if [ "${1:-}" = "--case" ]; then
   focused_case=${2:?case name required}
-  case "$focused_case" in socket-read|socket-read-after-dismiss|primary-surface|activity-destroy) : ;; *) echo 'Unsupported focused case.' >&2; exit 2 ;; esac
+  case "$focused_case" in socket-read|socket-read-after-dismiss|primary-surface|activity-destroy|integrated-mediacodec) : ;; *) echo 'Unsupported focused case.' >&2; exit 2 ;; esac
   shift 2
   if [ "${1:-}" = "--repeat" ]; then focused_repeats=${2:?repeat count required}; shift 2; fi
 fi

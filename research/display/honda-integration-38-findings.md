@@ -1,0 +1,25 @@
+# CL-T111-38 — Honda display integration findings
+
+## Evidence-backed compatibility matrix
+
+| Question | Evidence observed | Finding | Confidence / boundary |
+|---|---|---|---|
+| Does API 17 have the standard secondary-display API? | The preserved Android 4.2.2 framework exposes `DisplayManager` and `Presentation`; the API 17 emulator successfully created and withdrew a `Presentation`. | The generic API exists. The reviewed Honda framework source is incomplete for WindowManager admission policy, so this does not establish ordinary-app admission on Honda. | High for AOSP/API 17; unknown for Honda policy. |
+| Can an ordinary app obtain an independent Honda `Presentation`? | No exact-unit ordinary-app admission receipt or matching Honda WindowManager policy source is available. The campaign's emulator test uses an isolated synthetic overlay display. | Candidate only; Honda admission remains unproven. | Unknown. Emulator admission is not Honda evidence. |
+| Who owns factory external-display content? | Preserved Honda ExternalDisplayOutService implementation creates and attaches its own bottom, main, and interrupt roots through WindowManager. It consumes Mitsubishi/Honda control callbacks. | The service is the observed factory presentation owner and owns its own root lifecycle. | High for the inspected static implementation; no third-party ownership entitlement implied. |
+| Is there an arbitrary frame or Surface handoff? | The exported ExternalDisplayOutService `onBind` returns null. Reviewed AP Binder interfaces carry status, meter, channel, and navigation semantics rather than a `Surface`, pixel buffer, H.264 stream, or frame endpoint. Static `InterfaceWindow` View methods are in-process calls. | No supported cross-process arbitrary video interface was found. | High for the reviewed artifacts; absence of an interface in this audit is not a claim about undocumented OEM agreements. |
+| How are interrupts and status content prioritized? | The host maintains separate main and interrupt roots and has explicit visibility operations. No independent runtime/z-order evidence proves which root or external app wins during a warning. | Root separation is established; warning precedence is unknown. | High for root existence; unknown for priority and failover. |
+| What is the physical navigation viewport? | Existing read-only evidence maps a full-frame 800×480 logical Display 1 canvas to visible navigation content. Paired physical observation includes indicators not present in the Android capture. | The logical canvas is not the calibrated physical navigation rectangle. Crop, mask, transform, and safe area remain unknown. | High that the logical canvas is not a complete physical-cluster capture; exact physical mapping unknown. |
+| Can independently authored navigation be rendered through an established Honda API? | No documented or recovered caller-authorized frame interface, OEM sample, warning contract, geometry contract, or factory restoration contract was found. | No supported path is established. `safeForHonda()` remains false. | High for the inspected evidence; production authorization is closed. |
+
+## Implemented behavior
+
+The existing `SecondaryDisplayHost` now watches the selected display with the API 17 `DisplayManager.DisplayListener`. Removal or any change to that selected display invalidates the admission evidence and closes the existing `Presentation`; it does not silently choose a different display. The generation check ignores late callbacks from an already withdrawn host, and the host reports Surface loss to the existing receiver owner. The Presentation continues to borrow its Surface; the receiver/Surface registry owns and releases the native reference.
+
+The behavior was exercised on the isolated API 17 ARMv7 emulator by removing its synthetic overlay display. The host withdrew the secondary Surface while the primary Surface remained valid. This proves the emulator callback/withdrawal path only. It does not prove Honda display admission, physical scanout, warning priority, or safe geometry.
+
+## Exact missing evidence
+
+The next non-invasive physical observation is a bounded read-only snapshot from the exact, owner-authorized head-unit endpoint of `dumpsys display` and `dumpsys window` while factory navigation is active. It should record logical display IDs, dimensions, owners, window types, and display assignment, with output retained privately. It requires a current session-level owner approval for these new unprivileged commands, exact endpoint binding, proportionate technical review, and stop-on-identity-mismatch behavior. It cannot prove ordinary third-party `Presentation` admission or physical viewport geometry.
+
+Any later ordinary-app `Presentation` admission attempt would change display ownership and could cover factory content. It is not authorized by this report. It requires an OEM-supported admission and warning/geometry contract, suitable technical and safety review, independent recovery evidence, exact target binding, and a separate owner-approved session. No Honda operation was performed for this campaign.

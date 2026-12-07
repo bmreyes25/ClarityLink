@@ -1,6 +1,47 @@
-# CL-MASTER-01 — historical end-to-end Type111 Honda integration program
+# ClarityLink Master Roadmap
 
-> This plan preserves its original evidence gates and decisions for provenance. Its campaign ordering and next actions are historical. Current architecture, blockers, and work order live in [current status](../status/current.md), [integration readiness](../status/integration-readiness.md), and [the authoritative next-action roadmap](../status/next-action.md).
+This is the authoritative milestone sequence. Statuses reflect verified project
+state and existing GitHub issues; no dates or completion percentages are
+inferred. The immediate Campaign 53 work order remains in
+[next action](../status/next-action.md). Historical CL-MASTER-01 material is
+retained below for provenance and is not an active task list.
+
+## Current milestones
+
+1. **Native JMCS and media-processing foundation — synthetic foundation demonstrated.**
+   The existing provider, ReceiverGeneration, JNI, MediaCodec, and TextureView
+   path has been exercised with synthetic media (PR #204). Genuine JMCS
+   Type111 admission is not established.
+2. **Clusters-inspired independent Android display host — Ready.**
+   Adapt relevant alexpotv/Clusters display-host code with attribution and
+   integrate it with the existing TextureView path (issue
+   [#62](https://github.com/bmreyes25/ClarityLink/issues/62)). Android
+   Presentation remains a lab option, not a required final host.
+3. **Original JMCS secondary-display modernization — Ready.**
+   Establish a source-backed capability extension while preserving factory
+   Type110 and its teardown path (issue
+   [#60](https://github.com/bmreyes25/ClarityLink/issues/60)).
+4. **Genuine Type111 media delivery — Blocked.**
+   The original JMCS same-session admission, authentication, and media contract
+   remain unverified (issue
+   [#59](https://github.com/bmreyes25/ClarityLink/issues/59)). Continue
+   independent offline implementation while that evidence is unavailable.
+5. **Complete receiver-to-renderer integration — In Review.**
+   PR [#210](https://github.com/bmreyes25/ClarityLink/pull/210) is open and
+   awaits independent review. Read the PR for exact-head checks. Synthetic
+   media is not genuine end-to-end delivery.
+6. **Physical Honda integration, warning preservation, and restoration — Deferred and gated.**
+   No vehicle operation is authorized. Revisit only after technical and
+   qualified safety review, exact owner approval, warning-priority evidence,
+   and independent restoration evidence (issue
+   [#63](https://github.com/bmreyes25/ClarityLink/issues/63)).
+7. **Final display sizing and optimization — Deferred.**
+   Refine only after a compatible independent window and real media path are
+   established.
+
+## Historical CL-MASTER-01 — end-to-end Type111 Honda integration program
+
+> This historical plan preserves its original evidence gates and decisions for provenance. Its campaign ordering and next actions are not current. Current project state lives in [current status](../status/current.md), [integration readiness](../status/integration-readiness.md), and this roadmap's milestone sequence.
 
 > **PRIMARY GOAL: iPhone-origin Type111 secondary CarPlay video on factory Display 1, simultaneous with normal Type110 on Display 0.** Canonical statement and traceability matrix: [primary goal](../project/primary-goal.md). It takes precedence over any ambiguous wording below.
 

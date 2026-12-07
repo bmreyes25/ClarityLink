@@ -1,4 +1,5 @@
 import sys
+import hashlib
 from pathlib import Path
 import subprocess
 import json
@@ -75,9 +76,20 @@ def test_missing_worktree_copy_cannot_skip_staged_unsafe_status_manifest(tmp_pat
             }
             path.write_text(json.dumps(content))
         elif relative == "docs/status/cl-r0-review-scope.json":
-            path.write_text(json.dumps({"approval_claimed": False,
-                                        "review_status": "PENDING_INDEPENDENT_ECC_REVIEW",
-                                        "files": []}))
+            path.write_text(json.dumps({
+                "schema_version": 2,
+                "historical_review": {
+                    "approval_claimed": False,
+                    "review_status": "PENDING_INDEPENDENT_ECC_REVIEW",
+                    "scope_hashes": [],
+                },
+                "current_content_integrity": {"algorithm": "sha256", "files": []},
+                "current_verification": {"status": "NOT_RUN", "checks": []},
+                "current_independent_review": {
+                    "status": "NOT_REVIEWED", "review_decision": None,
+                    "reviewer": None, "reviewed_revision": None,
+                },
+            }))
         else:
             path.write_text("# Document\n")
     subprocess.run(["git", "add", "."], cwd=tmp_path, check=True)
@@ -86,3 +98,70 @@ def test_missing_worktree_copy_cannot_skip_staged_unsafe_status_manifest(tmp_pat
     result = check_repo_health.main()
     assert result == 1
     assert "status manifest must keep safeForHonda false" in capsys.readouterr().err
+
+
+def test_historical_review_hash_is_not_reused_as_current_content_integrity(monkeypatch):
+    current = b"current candidate content\n"
+    current_digest = hashlib.sha256(current).hexdigest()
+    scope = {
+        "schema_version": 2,
+        "historical_review": {
+            "review_status": "ECC_REVIEWED_STATIC_NO_ACTIONABLE_FINDINGS",
+            "approval_claimed": False,
+            "reviewed_revisions": [{"range": "edea469..31cf50a"}],
+            "scope_hashes": [{"path": "candidate.md", "sha256": "a" * 64}],
+        },
+        "current_content_integrity": {
+            "algorithm": "sha256",
+            "files": [{"path": "candidate.md", "sha256": current_digest}],
+        },
+        "current_verification": {"status": "PENDING", "checks": []},
+        "current_independent_review": {
+            "status": "NOT_REVIEWED", "review_decision": None,
+            "reviewer": None, "reviewed_revision": None,
+        },
+    }
+    assert current_digest != "a" * 64
+    monkeypatch.setattr(check_repo_health, "indexed_blob", lambda _path: current)
+    assert check_repo_health.validate_cl_r0_review_scope(scope, {"candidate.md"}) == []
+    assert scope["historical_review"]["scope_hashes"][0]["sha256"] == "a" * 64
+    assert scope["current_independent_review"]["status"] == "NOT_REVIEWED"
+
+
+def test_current_cl_r0_content_integrity_mismatch_still_fails(monkeypatch):
+    scope = {
+        "historical_review": {
+            "review_status": "PENDING_INDEPENDENT_ECC_REVIEW",
+            "approval_claimed": False,
+            "scope_hashes": [{"path": "candidate.md", "sha256": "a" * 64}],
+        },
+        "current_content_integrity": {
+            "algorithm": "sha256",
+            "files": [{"path": "candidate.md", "sha256": "b" * 64}],
+        },
+        "current_verification": {"status": "PENDING", "checks": []},
+        "current_independent_review": {
+            "status": "NOT_REVIEWED", "review_decision": None,
+            "reviewer": None, "reviewed_revision": None,
+        },
+    }
+    monkeypatch.setattr(check_repo_health, "indexed_blob", lambda _path: b"current candidate content\n")
+    failures = check_repo_health.validate_cl_r0_review_scope(scope, {"candidate.md"})
+    assert failures == ["CL-R0 current content integrity hash mismatch: candidate.md"]
+
+
+def test_cl_r0_scope_requires_separate_current_integrity_and_review_state():
+    scope = {
+        "historical_review": {
+            "review_status": "ECC_REVIEWED_STATIC_NO_ACTIONABLE_FINDINGS",
+            "approval_claimed": False,
+            "scope_hashes": [],
+        },
+        "current_verification": {"status": "NOT_RUN", "checks": []},
+        "current_independent_review": {
+            "status": "NOT_REVIEWED", "review_decision": None,
+            "reviewer": None, "reviewed_revision": None,
+        },
+    }
+    failures = check_repo_health.validate_cl_r0_review_scope(scope, set())
+    assert "CL-R0 current content integrity record is missing or unsupported" in failures

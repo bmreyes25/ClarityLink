@@ -3,14 +3,21 @@ set -eu
 repo=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 sdk_root=${R7C2_SDK_ROOT:-"$HOME/Android/r7c2-sdk"}
 platform="$sdk_root/platforms/android-17"
-tools="$sdk_root/build-tools/35.0.0"
+build_tools_version=${R7C2_BUILD_TOOLS_VERSION:-36.1.0}
+tools="$sdk_root/build-tools/$build_tools_version"
 out="$repo/build/r7c2/apk"
+abi=${R7C2_ABI:-x86}
+case "$abi" in
+  x86) native_lib="$repo/build/r7c/android-x86/libclaritylink_android.so" ;;
+  armeabi-v7a) native_lib="$repo/build/r7c/android-armv7/libclaritylink_android.so" ;;
+  *) echo "Unsupported R7C2_ABI: $abi" >&2; exit 2 ;;
+esac
 [ -f "$platform/android.jar" ] || { echo "API17 platform missing: $platform" >&2; exit 2; }
-[ -x "$tools/aapt" ] && [ -x "$tools/d8" ] && [ -x "$tools/apksigner" ] || { echo 'Build-tools 35.0.0 required.' >&2; exit 2; }
-[ -f "$repo/build/r7c/android-x86/libclaritylink_android.so" ] || {
-  echo 'Build the API17 x86 runtime-test JNI library first.' >&2; exit 2;
+[ -x "$tools/aapt" ] && [ -x "$tools/d8" ] && [ -x "$tools/apksigner" ] || { echo "Android build-tools $build_tools_version required." >&2; exit 2; }
+[ -f "$native_lib" ] || {
+  echo "Build the API17 $abi JNI library first." >&2; exit 2;
 }
-mkdir -p "$out/classes" "$out/gen" "$out/assets" "$out/dex" "$out/package/lib/x86"
+mkdir -p "$out/classes" "$out/gen" "$out/assets" "$out/dex" "$out/package/lib/$abi"
 ANDROID_HOME="$sdk_root" "$repo/tools/compile_android_api17_java.sh"
 main="$repo/build/r7c/java-api17"
 find "$repo/android/r7c2-test/java" -name '*.java' -print > "$out/test-sources.txt"
@@ -18,13 +25,15 @@ find "$repo/android/r7c2-test/java" -name '*.java' -print > "$out/test-sources.t
   -classpath "$main" -d "$out/classes" @"$out/test-sources.txt"
 cp "$repo/tests/fixtures/r7b/type110-red.h264.b64" "$out/assets/type110-red.h264.b64"
 cp "$repo/tests/fixtures/r7b/type111-blue.h264.b64" "$out/assets/type111-blue.h264.b64"
+cp "$repo/tests/fixtures/cl-imp-08/type111-green-64x64.h264.b64" "$out/assets/type111-green-64x64.h264.b64"
+cp "$repo/tests/fixtures/cl-imp-08/type110-red-32x32-4frames.h264.b64" "$out/assets/type110-red-32x32.h264.b64"
 "$tools/aapt" package -f -M "$repo/android/r7c2-test/AndroidManifest.xml" -I "$platform/android.jar" \
   -A "$out/assets" -F "$out/unaligned.apk"
 "$tools/d8" --min-api 17 --lib "$platform/android.jar" --output "$out/dex" \
   $(find "$main" "$out/classes" -name '*.class' -print)
 (cd "$out/dex" && "$tools/aapt" add "$out/unaligned.apk" classes.dex)
-cp "$repo/build/r7c/android-x86/libclaritylink_android.so" "$out/package/lib/x86/libclaritylink_android.so"
-(cd "$out/package" && "$tools/aapt" add "$out/unaligned.apk" lib/x86/libclaritylink_android.so)
+cp "$native_lib" "$out/package/lib/$abi/libclaritylink_android.so"
+(cd "$out/package" && "$tools/aapt" add "$out/unaligned.apk" "lib/$abi/libclaritylink_android.so")
 "$tools/zipalign" -f 4 "$out/unaligned.apk" "$out/aligned.apk"
 key="$out/r7c2-debug.keystore"
 if [ ! -f "$key" ]; then

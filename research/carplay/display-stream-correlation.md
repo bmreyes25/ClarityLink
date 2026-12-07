@@ -9,7 +9,7 @@ Step 32 proves `/info` returns the exact server-info object containing `displays
 ```text
 GET /info
   -> serverInfo["displays"][0] = main screen descriptor
-       uuid comes from a numeric property on ScreenCopyMain()
+       uuid is copied from a property on ScreenCopyMain(); CL-61 observed CFString on the default profile only
 
 SETUP streams[i]
   -> type = 110

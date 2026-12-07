@@ -5,6 +5,7 @@ import android.content.Context;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.hardware.display.DisplayManager;
 import android.view.Display;
 import android.view.Surface;
 import android.view.SurfaceHolder;
@@ -15,14 +16,25 @@ import android.widget.FrameLayout;
 /** Admission candidate only. Each state means only that specific step succeeded. */
 public final class SecondaryDisplayHost {
     public interface Listener { void state(DisplayPolicy.Admission state); void surface(Surface surface); void error(String operation, String exceptionType); }
-    /** Optional hook for a host-owned content View that uses the Presentation display context. */
+    /**
+     * Optional hook for content Views owned by the Presentation host. When this
+     * interface is used, the host supplies its own video Surface (for example,
+     * a TextureViewVideoOutput) and SecondaryDisplayHost must not also add its
+     * fallback SurfaceView. The callback runs after the Presentation root has
+     * become its content View; it does not grant Honda display admission.
+     */
     public interface HostedContentListener extends Listener { void presentationRoot(FrameLayout root); }
     private Candidate presentation;
     private long generation;
+    private long closingGeneration;
     private boolean surfaceAttached;
     private boolean closing;
+    private boolean closingHostedContent;
     private Listener listener;
     private final Handler mainHandler=new Handler(Looper.getMainLooper());
+    private DisplayManager displayManager;
+    private DisplayManager.DisplayListener displayListener;
+    private int targetDisplayId=-1;
     public SecondaryDisplayHost(Listener listener) { this.listener = listener; }
     public boolean show(Context context, Display display, long generation,
                         DisplayPolicy.WarningVisibilityPolicy warningPolicy,
@@ -70,6 +82,21 @@ public final class SecondaryDisplayHost {
         surfaceAttached=false;
         state(DisplayPolicy.Admission.DISPLAY_ENUMERATED);
         try {
+            displayManager=(DisplayManager)context.getSystemService(Context.DISPLAY_SERVICE);
+            if(displayManager==null) throw new IllegalStateException("DisplayManager unavailable");
+            targetDisplayId=display.getDisplayId();
+            final long watchedGeneration=generation;
+            final int watchedDisplayId=targetDisplayId;
+            displayListener=new DisplayManager.DisplayListener() {
+                public void onDisplayAdded(int id) { }
+                public void onDisplayRemoved(int id) {
+                    if(id==watchedDisplayId) withdrawForInvalidDisplay(watchedGeneration);
+                }
+                public void onDisplayChanged(int id) {
+                    if(id==watchedDisplayId) withdrawForInvalidDisplay(watchedGeneration);
+                }
+            };
+            displayManager.registerDisplayListener(displayListener, mainHandler);
             context.createDisplayContext(display);
             state(DisplayPolicy.Admission.DISPLAY_CONTEXT_READY);
             presentation = new Candidate(context, display, layout, generation);
@@ -90,10 +117,18 @@ public final class SecondaryDisplayHost {
         if (closing) return;
         closing=true;
         Candidate old=presentation;
+        closingGeneration=generation;
+        closingHostedContent=old!=null && old.usesHostedContent();
         boolean hadSurface=surfaceAttached;
         presentation=null;
         generation=0;
-        surfaceAttached=false;
+        if(displayManager!=null && displayListener!=null) {
+            try { displayManager.unregisterDisplayListener(displayListener); }
+            catch (RuntimeException failure) { error("display-listener-unregister", failure); }
+        }
+        displayListener=null;
+        displayManager=null;
+        targetDisplayId=-1;
         try {
             if (old != null) {
                 state(DisplayPolicy.Admission.DISMISS_REQUESTED);
@@ -104,12 +139,44 @@ public final class SecondaryDisplayHost {
         } catch (RuntimeException failure) {
             error("presentation-dismiss", failure);
         } finally {
-            if (hadSurface && listener != null) {
+            // Hosted TextureViews withdraw synchronously while the Presentation
+            // is dismissed. SurfaceView callbacks are ignored after generation
+            // invalidation, so retain the prior fallback notification there.
+            if (hadSurface && surfaceAttached && listener != null) {
                 try { listener.surface(null); }
                 catch (RuntimeException failure) { error("surface-release-notification", failure); }
             }
+            surfaceAttached=false;
+            closingGeneration=0;
+            closingHostedContent=false;
             closing=false;
         }
+    }
+    /**
+     * Forwards a TextureViewVideoOutput Surface lifecycle into this host's
+     * existing decoder callback. The Surface is borrowed for the callback;
+     * a null notification must synchronously stop decoder use.
+     */
+    public boolean hostedSurfaceChanged(long eventGeneration, Surface surface) {
+        requireMainThread();
+        boolean current = !closing && eventGeneration == generation &&
+                presentation != null && presentation.usesHostedContent();
+        boolean teardown = closing && closingHostedContent &&
+                eventGeneration == closingGeneration && surface == null;
+        if (!current && !teardown) return false;
+        if (surface != null && !surface.isValid()) return false;
+        if (surface == null && !surfaceAttached) return true;
+        surfaceAttached = surface != null;
+        if (surface != null) state(DisplayPolicy.Admission.SURFACE_CREATED);
+        if (listener != null) {
+            try { listener.surface(surface); }
+            catch (RuntimeException failure) {
+                if (surface != null) surfaceAttached=false;
+                error("hosted-surface-notification", failure);
+                return false;
+            }
+        }
+        return true;
     }
     boolean destroySurfaceForRuntimeTest() {
         requireMainThread();
@@ -141,6 +208,18 @@ public final class SecondaryDisplayHost {
             catch (RuntimeException ignored) { /* A listener cannot prevent cleanup. */ }
         }
     }
+    private void withdrawForInvalidDisplay(long watchedGeneration) {
+        requireMainThread();
+        if(generation!=watchedGeneration || presentation==null) return;
+        // Any topology change on the selected output invalidates the admission
+        // evidence. Re-selection requires a fresh, unambiguous discovery pass.
+        state(DisplayPolicy.Admission.FAULTED);
+        close();
+    }
+    /** Keep one rendering Surface per Presentation: custom content owns its own Surface. */
+    static boolean needsFallbackSurface(Listener listener) {
+        return !(listener instanceof HostedContentListener);
+    }
     private final class Candidate extends Presentation {
         private final DisplayPolicy.Layout layout;
         private final long candidateGeneration;
@@ -152,7 +231,7 @@ public final class SecondaryDisplayHost {
         protected void onCreate(Bundle state) {
             super.onCreate(state);
             root = new FrameLayout(getContext());
-            attachLabSurface();
+            if (needsFallbackSurface(listener)) attachLabSurface();
             setContentView(root);
             if (listener instanceof HostedContentListener && generation == candidateGeneration &&
                     presentation == Candidate.this) {
@@ -178,6 +257,9 @@ public final class SecondaryDisplayHost {
             });
             surfaceView=view;
             root.addView(view);
+        }
+        private boolean usesHostedContent() {
+            return listener instanceof HostedContentListener;
         }
         private boolean destroyLabSurface() {
             if(!layout.testOnly || root==null || surfaceView==null) return false;

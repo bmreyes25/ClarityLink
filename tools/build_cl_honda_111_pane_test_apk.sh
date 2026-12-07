@@ -1,10 +1,8 @@
 #!/usr/bin/env bash
 # Build the synthetic PaneLease instrumentation APK (CL-HONDA-111-02).
 #
-# Contains the API17 renderer, the lab host simulator and the PaneLease test classes only.
-# It has no permissions, no components and no Honda reference; it exists so the pane-lease
-# lifecycle acceptance matrix can run on a real Android 4.2.2 UI thread, which a host JVM
-# cannot provide (PaneLease binds to the main Looper).
+# Contains the permissionless PaneLease instrumentation suite without application
+# components. TextureView window tests use the separate dedicated APK builder.
 #
 # usage: build_cl_honda_111_pane_test_apk.sh <fresh_output_dir>
 set -euo pipefail
@@ -14,7 +12,8 @@ case "$out" in /*) ;; *) out="$repo/$out" ;; esac
 [[ ! -e "$out" ]] || { echo "Output directory must not exist: $out" >&2; exit 2; }
 sdk="${CL_IMP_03_SDK_ROOT:-$HOME/Android/r7c2-sdk}"
 platform="$sdk/platforms/android-17"
-tools="$sdk/build-tools/35.0.0"
+build_tools_version="${CL_IMP_03_BUILD_TOOLS_VERSION:-36.1.0}"
+tools="$sdk/build-tools/$build_tools_version"
 [[ -f "$platform/android.jar" ]] || { echo "API17 android.jar unavailable: $platform" >&2; exit 2; }
 for t in aapt d8 zipalign apksigner; do [[ -x "$tools/$t" ]] || { echo "Missing build tool: $t" >&2; exit 2; }; done
 

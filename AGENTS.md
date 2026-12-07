@@ -83,3 +83,60 @@ invent a review. AI review is not qualified vehicle-safety certification.
 Use concise closeout: what we tried, what happened, what we learned, what
 remains unknown, and the next experiment. Include commit/PR and relevant test
 results without repeating audits that do not change the decision.
+
+## Engineering direction and GitHub task lifecycle
+
+Keep one coherent development direction. Minimize branches, worktrees, roadmaps,
+tools, and reports. Reuse existing code before adding components. Do not add a
+simulator, framework, management system, or research campaign unless it resolves
+a specific open engineering question. Apply this loop: question the requirement,
+remove unnecessary steps, simplify, shorten the feedback loop, then automate
+only when automation helps.
+
+Build and verify meaningful behavior before writing extensive documentation.
+A research task must produce an engineering decision, implementation, or
+falsifiable experiment. Record the result briefly; command, report, and test
+counts are not progress measures.
+
+Genuine iPhone-origin Type111 media delivered through ClarityLink is the
+principal product milestone. Synthetic fixtures support implementation and
+regression checks; they do not establish genuine receiver behavior, Honda
+compatibility, or physical display output. Preserve factory Type110 and all
+security, privacy, authentication, warning-priority, restoration, and vehicle
+safety requirements.
+
+A blocked merge, reviewer, or live dependency must not stop independent offline
+work. State the specific dependency, continue unblocked engineering, and keep
+concurrent changes in separate file scopes.
+
+GitHub Issues and Project #2 are the task source of truth. At task start, read
+this file, README.md, docs/status/current.md, the master roadmap, and the
+relevant existing issue. Reuse an issue and a clean existing feature worktree
+when possible. Confirm the intended baseline and milestone, begin an exact file
+scope with tools/task_worktree_guard.py, and set the project item to In
+Progress when implementation actually begins.
+
+During work, keep scope focused, update meaningful status or blockers, and
+avoid duplicate issues, branches, worktrees, and management scripts. Keep
+blockers concrete and actionable.
+
+At a meaningful milestone, run the focused checks and the relevant broader
+security, privacy, integrity, and repository checks. Review and stage only the
+explicit public-safe diff. Commit and publish through the guarded PR workflow;
+never push directly to protected main. Update the existing issue and Project
+#2 item, link the commit, PR, and evidence, update the roadmap and current status
+when project state changes, and update README only for material public progress.
+Verify the remote result.
+
+Close a task by reconciling its implementation, commit and GitHub status. Mark
+verified acceptance Done, published review work In Review, actionable work
+Ready, and specific dependencies Blocked; use Backlog or Deferred for future
+or intentionally postponed work. Preserve useful unfinished changes and
+history in a verified USB recovery archive before using the supported task
+recovery workflow or removing a worktree. Finish the task reservation, remove
+only redundant checkouts after verifying preservation, and leave retained
+checkouts clean. Do not claim a task is closed while an external dependency is
+unresolved. After verifying that history is in main, its replacement, or a
+verified USB archive, delete merged or superseded branches when no active PR
+or task depends on them. Do not keep unique historical branches active
+indefinitely.

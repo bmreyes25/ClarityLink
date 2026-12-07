@@ -36,7 +36,7 @@ if [ ! -f "$out/ffmpeg/lib/libavcodec.a" ] || [ ! -f "$out/ffmpeg/lib/libavutil.
 fi
 "$CXX" -std=c++17 -O2 -g -fPIC -fvisibility=hidden -fno-rtti -DCLARITYLINK_TEST_DIAGNOSTICS \
   -I"$repo/native/include" -I"$repo/native/platform/android" \
-  -I"$out/ffmpeg/include" -fexceptions -shared "$repo/native/core/receiver.cpp" \
+  -I"$out/ffmpeg/include" -fexceptions -shared "$repo/native/core/receiver.cpp" "$repo/native/core/authorized_media_provider.cpp" \
   "$repo/native/platform/android/surface_sink_core.cpp" \
   "$repo/native/platform/android/android_surface_sink.cpp" \
   "$repo/native/platform/android/android_socket_adapter.cpp" \

@@ -8,9 +8,36 @@ See [R7C3 report](43t1-r7c3-final-android-integration-closure.md): test-only JNI
 
 ## Current / latest milestones
 
+- [CL-REPO-MAIN-INTEGRATION-52 — main integration and Campaign 53 handoff](CL-REPO-MAIN-INTEGRATION-52.md) — records the reviewed integration candidate, index corrections, verification, and exact merge/transition state.
+- [CL-REPO-MAIN-INTEGRATION-52 persistent checklist](CL-REPO-MAIN-INTEGRATION-52-CHECKLIST.md) — live campaign progress record maintained on the USB worktree.
+
+- [CL-T111-RECEIVER-DISPLAY-ENDPOINTS-48 — genuine media source, standalone display ownership, and targeted withdrawal correction](CL-T111-RECEIVER-DISPLAY-ENDPOINTS-48.md) — stream-scoped Type111 withdrawal now preserves Type110 on cleanup failure; genuine JMCS media authority and Honda Display 1 owner handoff remain externally specified dependencies.
+- [CL-T111-BLOCKER-RESOLUTION-45 — TextureView lifecycle and Honda integration blockers](CL-T111-BLOCKER-RESOLUTION-45.md) — API 17 host-supplied TextureView Surface lifecycle implemented and exercised on the preserved ARM emulator; receiver descriptor consumption, Mitsubishi host admission, calibrated geometry, genuine media, and independent recovery remain unproven.
+- [CL-JMCS-SECONDARY-DISPLAY-44 — Honda display capability and recovery evidence](CL-JMCS-SECONDARY-DISPLAY-44.md) — reconciles the real Campaign 43 display object with Honda's single-screen/singleton receiver path, the Honda-owned rendering hierarchy, physical geometry evidence, and a conditional Android-startup recovery lead; production interfaces and independent recovery remain unproven, so no speculative code was added.
+
+- [CL-JMCS-FUNCTIONAL-INTEGRATION-43 — offline JMCS-to-ClarityLink callback execution](CL-JMCS-FUNCTIONAL-INTEGRATION-43.md) — executed a real receiver display-information function in the archived API17/ARMv7 environment and verified synchronous delivery of its returned object to a test-only ClarityLink DSO; no Type111 media or vehicle integration is established.
+
+- [CL-JMCS-NATIVE-41 — API17/ARMv7 receiver extension build proof](CL-JMCS-NATIVE-41.md) — existing independently authored bridge code compiles for the preserved receiver ABI and resolves against preserved libc exports; no JMCS patch, runtime load, or restoration route is established.
+- [CL-JMCS-NATIVE-INTEGRATION-42 — offline JMCS modification and API17 load proof](CL-JMCS-NATIVE-INTEGRATION-42.md) — reproduced the private appended-PT_LOAD stock-pass-through copy byte-for-byte and loaded the Campaign 41 library through the archived Honda API17 linker under ARMv7 QEMU; no receiver instruction or Type111 session was executed.
+
+- [CL-T111-COMPARATIVE-JMCS-36A — comparative surroundings and provider boundary](CL-T111-COMPARATIVE-JMCS-36A.md) — Civic/Clarity service and API comparison plus bounded synthetic media provider exercised in the API17 ARM lab; genuine media and Honda integration remain unproven.
+
+- [CL-T111-RECEIVER-INTEGRATION-35 — integrated API17 receiver pipeline](CL-T111-RECEIVER-INTEGRATION-35.md) — existing receiver core now drives separate API17 MediaCodec decoders and Type110/Type111 Surfaces; synthetic dual-stream lifecycle passes, while genuine media and Honda integration remain unproven.
+
+- [CL-JMCS-MODERNIZATION-34 — Mitsubishi source and API17 ARM runtime recovery](CL-JMCS-MODERNIZATION-34.md) — strong VCM30T30 source compatibility candidate; isolated API17 ARM `MediaCodec`/dual-Surface probe and vendor-derived libudev execution pass; Honda integration and genuine Type111 media remain unproven.
+
 - [CL-REPO-CONSOLIDATION-19 — repository consolidation](51-cl-repo-consolidation-19.md) — public-safe Type111 synthetic work consolidated; `safeForHonda() == false`; dependent API17 lab performance gates remain open.
 
 - [CL-T111 offline transaction and response-delivery model](47-mhi2-source-comparison-and-offline-type111-experiment.md) — synthetic native transaction and delivery-model evidence only; Honda Type111 integration remains **NOT PROVEN / NO-GO** and `safeForHonda() == false`.
+
+### Previously unindexed preserved reports
+
+- [Publication hook root audit](CL-PUBLICATION-HOOK-ROOT-AUDIT-01.md) — explains a prior task-root mismatch and the bounded hook correction.
+- [CL-T111 Car Test 29 result record](CL-T111-CAR-TEST-29-result.md) — preserves the fixed-profile diagnostic procedure and its separate review and owner-approval gates; it does not authorize a vehicle session.
+- [Campaign 47 complete pipeline](CL-T111-COMPLETE-PIPELINE-47.md) — documents synthetic API 17 ARM Type110/Type111 fixture delivery through the existing provider, ReceiverGeneration, JNI, MediaCodec, and TextureView.
+- [CL-T111 framework roadmap 25](CL-T111-FRAMEWORK-25.md) — records historical framework findings and the remaining evidence needed for a supported receiver contract.
+- [Genuine media integration 37](CL-T111-GENUINE-MEDIA-INTEGRATION-37.md) — records persistent-provider lifecycle work and synthetic results; no legitimate Honda media authority is established.
+- [CL-T111 zero-budget result 28](CL-T111-ZERO-BUDGET-28-result.md) — records offline preparation only; no vehicle or device command was run.
 
 - [CL-HONDA-RUNTIME-EVIDENCE-20261030 — offline campaign preparation](44a-honda-runtime-diagnostic-campaign-preparation.md) — existing evidence reconciled; endpoint joins and privacy-preserving log summaries prepared; Honda session remains unauthorized; the human phase controller exists, but a fixed campaign capture profile, qualified safety review, and separate owner approval are still outstanding.
 
@@ -213,7 +240,7 @@ Reports are grouped by project era; titles and links are navigation, not a claim
 
 
 <details>
-<summary>40 preserved reports</summary>
+<summary>42 preserved reports</summary>
 
 - [Step 43A — Honda `/info` Type111 differential audit](43a-honda-info-type111-differential.md)
 - [Step 43B — Honda Screen property sources and descriptor xrefs](43b-screencopymain-property-source-trace.md)
@@ -255,6 +282,8 @@ Reports are grouped by project era; titles and links are navigation, not a claim
 - [Step 43T0-D4 — live read-only Honda network observation](43t0d4-netcfg-live-network-delta.md)
 - [Step 43T1-R0 — post-D4 offline readiness review](43t1-r0-post-d4-readiness-review.md)
 - [Step 43T1-PREP2 — offline runtime integration readiness](43t1-prep2-offline-runtime-integration-readiness.md)
+- [CL-T111-38 — Honda display, decoder, recovery, and stream contract](CL-T111-HONDA-INTEGRATION-38.md)
+- [CL-T111-40 — Direct factory receiver feasibility](CL-T111-JMCS-DIRECT-40.md)
 
 </details>
 

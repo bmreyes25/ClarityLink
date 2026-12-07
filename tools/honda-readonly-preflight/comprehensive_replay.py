@@ -146,9 +146,15 @@ def _verify_source_revision(root: Path, source_lock: dict[str, Any], pins: dict[
     if not re.fullmatch(r"[0-9a-f]{40}", capture_commit):
         raise ArchiveError("capture source commit is missing or malformed")
     try:
-        from verify_comprehensive_source_lock import REQUIRED_SOURCE_PATHS
+        from verify_comprehensive_source_lock import (
+            REQUIRED_SOURCE_PATHS, validate_source_lock_generation, verify_source_bytes,
+        )
     except ImportError as exc:
         raise ArchiveError("fixed capture source scope is unavailable") from exc
+    try:
+        validate_source_lock_generation(source_lock)
+    except ValueError as exc:
+        raise ArchiveError("captured source lock generation is malformed") from exc
     if set(source_lock["sources"]) != REQUIRED_SOURCE_PATHS:
         raise ArchiveError("captured source lock path set differs from the fixed reviewed scope")
     try:
@@ -168,9 +174,12 @@ def _verify_source_revision(root: Path, source_lock: dict[str, Any], pins: dict[
             )
         except (OSError, subprocess.TimeoutExpired) as exc:
             raise ArchiveError(f"cannot read captured source revision: {relative}") from exc
-        if (captured.returncode != 0
-                or hashlib.sha256(captured.stdout).hexdigest() != expected):
+        if captured.returncode != 0:
             raise ArchiveError(f"replay requires the exact pinned public source revision: {relative}")
+        try:
+            verify_source_bytes(relative, captured.stdout, expected, source_lock)
+        except ValueError as exc:
+            raise ArchiveError(f"replay requires the exact pinned public source revision: {relative}") from exc
     if source_lock.get("command_manifest_sha256") != pins.get("command_manifest_sha256"):
         raise ArchiveError("archive manifest pin differs from the executed session")
 
