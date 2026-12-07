@@ -136,4 +136,7 @@ history in a verified USB recovery archive before using the supported task
 recovery workflow or removing a worktree. Finish the task reservation, remove
 only redundant checkouts after verifying preservation, and leave retained
 checkouts clean. Do not claim a task is closed while an external dependency is
-unresolved.
+unresolved. After verifying that history is in main, its replacement, or a
+verified USB archive, delete merged or superseded branches when no active PR
+or task depends on them. Do not keep unique historical branches active
+indefinitely.
