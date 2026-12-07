@@ -121,7 +121,10 @@ def main(event=None):
             event = json.loads(sys.stdin.read() or "{}")
         except Exception:
             event = {}
-    root, error = git_output(os.getcwd(), "rev-parse", "--show-toplevel")
+    task_cwd = event.get("cwd")
+    if not isinstance(task_cwd, str) or not task_cwd.strip() or not os.path.isabs(task_cwd):
+        task_cwd = os.getcwd()
+    root, error = git_output(task_cwd, "rev-parse", "--show-toplevel")
     if error or not root:
         respond({})
         return 0

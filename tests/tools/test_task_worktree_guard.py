@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 import subprocess
 import threading
-from contextlib import nullcontext
+from contextlib import ExitStack, nullcontext
 from unittest.mock import patch
 
 MODULE_PATH = Path(__file__).resolve().parents[2] / "tools" / "task_worktree_guard.py"
@@ -405,6 +405,91 @@ class ScopeReservationTests(unittest.TestCase):
             with self.assertRaisesRegex(guard.GuardError, "ownership mismatch"):
                 guard.release_reservations(locks, data)
             self.assertTrue(lock.exists())
+
+    def _recovery_fixture(self, root):
+        root = root.resolve()
+        common = root / ".git"
+        operator = root / "operator"
+        target = root / "old-task"
+        operator.mkdir(parents=True)
+        target.mkdir()
+        common.mkdir()
+        worktrees = common / "worktrees"
+        (worktrees / "operator").mkdir(parents=True)
+        (worktrees / "old-task").mkdir(parents=True)
+        operator_data = {"task_id": "active-operator", "branch": "codex/operator",
+                         "worktree": str(operator), "starting_sha": "a" * 40,
+                         "files": ["tools/task_worktree_guard.py"]}
+        target_data = {"task_id": "stale-task", "branch": "codex/stale",
+                       "worktree": str(target), "starting_sha": "b" * 40,
+                       "started_at": 100, "base": "main", "files": ["AGENTS.md", "tools/old.py"]}
+        (worktrees / "operator" / "claritylink-task.json").write_text(json.dumps(operator_data))
+        target_manifest = worktrees / "old-task" / "claritylink-task.json"
+        target_manifest.write_text(json.dumps(target_data))
+        locks = common / "claritylink-task-scopes"
+        locks.mkdir()
+        for path in target_data["files"]:
+            (locks / guard.path_key(path)).write_text(json.dumps({
+                "task_id": target_data["task_id"], "branch": target_data["branch"],
+                "worktree": target_data["worktree"], "started_at": target_data["started_at"],
+                "path": path,
+            }))
+        archive = root.parent / "recovery.tar.gz"
+        archive.write_bytes(b"verified recovery archive")
+
+        def fake_git(path, *args):
+            if args == ("rev-parse", "--show-toplevel"):
+                return str(Path(path).resolve())
+            if args == ("rev-parse", "--git-common-dir"):
+                return str(common)
+            raise AssertionError(args)
+
+        return common, operator, target, locks, target_manifest, target_data, archive, fake_git
+
+    def _recovery_patches(self, common, locks, operator, data, fake_git):
+        actor = {"task_id": "active-operator", "branch": "codex/operator",
+                 "worktree": str(operator), "files": ["tools/task_worktree_guard.py"]}
+        return [
+            patch.object(guard, "manifest", return_value=(
+                common / "worktrees/operator/claritylink-task.json", locks, actor)),
+            patch.object(guard, "manifest_transaction", return_value=nullcontext()),
+            patch.object(guard, "git", side_effect=fake_git),
+            patch.object(guard, "branch_and_owner", return_value=data["branch"]),
+            patch.object(guard, "porcelain", return_value=[" M tools/old.py"]),
+        ]
+
+    def test_recovery_archives_and_releases_only_the_named_task_reservations(self):
+        with tempfile.TemporaryDirectory() as directory:
+            common, operator, target, locks, target_manifest, data, archive, fake_git =                 self._recovery_fixture(Path(directory) / "repo")
+            with ExitStack() as stack:
+                for mocked in self._recovery_patches(common, locks, operator, data, fake_git):
+                    stack.enter_context(mocked)
+                result = guard.recover_task(
+                    operator, "stale-task", str(archive),
+                    "Owner confirmed abandoned; USB archive verified.")
+            self.assertEqual(result["result"], "TASK_RECOVERED")
+            self.assertFalse(target_manifest.exists())
+            self.assertFalse(any((locks / guard.path_key(path)).exists() for path in data["files"]))
+            receipt = json.loads(Path(result["receipt"]).read_text())
+            self.assertEqual(receipt["result"], "TASK_RECOVERED")
+            self.assertEqual(receipt["observed_status"], [" M tools/old.py"])
+            self.assertEqual(receipt["archive_sha256"], result["archive_sha256"])
+
+    def test_recovery_preserves_manifest_and_all_locks_on_ownership_mismatch(self):
+        with tempfile.TemporaryDirectory() as directory:
+            common, operator, target, locks, target_manifest, data, archive, fake_git =                 self._recovery_fixture(Path(directory) / "repo")
+            wrong = locks / guard.path_key("AGENTS.md")
+            wrong.write_text(json.dumps({"task_id": "another-task", "branch": "codex/other",
+                                         "worktree": str(target), "path": "AGENTS.md"}))
+            with ExitStack() as stack:
+                for mocked in self._recovery_patches(common, locks, operator, data, fake_git):
+                    stack.enter_context(mocked)
+                with self.assertRaisesRegex(guard.GuardError, "ownership mismatch"):
+                    guard.recover_task(operator, "stale-task", str(archive), "Owner authorized.")
+            self.assertTrue(target_manifest.exists())
+            self.assertTrue(wrong.exists())
+            receipts = list((common / "claritylink-task-recovery").glob("*.json"))
+            self.assertEqual(json.loads(receipts[0].read_text())["result"], "RECOVERY_INCOMPLETE")
 
     def test_status_classification_preserves_paths_with_spaces(self):
         with tempfile.TemporaryDirectory() as directory:

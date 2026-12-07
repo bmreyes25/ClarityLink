@@ -326,6 +326,105 @@ def release_reservations(lock_dir: Path, data: dict, *, allow_missing: bool = Fa
             lock.unlink()
 
 
+
+def recover_task(root: Path, task_id: str, archive: str, reason: str) -> dict:
+    """Retire an abandoned task reservation only after its work is archived.
+
+    The source worktree and files are never changed. A private Git metadata
+    receipt records the archived task manifest, archive hash, observed status,
+    operator task, and reason before reservations are released.
+    """
+    root = Path(git(root, "rev-parse", "--show-toplevel")).resolve()
+    _operator_file, lock_dir, operator = manifest(root)
+    if not task_id or task_id == operator["task_id"]:
+        raise GuardError("recovery must name a different task from the active operator task")
+    if not reason or not reason.strip():
+        raise GuardError("recovery requires a concise reason")
+    common = Path(git(root, "rev-parse", "--git-common-dir"))
+    if not common.is_absolute():
+        common = (root / common).resolve()
+    common = common.resolve()
+    manifest_files = [common / "claritylink-task.json",
+                      *sorted((common / "worktrees").glob("*/claritylink-task.json"))]
+    matches = []
+    for candidate in manifest_files:
+        if candidate.is_symlink() or not candidate.is_file():
+            continue
+        try:
+            data = json.loads(candidate.read_text())
+        except (OSError, ValueError):
+            continue
+        if isinstance(data, dict) and data.get("task_id") == task_id:
+            matches.append((candidate, data))
+    if len(matches) != 1:
+        raise GuardError("recovery requires exactly one matching task manifest")
+    task_file, data = matches[0]
+    required = ("task_id", "branch", "worktree", "starting_sha", "files")
+    if (any(not isinstance(data.get(key), str if key != "files" else list) for key in required)
+            or not data["files"] or len(data["files"]) != len(set(data["files"]))
+            or any(not isinstance(path, str) for path in data["files"])):
+        raise GuardError("recovery task manifest is malformed; preserve its reservations")
+    if data.get("transfer_status") == "TRANSFERRED":
+        raise GuardError("task reservations are already transferred; use the recorded target")
+    target = Path(data["worktree"]).resolve()
+    if target == root or not target.is_dir():
+        raise GuardError("recovery source must be a different existing worktree")
+    if str(target) != data["worktree"] or branch_and_owner(target) != data["branch"]:
+        raise GuardError("recovery source worktree or branch ownership is ambiguous")
+    target_common = Path(git(target, "rev-parse", "--git-common-dir"))
+    if not target_common.is_absolute():
+        target_common = (target / target_common).resolve()
+    if target_common.resolve() != common:
+        raise GuardError("recovery source belongs to a different Git repository")
+    archive_input = Path(archive).expanduser()
+    if archive_input.is_symlink():
+        raise GuardError("recovery archive must not be a symlink")
+    archive_path = archive_input.resolve()
+    repository_root = Path(git(root, "rev-parse", "--show-toplevel")).resolve()
+    if (not archive_path.is_file() or archive_path.is_symlink()
+            or repository_root == archive_path or repository_root in archive_path.parents):
+        raise GuardError("recovery archive must be an existing file outside the repository")
+    digest = hashlib.sha256()
+    with archive_path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    observed_status = porcelain(target)
+    receipt_dir = common / "claritylink-task-recovery"
+    if receipt_dir.is_symlink():
+        raise GuardError("private recovery receipt directory is a symlink")
+    receipt_dir.mkdir(mode=0o700, exist_ok=True)
+    receipt_dir.chmod(0o700)
+    receipt_path = receipt_dir / f"{time.time_ns()}-{hashlib.sha256(task_id.encode()).hexdigest()[:12]}.json"
+    receipt = {
+        "result": "RECOVERY_PREPARED",
+        "task_id": task_id,
+        "source_manifest": data,
+        "observed_status": observed_status,
+        "archive": str(archive_path),
+        "archive_sha256": digest.hexdigest(),
+        "reason": reason.strip(),
+        "operator": {key: operator.get(key) for key in ("task_id", "branch", "worktree")},
+        "prepared_at": int(time.time()),
+    }
+    atomic_manifest_write(receipt_path, receipt)
+    try:
+        with manifest_transaction(target):
+            if json.loads(task_file.read_text()) != data:
+                raise GuardError("source task manifest changed during recovery; preserve its reservations")
+            release_reservations(lock_dir, data)
+            task_file.unlink()
+        receipt["result"] = "TASK_RECOVERED"
+        receipt["recovered_at"] = int(time.time())
+        atomic_manifest_write(receipt_path, receipt)
+    except Exception as exc:
+        receipt["result"] = "RECOVERY_INCOMPLETE"
+        receipt["failure"] = str(exc)
+        atomic_manifest_write(receipt_path, receipt)
+        raise
+    return {"result": "TASK_RECOVERED", "task_id": task_id,
+            "archive": str(archive_path), "archive_sha256": digest.hexdigest(),
+            "receipt": str(receipt_path), "released_files": data["files"]}
+
 def begin(root: Path, task: str, files: list[str], base: str = "main") -> dict:
     root = Path(git(root, "rev-parse", "--show-toplevel")).resolve()
     canonical_origin(root)
@@ -596,12 +695,14 @@ def finalize_recovery(root: Path, manifest_data: dict, recovered: dict,
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("begin", "extend", "bind-pr", "status", "finish", "preflight", "postflight"))
+    parser.add_argument("command", choices=("begin", "extend", "bind-pr", "status", "finish", "recover", "preflight", "postflight"))
     parser.add_argument("--repo", type=Path, default=Path.cwd())
     parser.add_argument("--task")
     parser.add_argument("--file", action="append", default=[])
     parser.add_argument("--pr", type=int)
     parser.add_argument("--base", help="task or PR base branch; defaults to main on begin and task manifest on finish")
+    parser.add_argument("--archive", help="verified private archive file required by recover")
+    parser.add_argument("--reason", help="owner-authorized reason required by recover")
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args()
     try:
@@ -617,6 +718,10 @@ def main() -> int:
             if not args.pr or not args.base:
                 raise GuardError("bind-pr requires --pr and --base")
             result = {"result": "TASK_BOUND_TO_PR", **bind_pull_request(root, args.pr, args.base)}
+        elif args.command == "recover":
+            if not args.task or not args.archive or not args.reason:
+                raise GuardError("recover requires --task, --archive, and --reason")
+            result = recover_task(root, args.task, str(args.archive), args.reason)
         elif args.command in ("status", "postflight"):
             try:
                 result = {"result": "TASK_STATUS", **classify(root)}

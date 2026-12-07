@@ -1,24 +1,26 @@
 # Current status — 2026-12-06
 
-This is the authoritative current project status. The direction remains the original Honda JMCS architecture in the [architecture overview](../architecture/overview.md); the active work order is [next action](next-action.md).
+This is the authoritative current project status. The [master roadmap](../roadmap/claritylink-master-plan.md) holds project milestones; [next action](next-action.md) holds the immediate Campaign 53 work order.
 
 ## Project state
 
-ClarityLink targets a 2018 Honda Clarity. The objective is to preserve factory Type110 CarPlay on the center display while the original JMCS session supports a legitimate, independent Type111 navigation video stream for the instrument cluster. The Android path is the existing media provider, ReceiverGeneration, JNI, NVIDIA MediaCodec, TextureView, and a standalone Android Presentation on Honda Display 1.
+ClarityLink targets a 2018 Honda Clarity. The objective is to preserve factory Type110 CarPlay on the center display while the original JMCS session supports a legitimate, independent Type111 navigation video stream for the instrument cluster. The Android path is the existing media provider, ReceiverGeneration, JNI, NVIDIA MediaCodec, and TextureView, followed by a Clusters-inspired independent Android window. Campaign 47 used Presentation only as its synthetic lab host; it is not the required final host.
 
-Campaign 52 assembled a main-target candidate from the current main revision and the full compatible PR #197–204 stack, ending at PR #204 head `3c7215e3a66827dc2cd480708f661d0e10f0941c`. The candidate is on [`codex/cl-repo-main-integration-52`](https://github.com/bmreyes25/ClarityLink/tree/codex/cl-repo-main-integration-52); its PR status is the source of truth for whether this code is included in main. The candidate preserves post-stack main fixes, including the main-specific publication audit.
+Canonical main is `37c43aff9af8dc6c687aff17758774eb1e33bbd2`. PR [#210](https://github.com/bmreyes25/ClarityLink/pull/210) is open and holds the published integration candidate. Its exact current head, checks, and review state are on the PR; the candidate is not merged, so its code and these instructions must not be described as present on main until GitHub confirms the merge.
 
 ## What the evidence establishes
 
 - **Original JMCS and native work:** published reports describe offline binary analysis, a stock-pass-through modification prototype, API 17/ARMv7 loading, and an offline callback-to-test-extension demonstration. Main contains a synthetic Type111 transaction/receiver prototype and bounded host-memory raster/lifecycle prototype. `/info` augmentation is disabled for zero-initialized profiles and requires explicit synthetic opt-in. These do not establish an installed JMCS extension contract, genuine session authority, or vehicle execution.
+- **AIDL reconstruction (PR #187):** review of the archived Civic service interfaces recovered 140 methods across 14 paired interfaces and found no Binder endpoint for same-session Type111 negotiation or video-frame handoff. This is bounded to the reviewed archived build; it does not prove behavior across versions or runtime arbitration.
 - **Campaign 47 media pipeline:** PR #204 records synthetic Type110 and Type111 access units flowing through the persistent provider and ReceiverGeneration, JNI, MediaCodec, and TextureView in an API 17 ARM laboratory. TextureView readback showed fixture content. It does not prove genuine media, Honda Display 1 admission, WindowManager composition, or physical scanout.
 - **Campaign 48 withdrawal correction:** PR #204 removes a failure fallback that could close the whole receiver when Type111-only closure was unconfirmed. A native stale-generation regression passed. The intermittent runtime trigger remains unknown, and the added Android failure-path assertion has not run.
 - **Separate receiver observation:** genuine iPhone Type111 negotiation was observed with a separate PlayPort receiver. That is not a ClarityLink or Honda JMCS session and does not provide production authentication authority.
+- **Clusters reference:** Alex Potter permitted adaptation of relevant alexpotv/Clusters display-host code with attribution. He reports that the Civic instrument cluster independently renders factory warnings over the head-unit video feed. This is developer-reported Civic evidence only; Clarity-specific warning behavior, compatibility, and display ownership remain unverified.
 - **Honda hardware:** historical observations identify the target platform and factory receiver process. No genuine Honda Type111 playback or standalone Display 1 video output is established.
 
 ## Verification snapshot
 
-The configured checks below ran on the clean main code revision `9b445d15a29d82019b5fc06e5c6e7217ca06b13b` on 2026-12-06, before this documentation-only closeout update:
+This is a historical verification snapshot from main revision `9b445d15a29d82019b5fc06e5c6e7217ca06b13b` on 2026-12-06. It does not verify PR #210 head or the current closeout changes:
 
 - `tools/run_tests.sh`: **2,781 passed, 22 skipped, 65 subtests passed** in 146.11 seconds. Self-locator smoke checks passed 3/3, simulator JavaScript checks passed, and Git whitespace validation passed.
 - `tools/check_repo_health.py`: passed with 907 Markdown files, 157 indexed milestone/support reports, zero curated broken links, 102 historical/untracked references excluded from curated link checks, zero unindexed local paths in the inventory, and zero forbidden tracked extensions.
@@ -40,4 +42,4 @@ The retained API 17/ARMv7 toolchain and earlier synthetic runtime evidence remai
 - `safeForHonda() == false`.
 - No software license has been selected.
 
-The next campaign is **CL-T111-DIRECT-INTEGRATION-53**, continuing offline work on original-JMCS secondary-display support while preserving Type110. It uses [`alexpotv/Clusters` at pinned commit `2b9844e4c174df281de99e8e084ae7ee52ad1f61`](https://github.com/alexpotv/Clusters/tree/2b9844e4c174df281de99e8e084ae7ee52ad1f61) as a comparative Honda display reference, not proof of Clarity compatibility. The owner-reported Civic rendering/telemetry distinction is documented as unverified in [next action](next-action.md). See [active blockers](blockers.md), [integration readiness](integration-readiness.md), and the [evidence ledger](evidence-ledger.md).
+The next campaign is **CL-T111-DIRECT-INTEGRATION-53**, building the Clusters-inspired independent Android window and modernizing original-JMCS secondary-display support while preserving Type110. It uses [`alexpotv/Clusters` at pinned commit `2b9844e4c174df281de99e8e084ae7ee52ad1f61`](https://github.com/alexpotv/Clusters/tree/2b9844e4c174df281de99e8e084ae7ee52ad1f61) as a comparative Honda display reference, not proof of Clarity compatibility. The owner-reported Civic rendering/telemetry distinction is documented as unverified in [next action](next-action.md). See [active blockers](blockers.md), [integration readiness](integration-readiness.md), and the [evidence ledger](evidence-ledger.md).

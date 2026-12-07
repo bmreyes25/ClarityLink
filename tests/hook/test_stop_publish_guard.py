@@ -33,6 +33,32 @@ def audit_with(overrides=None, observed_timeouts=None):
         return guard.verify_main_publication("/usb/ClarityLink")
 
 
+
+def test_stop_hook_selects_the_workspace_from_the_codex_event():
+    calls = []
+    responses = []
+
+    def fake_git_output(root, *args, timeout=1):
+        calls.append((root, args))
+        if args == ("rev-parse", "--show-toplevel"):
+            return root, None
+        if args == ("branch", "--show-current"):
+            return "codex/task", None
+        raise AssertionError(args)
+
+    task_postflight = subprocess.CompletedProcess(
+        ["task_worktree_guard.py"], 0, '{"result":"NO_ACTIVE_TASK","status":[]}', "")
+    with patch.object(guard, "git_output", side_effect=fake_git_output), \
+         patch.object(guard.subprocess, "run", return_value=task_postflight), \
+         patch.object(guard, "verify_feature_publication",
+                      return_value={"result": "REMOTE_VERIFIED"}), \
+         patch.object(guard, "respond", side_effect=responses.append), \
+         patch.object(guard.os, "getcwd", return_value="/wrong/checkout"):
+        guard.main({"cwd": "/usb/worktrees/current-task"})
+
+    assert calls[0] == ("/usb/worktrees/current-task", ("rev-parse", "--show-toplevel"))
+    assert responses == [{}]
+
 def test_clean_main_with_live_matching_sha_is_a_verified_checkpoint():
     result = audit_with()
     assert result["result"] == "REMOTE_VERIFIED"

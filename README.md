@@ -2,7 +2,7 @@
 
 ClarityLink is an independent research and Android integration project for a 2018 Honda Clarity. Its goal is to keep factory Type110 CarPlay on the center display while routing a legitimate, independent Type111 navigation video stream through the original Honda JMCS receiver to the instrument cluster.
 
-> **Current state:** The selected architecture is original JMCS plus a standalone Android display. The main-target integration record for the latest provider-to-renderer implementation is the [Campaign 52 branch](https://github.com/bmreyes25/ClarityLink/tree/codex/cl-repo-main-integration-52), which consolidates the compatible PR #197–204 stack on current main. The linked integration record determines whether that candidate has merged. Its end-to-end lab media is synthetic; genuine Honda Type111 playback and standalone Display 1 ownership have not been demonstrated.
+> **Current state:** Canonical main is 37c43aff9af8dc6c687aff17758774eb1e33bbd2. PR [#210](https://github.com/bmreyes25/ClarityLink/pull/210) is the published integration candidate and awaits independent review. Its live head and checks are shown on the PR; its changes are not in main until the normal merge. The synthetic media pipeline is demonstrated; genuine Honda Type111 playback and standalone Display 1 ownership are not.
 
 ClarityLink is not affiliated with Honda or Apple.
 
@@ -10,7 +10,7 @@ ClarityLink is not affiliated with Honda or Apple.
 
 The target path is:
 
-**iPhone → modernized original Honda JMCS → legitimate independent Type111 video → existing ClarityLink media provider → ReceiverGeneration → JNI → NVIDIA MediaCodec → TextureView → standalone Android Presentation → Honda Display 1 → instrument cluster.**
+**iPhone → modernized original Honda JMCS → legitimate independent Type111 video → existing ClarityLink media provider → ReceiverGeneration → JNI → NVIDIA MediaCodec → TextureView → Clusters-inspired independent Android display window → Honda Display 1 → instrument cluster.**
 
 Factory Type110 CarPlay remains on the center display. ClarityLink does not replace JMCS, build a replacement cluster, or add a second media engine.
 
@@ -25,13 +25,13 @@ flowchart LR
     generation --> jni[JNI]
     jni --> codec[NVIDIA MediaCodec]
     codec --> texture[TextureView]
-    texture --> presentation[Standalone Android Presentation]
   end
-  presentation -.->|Honda Display 1 owner handoff and restoration not established| display1[Display 1]
+  texture -.->|Independent window host not yet integrated| displayHost[Clusters-inspired Android window]
+  displayHost -.->|Honda Display 1 ownership and restoration not established| display1[Display 1]
   display1 --> cluster[Instrument cluster]
 ```
 
-The solid lab path has been exercised with synthetic fixtures. The dashed paths are open Honda integration boundaries. TextureView readback proves content reached the lab SurfaceTexture; it does not prove display composition or physical scanout.
+The provider-through-TextureView lab path has been exercised with synthetic fixtures. Campaign 47 used Android Presentation as a laboratory host; Presentation is not a required final display architecture. The Clusters-inspired independent window remains to be integrated. TextureView readback does not prove display composition or physical scanout.
 
 ## Engineering progress
 
@@ -59,7 +59,7 @@ Historical Honda observations and offline artifact analysis exist in the project
 
 The main blockers are a supported original-JMCS secondary-display path, legitimate same-session Type111 media delivery, and an authorized standalone Display 1 ownership and restoration contract. Campaign 48 also needs a targeted API 17 failure-path run with event ordering and resource counts.
 
-The next task is **CL-T111-DIRECT-INTEGRATION-53**: continue offline work on original-JMCS secondary-display support while preserving Type110. It uses [`alexpotv/Clusters`](https://github.com/alexpotv/Clusters/tree/2b9844e4c174df281de99e8e084ae7ee52ad1f61) as a comparative Honda external-display reference; that 10th-generation Civic project does not prove compatibility with the 2018 Clarity. See the [authoritative next-action roadmap](docs/status/next-action.md) for scope and evidence limits.
+The next task is **CL-T111-DIRECT-INTEGRATION-53**: modernize original-JMCS secondary-display capability and build an independent Android window around the existing media pipeline while preserving Type110. Alex Potter has permitted adaptation of relevant [alexpotv/Clusters](https://github.com/alexpotv/Clusters/tree/2b9844e4c174df281de99e8e084ae7ee52ad1f61) display-host code with attribution. He reports that the Civic instrument cluster independently renders factory warnings over the head-unit video feed. This is developer-reported Civic evidence; Clarity-specific behavior and compatibility remain unverified. See the [current work order](docs/status/next-action.md) and [master roadmap](docs/roadmap/claritylink-master-plan.md).
 
 1. Establish the missing original-JMCS secondary-display functionality offline while proving stock Type110 stays unchanged.
 2. Establish legitimate independent Type111 media delivery tied to the authenticated JMCS session.
@@ -68,14 +68,14 @@ The next task is **CL-T111-DIRECT-INTEGRATION-53**: continue offline work on ori
 5. Consider physical integration only after technical review, qualified vehicle-safety review, exact owner authorization, and independently evidenced restoration prerequisites.
 6. Refine display sizing and image quality.
 
-Do not restart completed native, provider, ReceiverGeneration, JNI, MediaCodec, TextureView, or Presentation work. Do not expand generic simulators or start another synthetic benchmark.
+Do not restart the demonstrated synthetic provider-through-TextureView pipeline. Build the independent display host and genuine Type111 path on the existing implementation. Do not expand generic simulators or start another synthetic benchmark.
 
 ## Repository guide
 
 | Area | Contents |
 |---|---|
 | `src/` and `native/` | Negotiation models, existing receiver/provider engine, and native/JNI code |
-| `android/` | API 17 receiver, decoder, TextureView, Presentation, and laboratory adapters |
+| `android/` | API 17 receiver, decoder, TextureView, independent display host, and laboratory adapters |
 | `tests/` | Offline, native, and Android contract/regression coverage |
 | `tools/` | Build, verification, safety, and repository-maintenance tools |
 | `docs/` | Current status, architecture, development setup, testing, and safety rules |
@@ -100,7 +100,7 @@ Maintainer workspaces use the ClarityLink USB Studio environment so project file
 
 ## Collaboration
 
-Contributions are useful in offline original-JMCS analysis, native/API 17 integration, provider-to-decoder lifecycle tests, standalone Presentation behavior, and evidence review. Please keep changes source-backed, synthetic where runtime proof is needed, and explicit about what each result does not prove. Do not submit vehicle modifications, authentication bypasses, third-party credentials, raw Honda captures, or firmware.
+Contributions are useful in offline original-JMCS analysis, native/API 17 integration, provider-to-decoder lifecycle tests, independent display-host behavior, and evidence review. Please keep changes source-backed, synthetic where runtime proof is needed, and explicit about what each result does not prove. Do not submit vehicle modifications, authentication bypasses, third-party credentials, raw Honda captures, or firmware.
 
 ## Safety and licensing
 
