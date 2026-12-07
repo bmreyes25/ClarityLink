@@ -209,6 +209,86 @@ def resolve_markdown_target(source: str, raw_target: str) -> str | None:
     return posixpath.normpath(str(resolved))
 
 
+
+def validate_cl_r0_review_scope(review_scope: dict, indexed: set[str]) -> list[str]:
+    """Validate historical review evidence separately from current staged bytes."""
+    failures: list[str] = []
+    historical = review_scope.get("historical_review")
+    if not isinstance(historical, dict):
+        failures.append("CL-R0 historical review record is missing")
+    else:
+        if historical.get("approval_claimed") is not False:
+            failures.append("CL-R0 historical record must not claim independent approval")
+        if historical.get("review_status") not in REVIEW_SCOPE_STATUSES:
+            failures.append("CL-R0 historical record has an unsupported review status")
+        scope_hashes = historical.get("scope_hashes")
+        if not isinstance(scope_hashes, list):
+            failures.append("CL-R0 historical scope hashes are missing")
+        else:
+            seen_historical: set[str] = set()
+            for entry in scope_hashes:
+                if not isinstance(entry, dict):
+                    failures.append("CL-R0 historical scope hash entry is invalid")
+                    continue
+                path = entry.get("path")
+                digest = entry.get("sha256")
+                if not isinstance(path, str) or not path:
+                    failures.append("CL-R0 historical scope hash path is invalid")
+                elif path in seen_historical:
+                    failures.append(f"CL-R0 historical scope path is duplicated: {path}")
+                else:
+                    seen_historical.add(path)
+                if not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest):
+                    failures.append(f"CL-R0 historical SHA-256 is invalid: {path}")
+
+    integrity = review_scope.get("current_content_integrity")
+    if not isinstance(integrity, dict) or integrity.get("algorithm") != "sha256":
+        failures.append("CL-R0 current content integrity record is missing or unsupported")
+    else:
+        current_files = integrity.get("files")
+        if not isinstance(current_files, list):
+            failures.append("CL-R0 current content integrity file list is missing")
+        else:
+            seen_current: set[str] = set()
+            for entry in current_files:
+                if not isinstance(entry, dict):
+                    failures.append("CL-R0 current content integrity entry is invalid")
+                    continue
+                path = entry.get("path")
+                digest = entry.get("sha256")
+                if not isinstance(path, str) or not path:
+                    failures.append("CL-R0 current content integrity path is invalid")
+                    continue
+                if path in seen_current:
+                    failures.append(f"CL-R0 current content integrity path is duplicated: {path}")
+                    continue
+                seen_current.add(path)
+                if path not in indexed:
+                    failures.append(f"CL-R0 current integrity file is missing: {path}")
+                elif not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest):
+                    failures.append(f"CL-R0 current SHA-256 is invalid: {path}")
+                elif hashlib.sha256(indexed_blob(path)).hexdigest() != digest:
+                    failures.append(f"CL-R0 current content integrity hash mismatch: {path}")
+
+    verification = review_scope.get("current_verification")
+    allowed_verification = {"NOT_RUN", "PENDING", "LOCAL_FOCUSED_PASS", "FAILED"}
+    if not isinstance(verification, dict) or verification.get("status") not in allowed_verification:
+        failures.append("CL-R0 current verification status is missing or unsupported")
+    elif not isinstance(verification.get("checks"), list):
+        failures.append("CL-R0 current verification checks must be a list")
+
+    independent_review = review_scope.get("current_independent_review")
+    allowed_review = {"NOT_REVIEWED", "REVIEW_REQUESTED", "APPROVED", "CHANGES_REQUESTED"}
+    if not isinstance(independent_review, dict) or independent_review.get("status") not in allowed_review:
+        failures.append("CL-R0 current independent review status is missing or unsupported")
+    elif independent_review.get("status") == "NOT_REVIEWED" and (
+        independent_review.get("review_decision") is not None
+        or independent_review.get("reviewer") is not None
+        or independent_review.get("reviewed_revision") is not None
+    ):
+        failures.append("CL-R0 unreviewed state must not contain a reviewer or reviewed revision")
+    return failures
+
 def main() -> int:
     indexed = indexed_paths()
     local_paths = tracked_paths()
@@ -287,16 +367,9 @@ def main() -> int:
         except (OSError, ValueError, subprocess.CalledProcessError) as error:
             failures.append(f"CL-R0 review scope is invalid JSON: {error}")
         else:
-            if review_scope.get("approval_claimed") is not False:
-                failures.append("CL-R0 review scope must not claim independent approval")
-            if review_scope.get("review_status") not in REVIEW_SCOPE_STATUSES:
-                failures.append("CL-R0 review scope has an unsupported review status")
-            for entry in review_scope.get("files", []):
-                path = entry.get("path")
-                if not isinstance(path, str) or path not in indexed:
-                    failures.append(f"CL-R0 review scope file is missing: {path}")
-                elif hashlib.sha256(indexed_blob(path)).hexdigest() != entry.get("sha256"):
-                    failures.append(f"CL-R0 review scope hash mismatch: {path}")
+            if review_scope.get("schema_version") != 2:
+                failures.append("CL-R0 review scope must use schema version 2")
+            failures.extend(validate_cl_r0_review_scope(review_scope, indexed))
 
     markdown = sorted(path for path in paths if path.lower().endswith(".md"))
     broken_links: list[tuple[str, str]] = []
