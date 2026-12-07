@@ -15,6 +15,12 @@ from validate_comprehensive_proposal import validate_proposal
 CAMPAIGN_ID = "CL-HONDA-RUNTIME-EVIDENCE-FOLLOWUP-20261031"
 BASE_MAIN_COMMIT = "0136ac241d94e1ebb1cc4403c07fd480728b47d6"
 REQUIREMENTS_BASELINE = "CL-HONDA-RUNTIME-EVIDENCE-20261030"
+SCHEMA_V1 = "claritylink-comprehensive-source-lock-v1"
+SCHEMA_V2 = "claritylink-comprehensive-source-lock-v2"
+SUPERSEDED_LOCK_SHA256 = "0faa685a5b84734876a873f1a6ad6693647c500288b4d24c84fe638ae5d240b6"
+AGENTS_POLICY_PREFIX_BYTES = 4621
+AGENTS_POLICY_PREFIX_SHA256 = "3bdbedfee1fe9c46022d272f54f8f40a7e4b5879c03dc12ea9b1342994cc3040"
+AGENTS_WORKFLOW_APPENDIX_MARKER = b"\n## Engineering direction and GitHub task lifecycle\n"
 PROFILE_PATH = "docs/diagnostics/comprehensive-campaign-proposal.json"
 REQUIRED_SOURCE_PATHS = frozenset({
     "AGENTS.md", "docs/safety/vehicle-testing.md",
@@ -50,7 +56,8 @@ REQUIRED_SOURCE_PATHS = frozenset({
 def verify_lock(root: Path, lock_path: Path, *, verify_git_ancestry: bool = True) -> dict[str, Any]:
     root = root.resolve(strict=True)
     lock = json.loads(lock_path.read_text(encoding="utf-8"))
-    if not isinstance(lock, dict) or lock.get("schema") != "claritylink-comprehensive-source-lock-v1":
+    validate_source_lock_generation(lock)
+    if not isinstance(lock, dict):
         raise ValueError("unsupported comprehensive source-lock schema")
     if lock.get("live_execution_enabled") is not False:
         raise ValueError("proposal source lock must not enable live execution")
@@ -91,19 +98,80 @@ def verify_lock(root: Path, lock_path: Path, *, verify_git_ancestry: bool = True
         raise ValueError("source pins must be a non-empty object")
     if set(sources) != REQUIRED_SOURCE_PATHS:
         raise ValueError("source lock path set differs from the fixed reviewed scope")
-    verified: dict[str, str] = {}
-    for relative, digest in sorted(sources.items()):
-        source_path = _safe_file(root, relative)
-        _verify_digest(source_path, digest)
-        verified[relative] = digest
+    verified = verify_current_sources(root, lock)
     return {
         "campaign_id": lock.get("campaign_id"),
         "profile_sha256": profile_hash,
         "command_manifest_sha256": manifest_hash,
         "verified_source_count": len(verified),
         "source_hashes": verified,
+        "source_hash_semantics": ("AGENTS.md is pinned through its historical policy prefix; "
+                                  "workflow appendix is not a vehicle authorization input"
+                                  if lock["schema"] == SCHEMA_V2 else "all sources are exact-content pins"),
         "live_execution_enabled": False,
     }
+
+
+def validate_source_lock_generation(lock: Any) -> None:
+    """Validate versioned provenance without reinterpreting historical v1 locks."""
+    if not isinstance(lock, dict):
+        raise ValueError("unsupported comprehensive source-lock schema")
+    schema = lock.get("schema")
+    if schema == SCHEMA_V1:
+        if "supersedes" in lock or "agents_policy_prefix" in lock:
+            raise ValueError("historical v1 source lock cannot contain v2 semantics")
+        return
+    if schema != SCHEMA_V2:
+        raise ValueError("unsupported comprehensive source-lock schema")
+    if lock.get("supersedes") != {
+        "schema": SCHEMA_V1,
+        "source_lock_sha256": SUPERSEDED_LOCK_SHA256,
+    }:
+        raise ValueError("v2 source lock does not preserve the exact historical v1 lock")
+    if lock.get("agents_policy_prefix") != {
+        "path": "AGENTS.md",
+        "byte_length": AGENTS_POLICY_PREFIX_BYTES,
+        "sha256": AGENTS_POLICY_PREFIX_SHA256,
+        "appendix_marker": AGENTS_WORKFLOW_APPENDIX_MARKER.decode("ascii").lstrip("\n").rstrip("\n"),
+    }:
+        raise ValueError("AGENTS policy-prefix boundary differs from the reviewed historical source")
+
+
+def verify_source_bytes(relative: str, content: bytes, expected: Any,
+                        lock: dict[str, Any]) -> str:
+    """Verify one pinned source, allowing only the v2 workflow appendix after the frozen policy."""
+    validate_source_lock_generation(lock)
+    if lock["schema"] == SCHEMA_V2 and relative == "AGENTS.md":
+        if expected != AGENTS_POLICY_PREFIX_SHA256:
+            raise ValueError("AGENTS policy prefix digest differs from historical evidence")
+        if len(content) < AGENTS_POLICY_PREFIX_BYTES:
+            raise ValueError("SHA-256 mismatch: AGENTS.md")
+        prefix = content[:AGENTS_POLICY_PREFIX_BYTES]
+        if hashlib.sha256(prefix).hexdigest() != AGENTS_POLICY_PREFIX_SHA256:
+            raise ValueError("SHA-256 mismatch: AGENTS.md")
+        if not content[AGENTS_POLICY_PREFIX_BYTES:].startswith(AGENTS_WORKFLOW_APPENDIX_MARKER):
+            raise ValueError("AGENTS workflow appendix marker mismatch")
+        # Keep the historical policy digest in authorization receipts. Routine
+        # workflow text appended after the explicit boundary is not an input to
+        # this vehicle experiment and cannot change the locked safety policy.
+        return AGENTS_POLICY_PREFIX_SHA256
+    _verify_digest_bytes(relative, content, expected)
+    return str(expected)
+
+
+def verify_current_sources(root: Path, lock: dict[str, Any]) -> dict[str, str]:
+    """Verify the exact source set using the semantics of its recorded schema."""
+    validate_source_lock_generation(lock)
+    sources = lock.get("sources")
+    if not isinstance(sources, dict) or not sources:
+        raise ValueError("source pins must be a non-empty object")
+    if set(sources) != REQUIRED_SOURCE_PATHS:
+        raise ValueError("source lock path set differs from the fixed reviewed scope")
+    verified: dict[str, str] = {}
+    for relative, digest in sorted(sources.items()):
+        source_path = _safe_file(root, relative)
+        verified[relative] = verify_source_bytes(relative, source_path.read_bytes(), digest, lock)
+    return verified
 
 
 def command_manifest_sha256(profile: dict[str, Any]) -> str:
@@ -146,9 +214,15 @@ def _safe_file(root: Path, relative: Any) -> Path:
 def _verify_digest(path: Path, expected: Any) -> None:
     if not isinstance(expected, str) or not re.fullmatch(r"[0-9a-f]{64}", expected):
         raise ValueError(f"invalid SHA-256 pin for {path.name}")
-    actual = hashlib.sha256(path.read_bytes()).hexdigest()
+    _verify_digest_bytes(path.as_posix(), path.read_bytes(), expected)
+
+
+def _verify_digest_bytes(label: str, content: bytes, expected: Any) -> None:
+    if not isinstance(expected, str) or not re.fullmatch(r"[0-9a-f]{64}", expected):
+        raise ValueError(f"invalid SHA-256 pin for {Path(label).name}")
+    actual = hashlib.sha256(content).hexdigest()
     if actual != expected:
-        raise ValueError(f"SHA-256 mismatch: {path.name}")
+        raise ValueError(f"SHA-256 mismatch: {Path(label).name}")
 
 
 def main() -> int:

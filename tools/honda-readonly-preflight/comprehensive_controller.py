@@ -344,16 +344,15 @@ def pins() -> dict[str, str]:
     profile_hash = hashlib.sha256(PROPOSAL.read_bytes()).hexdigest()
     if lock.get("profile", {}).get("sha256") != profile_hash:
         raise ControllerError("comprehensive profile pin does not match proposal")
-    sources = lock.get("sources")
-    if not isinstance(sources, dict):
-        raise ControllerError("source lock is malformed")
-    checked = {}
-    for relative, expected in sources.items():
-        path = ROOT / relative
-        actual = hashlib.sha256(path.read_bytes()).hexdigest()
-        if actual != expected:
-            raise ControllerError(f"source lock mismatch: {relative}")
-        checked[relative] = actual
+    sys.path.insert(0, str(HERE))
+    try:
+        from verify_comprehensive_source_lock import verify_current_sources
+        checked = verify_current_sources(ROOT, lock)
+    except (ImportError, OSError, ValueError) as exc:
+        raise ControllerError("comprehensive source lock verification failed") from exc
+    finally:
+        if sys.path and sys.path[0] == str(HERE):
+            sys.path.pop(0)
     manifest_hash = hashlib.sha256(json.dumps(
                 [[c.phase, c.argv, c.timeout_seconds, c.max_output_bytes]
                  for c in _command_shapes(_proposal(), "EXACT_APPROVED_SERIAL")],

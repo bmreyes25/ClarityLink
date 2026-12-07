@@ -14,6 +14,18 @@ python3 tools/honda-readonly-preflight/verify_comprehensive_source_lock.py \
   docs/diagnostics/comprehensive-source-lock.json
 ```
 
+The v2 proposal lock supersedes the exact v1 lock recorded by SHA-256 in its
+`supersedes` field; the v1 file and its captured evidence remain recoverable in
+Git history and old v1 receipts continue to require exact full-file hashes.
+For v2, the original 4,621-byte `AGENTS.md` prefix remains pinned to its
+historical digest. The appended `Engineering direction and GitHub task
+lifecycle` section is general workflow guidance, outside this campaign's
+vehicle-authorization inputs. Changes to that prefix, the proposal, command
+manifest, safety/security documents, or any other pinned source still fail
+closed. The proposal and source lock both keep `live_execution_enabled: false`;
+this source-lock update does not authorize an experiment or replace exact-source
+review, owner approval, target binding, readiness checks, or restoration gates.
+
 The proposal-only command validator provides an offline bounded-plan check; it
 never locates ADB or runs any listed command:
 
