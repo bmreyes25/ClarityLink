@@ -12,7 +12,7 @@
       },
       {
         "path": "AGENTS.md",
-        "sha256": "3bdbedfee1fe9c46022d272f54f8f40a7e4b5879c03dc12ea9b1342994cc3040"
+        "sha256": "8181c70510ba8b3e6c52af01611b27e2ccdc2aff65d4e7143c68c507573ce39c"
       },
       {
         "path": "CONTRIBUTING.md",
@@ -20,7 +20,7 @@
       },
       {
         "path": "README.md",
-        "sha256": "e9651cce1035829197c5ab93db61904339cc4c5e8b35fb81dc72c0e592525b0f"
+        "sha256": "cbd67022afa990085e3fb2f99c6d54ffd7ccfe4f67d19753301ca6586ecd30b5"
       },
       {
         "path": "android/cl-imp-03-app/java/org/claritylink/android/ClarityLinkDisplayActivity.java",
@@ -84,7 +84,7 @@
       },
       {
         "path": "docs/status/current.md",
-        "sha256": "d898e5ef7135a300e2614f39bfcff2663511b3372c8f44b196ea1dfa2a2a566b"
+        "sha256": "ff0f869aadfafb86047f17680b5e9c4c04667ad63298ae0d2c061e5d0d1cb8fc"
       },
       {
         "path": "docs/status/milestones.json",
