@@ -6,6 +6,8 @@ This is the one authoritative active roadmap. The project goal remains the origi
 
 **CL-T111-JMCS-INTEGRATION-54 — connect the original JMCS response-writer completion boundary, then continue independent offline integration.** First trace the version-matched SETUP response from selection through serialization and transport completion. Connect activation only to confirmed complete delivery; partial/unknown writes, failures, and parent termination must retain fail-closed rollback and preserve Type110. Then trace receiver-owned stream configuration and independent secondary ownership, reusing the existing provider, ReceiverGeneration, JNI, MediaCodec, TextureView, and Clusters-inspired window host. Keep production paths disabled where the actual receiver contract is not established.
 
+The hash-matched receiver evidence locates the complete-write result in `SocketWriteData`: status 0 means all response iovecs were consumed by the local socket, status 11 means partial progress or EAGAIN and retry, and other terminal errors may follow a written prefix. The bridge now normalizes those statuses without activating on retry. A supported observer from the original JMCS state machine to this helper remains unestablished, so this adapter is not a production integration point and Type111 remains disabled there.
+
 Do not fabricate an initialized JMCS session or infer an ABI from another receiver. If the preserved offline runtime cannot create a genuine JMCS session, record that exact boundary and continue only with source-backed offline analysis. Do not install or exercise the prototype in a vehicle.
 
 ### Primary Honda display reference

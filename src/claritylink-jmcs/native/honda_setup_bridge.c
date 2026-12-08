@@ -296,6 +296,19 @@ CLHondaBridgeCode cl_honda_setup_bridge_delivery(
     return result->code;
 }
 
+CLHondaBridgeCode cl_honda_setup_bridge_socket_write_status(
+    CLHondaSetupBridgeResult *result, int32_t socket_write_status) {
+    if (!result || !result->awaiting_delivery || result->parent_ended ||
+        result->code != CL_HONDA_BRIDGE_PENDING_DELIVERY)
+        return CL_HONDA_BRIDGE_INVALID_ARGUMENT;
+    if (socket_write_status == CL_HONDA_SOCKET_WRITE_RETRY)
+        return CL_HONDA_BRIDGE_PENDING_DELIVERY;
+    return cl_honda_setup_bridge_delivery(
+        result, socket_write_status == CL_HONDA_SOCKET_WRITE_COMPLETE
+            ? CL_HONDA_DELIVERY_SENT
+            : CL_HONDA_DELIVERY_PARTIAL_OR_UNKNOWN);
+}
+
 CLHondaBridgeCode cl_honda_setup_bridge_parent_ended(
     CLHondaSetupBridgeResult *result) {
     if (!result) return CL_HONDA_BRIDGE_INVALID_ARGUMENT;

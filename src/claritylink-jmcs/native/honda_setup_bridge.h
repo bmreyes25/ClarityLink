@@ -63,6 +63,11 @@ typedef enum CLHondaDeliveryOutcome {
     CL_HONDA_DELIVERY_PARTIAL_OR_UNKNOWN = 2
 } CLHondaDeliveryOutcome;
 
+typedef enum CLHondaSocketWriteStatus {
+    CL_HONDA_SOCKET_WRITE_COMPLETE = 0,
+    CL_HONDA_SOCKET_WRITE_RETRY = 11
+} CLHondaSocketWriteStatus;
+
 typedef struct CLHondaSetupBridgeBindings {
     void *context;
     CLModelOriginalSetupFn original_setup;
@@ -134,6 +139,16 @@ CLHondaBridgeCode cl_honda_setup_bridge_complete(
  * PARTIAL_OR_UNKNOWN withdraws the child and releases both response graphs. */
 CLHondaBridgeCode cl_honda_setup_bridge_delivery(
     CLHondaSetupBridgeResult *result, CLHondaDeliveryOutcome outcome);
+
+/* Normalizes the hash-matched JMCS SocketWriteData result described in
+ * research/carplay/honda-http-failure-session-cleanup.md: zero means all
+ * iovecs were consumed by the local socket; it does not prove peer receipt.
+ * 11 means partial progress or EAGAIN and the receiver will retry. Other
+ * terminal errors are partial/unknown because earlier writes may already
+ * have sent a prefix. This helper is not wired to a Honda callback; the
+ * recovered receiver exposes no supported completion observer. */
+CLHondaBridgeCode cl_honda_setup_bridge_socket_write_status(
+    CLHondaSetupBridgeResult *result, int32_t socket_write_status);
 
 /* Session teardown rolls back pending state or withdraws committed state using
  * the captured callback context. Repeated calls are idempotent. */
