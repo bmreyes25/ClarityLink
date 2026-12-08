@@ -11,6 +11,125 @@ import java.util.concurrent.TimeUnit;
 
 /** Exercises only host-supplied TextureView Surface ownership on API 17. */
 public final class TextureViewVideoOutputLifecycleTest extends InstrumentationTestCase {
+    public void testReplacementPublishesWhenGenerationRemainsActive() throws Throwable {
+        final Activity activity = getInstrumentation().startActivitySync(
+                new Intent(getInstrumentation().getTargetContext(),
+                        TextureViewHostTestActivity.class)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        final CountDownLatch initialAvailable = new CountDownLatch(1);
+        final CountDownLatch replacementAvailable = new CountDownLatch(1);
+        final CountDownLatch withdrawn = new CountDownLatch(2);
+        final Surface[] surfaces = new Surface[2];
+        final int[] attached = new int[1];
+        final TextureViewVideoOutput[] output = new TextureViewVideoOutput[1];
+
+        try {
+            runTestOnUiThread(new Runnable() {
+                public void run() {
+                    output[0] = new TextureViewVideoOutput(activity,
+                            new TextureViewVideoOutput.Listener() {
+                        public void onSurfaceChanged(long generation, Surface surface,
+                                                     int width, int height) {
+                            if (surface == null) {
+                                withdrawn.countDown();
+                                return;
+                            }
+                            if (attached[0] < surfaces.length) surfaces[attached[0]] = surface;
+                            if (attached[0]++ == 0) initialAvailable.countDown();
+                            else replacementAvailable.countDown();
+                        }
+                        public void onOutputFault(long generation, String reason) { }
+                    });
+                    activity.setContentView(output[0]);
+                    assertTrue(output[0].activate(1));
+                }
+            });
+
+            assertTrue("initial TextureView Surface unavailable",
+                    initialAvailable.await(10, TimeUnit.SECONDS));
+            final Surface original = surfaces[0];
+            assertNotNull(original);
+            assertTrue(original.isValid());
+            runTestOnUiThread(new Runnable() { public void run() {
+                output[0].onSurfaceTextureAvailable(output[0].getSurfaceTexture(),
+                        output[0].getWidth(), output[0].getHeight());
+            }});
+            assertTrue("replacement Surface unavailable",
+                    replacementAvailable.await(10, TimeUnit.SECONDS));
+            assertEquals(2, attached[0]);
+            assertFalse("replaced wrapper was not released", original.isValid());
+            assertNotNull(surfaces[1]);
+            assertTrue("replacement wrapper is not valid", surfaces[1].isValid());
+
+            runTestOnUiThread(new Runnable() { public void run() {
+                output[0].close();
+            }});
+            assertTrue("replacement Surface withdrawal callback missing",
+                    withdrawn.await(10, TimeUnit.SECONDS));
+            assertFalse("replacement wrapper survived close", surfaces[1].isValid());
+        } finally {
+            runTestOnUiThread(new Runnable() { public void run() {
+                if (output[0] != null) output[0].close();
+                activity.finish();
+            }});
+        }
+    }
+
+    public void testReplacementIsReleasedWhenWithdrawalCallbackClosesOutput() throws Throwable {
+        final Activity activity = getInstrumentation().startActivitySync(
+                new Intent(getInstrumentation().getTargetContext(),
+                        TextureViewHostTestActivity.class)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        final CountDownLatch available = new CountDownLatch(1);
+        final Surface[] surfaces = new Surface[2];
+        final int[] attached = new int[1];
+        final TextureViewVideoOutput[] output = new TextureViewVideoOutput[1];
+        final FrameLayout[] root = new FrameLayout[1];
+
+        runTestOnUiThread(new Runnable() {
+            public void run() {
+                output[0] = new TextureViewVideoOutput(activity,
+                        new TextureViewVideoOutput.Listener() {
+                    public void onSurfaceChanged(long generation, Surface surface,
+                                                 int width, int height) {
+                        if (surface == null) {
+                            output[0].close();
+                            return;
+                        }
+                        if (attached[0] < surfaces.length) surfaces[attached[0]] = surface;
+                        attached[0]++;
+                        available.countDown();
+                    }
+                    public void onOutputFault(long generation, String reason) { }
+                });
+                root[0] = new FrameLayout(activity);
+                activity.setContentView(root[0]);
+                root[0].addView(output[0], new FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.MATCH_PARENT));
+                assertTrue(output[0].activate(1));
+            }
+        });
+
+        assertTrue("initial TextureView Surface unavailable",
+                available.await(10, TimeUnit.SECONDS));
+        final Surface original = surfaces[0];
+        assertNotNull(original);
+        assertTrue(original.isValid());
+
+        runTestOnUiThread(new Runnable() { public void run() {
+            // Exercise the same callback for an available replacement Surface.
+            // Its null withdrawal callback closes the output synchronously.
+            output[0].onSurfaceTextureAvailable(output[0].getSurfaceTexture(),
+                    output[0].getWidth(), output[0].getHeight());
+            assertEquals("closed output received a replacement Surface", 1, attached[0]);
+            activity.finish();
+        }});
+
+        assertFalse("original wrapper was not released", original.isValid());
+        assertNull("abandoned replacement was published", surfaces[1]);
+    }
+
     public void testSurfaceLifecycleAndGenerationWithdrawal() throws Throwable {
         final Activity activity = getInstrumentation().startActivitySync(
                 new Intent(getInstrumentation().getTargetContext(),

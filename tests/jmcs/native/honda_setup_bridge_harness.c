@@ -21,6 +21,7 @@ struct MockState {
     int validate_calls;
     int prepare_calls;
     int commit_calls;
+    int enable_calls;
     int rollback_calls;
     int withdraw_calls;
     int withdraw_parent_calls;
@@ -152,6 +153,16 @@ static int32_t commit_child(void *context, void *transaction) {
     return mock->commit_status;
 }
 
+static int32_t enable_child(void *context, uint64_t parent_generation,
+                            uint64_t stream_generation) {
+    Type111MockContext *typed = (Type111MockContext *)context;
+    MockState *mock = typed->owner;
+    if (context != &mock->type111_context) ++mock->wrong_context_calls;
+    if (parent_generation != 3 || stream_generation != 8) return -1;
+    ++mock->enable_calls;
+    return 0;
+}
+
 static void rollback_child(void *context, void *transaction,
                            const void *entry) {
     Type111MockContext *typed = (Type111MockContext *)context;
@@ -203,6 +214,7 @@ static void configure(MockState *mock, CLHondaSetupBridgeBindings *bindings) {
     bindings->type111_ops.validate_type111 = validate_child;
     bindings->type111_ops.prepare_type111 = prepare_child;
     bindings->type111_ops.commit_type111 = commit_child;
+    bindings->type111_ops.enable_type111 = enable_child;
     bindings->type111_ops.rollback_type111 = rollback_child;
     bindings->type111_ops.withdraw_type111 = withdraw_child;
     bindings->type111_ops.withdraw_parent_type111 = withdraw_parent;

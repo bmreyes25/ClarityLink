@@ -53,7 +53,8 @@ typedef enum CLHondaBridgeCode {
     CL_HONDA_BRIDGE_PENDING_DELIVERY = 11,
     CL_HONDA_BRIDGE_DELIVERY_FAILED = 12,
     CL_HONDA_BRIDGE_PARENT_ENDED = 13,
-    CL_HONDA_BRIDGE_CLEANUP_FAILED = 14
+    CL_HONDA_BRIDGE_CLEANUP_FAILED = 14,
+    CL_HONDA_BRIDGE_ACTIVATION_FAILED = 15
 } CLHondaBridgeCode;
 
 typedef enum CLHondaDeliveryOutcome {
@@ -89,6 +90,9 @@ typedef struct CLHondaSetupBridgeResult {
                                          uint64_t stream_generation);
     int32_t (*captured_withdraw_parent_type111)(
         void *context, uint64_t parent_generation);
+    int32_t (*captured_enable_type111)(void *context,
+                                      uint64_t parent_generation,
+                                      uint64_t stream_generation);
     uint64_t parent_generation;
     uint64_t stream_generation;
     int32_t pending;
@@ -96,6 +100,12 @@ typedef struct CLHondaSetupBridgeResult {
      * transaction. Stock-only/fallback results remain caller-owned. */
     int32_t stock_response_retained;
     int32_t awaiting_delivery;
+    /* Covers synchronous activation callbacks that may reenter parent teardown. */
+    int32_t delivery_in_progress;
+    /* Defers teardown while a synchronous transaction/withdraw callback owns
+     * the child state. Parent termination remains terminal during the defer. */
+    int32_t callback_in_progress;
+    int32_t parent_end_cleanup_complete;
     int32_t delivery_confirmed;
     int32_t parent_ended;
     int32_t withdrawal_attempted;

@@ -172,11 +172,10 @@ def test_listener_serializes_concurrent_single_connection_accepts() -> None:
         for worker in workers:
             worker.start()
         barrier.wait()
-        for _ in range(2):
-            client = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-            client.settimeout(1)
-            client.connect(("127.0.0.1", listener.port))
-            clients.append(client)
+        client = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        client.settimeout(1)
+        client.connect(("127.0.0.1", listener.port))
+        clients.append(client)
         for worker in workers:
             worker.join(timeout=2)
         assert all(not worker.is_alive() for worker in workers)

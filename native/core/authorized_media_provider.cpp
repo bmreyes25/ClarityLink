@@ -7,6 +7,9 @@ namespace {
 constexpr size_t kMaxUnit = 2U * 1024U * 1024U;
 constexpr size_t kMaxQueue = 8;
 constexpr size_t kMaxRetained = 4U * 1024U * 1024U;
+// A Type111 burst must leave one queue slot and one maximum Type110 unit free.
+constexpr size_t kPrimaryQueueReserve = 1;
+constexpr size_t kPrimaryByteReserve = kMaxUnit;
 #if defined(CLARITYLINK_TEST_DIAGNOSTICS)
 std::atomic<uint64_t> next_test_identity{1};
 #endif
@@ -52,7 +55,23 @@ bool AuthorizedMediaProvider::bind(StreamType type, uint16_t id, uint64_t stream
       } else ++it;
     }
   }
-  b = {id, stream_generation, width, height, false};
+  b = {id, stream_generation, width, height, false,
+       type == StreamType::Type110};
+  return true;
+}
+
+bool AuthorizedMediaProvider::enable_stream(StreamType type,
+                                             uint64_t parent_generation,
+                                             uint64_t stream_generation) {
+  std::lock_guard<std::mutex> lock(mutex_);
+  if (closed_ || !authorized_ || type != StreamType::Type111 ||
+      parent_generation != generation_ || stream_generation == 0)
+    return false;
+  Binding& b = binding(type);
+  if (!b.id || b.ended || b.generation != stream_generation ||
+      !receiver_.admitted_stream(type, b.id, generation_))
+    return false;
+  b.media_enabled = true;
   return true;
 }
 
@@ -61,7 +80,7 @@ AuthorizedMediaProvider::Result AuthorizedMediaProvider::enqueue(Unit unit) {
   if (closed_ || !authorized_) return Result::Unauthorized;
   if (unit.type != StreamType::Type110 && unit.type != StreamType::Type111) return Result::Invalid;
   const Binding& b = binding(unit.type);
-  if (unit.session_id != session_id_ || unit.session_generation != generation_ ||
+  if (!b.media_enabled || unit.session_id != session_id_ || unit.session_generation != generation_ ||
       unit.stream_generation != b.generation || unit.connection_id != b.id || !b.id || b.ended)
     return Result::Stale;
   if (!receiver_.admitted_stream(unit.type, b.id, generation_)) return Result::Stale;
@@ -72,6 +91,11 @@ AuthorizedMediaProvider::Result AuthorizedMediaProvider::enqueue(Unit unit) {
     return Result::Invalid;
   if (b.width != unit.width || b.height != unit.height)
     return Result::Invalid;
+  if (unit.type == StreamType::Type111 &&
+      (queue_.size() >= kMaxQueue - kPrimaryQueueReserve ||
+       retained_bytes_ > kMaxRetained - kPrimaryByteReserve ||
+       size > kMaxRetained - kPrimaryByteReserve - retained_bytes_))
+    return Result::Backpressure;
   if (queue_.size() >= kMaxQueue || size > kMaxRetained - retained_bytes_) return Result::Backpressure;
   retained_bytes_ += size;
   queue_.push_back(std::move(unit));
@@ -84,8 +108,8 @@ AuthorizedMediaProvider::Result AuthorizedMediaProvider::drain_one() {
   if (queue_.empty()) return Result::Invalid;
   Unit unit = std::move(queue_.front()); queue_.pop_front();
   retained_bytes_ -= unit.access_unit.size() + unit.codec_configuration.size();
-  const Binding& b = binding(unit.type);
-  if (b.ended || b.generation != unit.stream_generation || b.id != unit.connection_id)
+  Binding& b = binding(unit.type);
+  if (!b.media_enabled || b.ended || b.generation != unit.stream_generation || b.id != unit.connection_id)
     return Result::Stale;
   if (!receiver_.admitted_stream(unit.type, b.id, generation_)) return Result::Stale;
   std::vector<uint8_t> packet;
@@ -99,7 +123,19 @@ AuthorizedMediaProvider::Result AuthorizedMediaProvider::drain_one() {
   packet.insert(packet.end(), unit.codec_configuration.begin(), unit.codec_configuration.end());
   packet.insert(packet.end(), unit.access_unit.begin(), unit.access_unit.end());
   if (receiver_.ingest(generation_, b.id, packet, unit.presentation_time)) return Result::Accepted;
-  if (unit.type == StreamType::Type111) binding(unit.type).ended = true;
+  if (unit.type == StreamType::Type111) {
+    b.ended = true;
+    b.media_enabled = false;
+    for (auto it = queue_.begin(); it != queue_.end();) {
+      if (it->type == unit.type && it->connection_id == unit.connection_id &&
+          it->stream_generation == unit.stream_generation) {
+        retained_bytes_ -= it->access_unit.size() + it->codec_configuration.size();
+        it = queue_.erase(it);
+      } else {
+        ++it;
+      }
+    }
+  }
   return Result::Failed;
 }
 
@@ -108,10 +144,11 @@ bool AuthorizedMediaProvider::end_stream(StreamType type, uint64_t stream_genera
   std::lock_guard<std::mutex> lock(mutex_);
   if (closed_ || !authorized_ || (type != StreamType::Type110 && type != StreamType::Type111)) return false;
   Binding& b = binding(type);
-  if (!b.id || b.ended || b.generation != stream_generation) return false;
+  if (!b.id || !b.media_enabled || b.ended || b.generation != stream_generation) return false;
   for (const auto& unit : queue_) if (unit.type == type) return false;
   if (!receiver_.signal_end_of_stream(generation_, type, timestamp)) return false;
   b.ended = true;
+  b.media_enabled = false;
   return true;
 }
 
@@ -138,6 +175,7 @@ bool AuthorizedMediaProvider::close_stream(StreamType type, uint64_t stream_gene
   b.width = 0;
   b.height = 0;
   b.ended = true;
+  b.media_enabled = false;
   return true;
 }
 

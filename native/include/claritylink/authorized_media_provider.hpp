@@ -32,6 +32,10 @@ class AuthorizedMediaProvider final {
                           bool synthetic_lab_mode);
   bool bind(StreamType type, uint16_t connection_id, uint64_t stream_generation,
             uint32_t width, uint32_t height);
+  // Enables a staged Type111 binding only after its SETUP response has been
+  // confirmed delivered to the same parent and stream generation.
+  bool enable_stream(StreamType type, uint64_t parent_generation,
+                     uint64_t stream_generation);
   Result enqueue(Unit unit);
   Result drain_one();
   bool end_stream(StreamType type, uint64_t stream_generation, uint64_t timestamp);
@@ -48,7 +52,7 @@ class AuthorizedMediaProvider final {
 #endif
 
  private:
-  struct Binding { uint16_t id = 0; uint64_t generation = 0; uint32_t width = 0, height = 0; bool ended = false; };
+  struct Binding { uint16_t id = 0; uint64_t generation = 0; uint32_t width = 0, height = 0; bool ended = false; bool media_enabled = false; };
   Binding& binding(StreamType type) noexcept;
   ReceiverGeneration& receiver_;
   mutable std::mutex mutex_;

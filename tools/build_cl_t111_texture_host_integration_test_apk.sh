@@ -23,11 +23,13 @@ mkdir -p "$out/classes" "$out/dex" "$out/assets"
 sources=(
   "$repo/android/src/main/java/org/claritylink/android/DisplayPolicy.java"
   "$repo/android/src/main/java/org/claritylink/android/SecondaryDisplayHost.java"
+  "$repo/android/src/main/java/org/claritylink/android/IndependentDisplayWindowHost.java"
   "$repo/android/src/main/java/org/claritylink/android/TextureViewVideoOutput.java"
   "$repo/android/src/main/java/org/claritylink/android/Api17SurfaceH264Decoder.java"
   "$repo/android/src/test/java/org/claritylink/android/TextureViewHostTestActivity.java"
   "$repo/android/src/test/java/org/claritylink/android/TextureViewVideoOutputLifecycleTest.java"
   "$repo/android/src/test/java/org/claritylink/android/SecondaryDisplayHostTextureViewHostTest.java"
+  "$repo/android/src/test/java/org/claritylink/android/IndependentDisplayWindowHostTest.java"
 )
 cp "$repo/tests/fixtures/cl-imp-08/type111-blue-32x32.h264.b64" \
   "$out/assets/type111-blue-32x32.h264.b64"

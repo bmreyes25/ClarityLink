@@ -5,16 +5,19 @@
 #include <atomic>
 #include <chrono>
 #include <thread>
+#include <vector>
 
 using namespace claritylink;
 namespace {
 #define check(ok) do { if (!(ok)) throw std::runtime_error("provider assertion failed line " + std::to_string(__LINE__)); } while (0)
-struct Probe { int inputs = 0; int closed = 0; bool fail = false; };
+struct Probe { int inputs = 0; int closed = 0; bool fail = false; std::vector<uint64_t> timestamps; };
 class Decoder final : public EncodedVideoDecoder {
  public:
   explicit Decoder(std::shared_ptr<Probe> p) : probe(std::move(p)) {}
-  int decode(const std::vector<uint8_t>& bytes, uint64_t, uint64_t) noexcept override {
-    ++probe->inputs; return probe->fail || bytes.empty() ? -1 : 1;
+  int decode(const std::vector<uint8_t>& bytes, uint64_t, uint64_t timestamp) noexcept override {
+    ++probe->inputs;
+    probe->timestamps.push_back(timestamp);
+    return probe->fail || bytes.empty() ? -1 : 1;
   }
   int signal_end_of_stream(uint64_t, uint64_t) noexcept override { return 0; }
   void close() noexcept override { ++probe->closed; }
@@ -31,8 +34,123 @@ class Factory final : public EncodedVideoDecoderFactory {
 AuthorizedMediaProvider::Unit unit(StreamType type, uint16_t id, uint64_t stream_generation) {
   return {7, 42, stream_generation, type, id, 123, type == StreamType::Type110 ? 32U : 64U, type == StreamType::Type110 ? 32U : 64U, {0,0,0,1,0x67}, {0,0,0,1,0x65}};
 }
+
+void reproduce_type111_saturation(bool byte_limit) {
+  constexpr size_t max_unit = 2U * 1024U * 1024U;
+  auto auth = std::make_shared<SyntheticTestAuthenticationAuthority>();
+  auto primary = std::make_shared<Probe>(), secondary = std::make_shared<Probe>();
+  auto d0 = std::make_shared<MemoryFrameSink>(), d1 = std::make_shared<MemoryFrameSink>();
+  ReceiverGeneration receiver(42, d0, d1, auth, std::make_shared<Factory>(primary, secondary));
+  check(receiver.exchange_info(42));
+  check(receiver.setup(42, {{StreamType::Type110, 10, false, 32, 32},
+                            {StreamType::Type111, 11, false, 64, 64}}));
+  AuthorizedMediaProvider provider(receiver, 7, 42, *auth, true);
+  check(provider.bind(StreamType::Type110, 10, 1, 32, 32));
+  check(provider.bind(StreamType::Type111, 11, 1, 64, 64));
+  check(provider.enable_stream(StreamType::Type111, 42, 1));
+
+  const size_t auxiliary_units = byte_limit ? 1U : 7U;
+  for (size_t i = 0; i < auxiliary_units; ++i) {
+    auto item = unit(StreamType::Type111, 11, 1);
+    if (byte_limit)
+      item.access_unit.resize(max_unit - item.codec_configuration.size(), 0x65);
+    check(provider.enqueue(std::move(item)) == AuthorizedMediaProvider::Result::Accepted);
+  }
+  check(provider.enqueue(unit(StreamType::Type111, 11, 1)) ==
+        AuthorizedMediaProvider::Result::Backpressure);
+  check(provider.pending() == auxiliary_units);
+
+  auto primary_item = unit(StreamType::Type110, 10, 1);
+  if (byte_limit)
+    primary_item.access_unit.resize(max_unit - primary_item.codec_configuration.size(), 0x65);
+  const bool primary_admitted =
+      provider.enqueue(primary_item) == AuthorizedMediaProvider::Result::Accepted;
+  check(primary_admitted); // Type111 alone must leave this slot/byte headroom available.
+
+  check(provider.close_stream(StreamType::Type111, 1));
+  check(provider.pending() == 1); // Child cleanup preserves queued Type110.
+  check(receiver.resources().streams == 1 &&
+        receiver.admitted_stream(StreamType::Type110, 10, 42) &&
+        !receiver.admitted_stream(StreamType::Type111, 11, 42));
+  check(provider.drain_one() == AuthorizedMediaProvider::Result::Accepted);
+  check(primary->inputs == 1 && provider.pending() == 0);
+
+  check(receiver.setup(42, {{StreamType::Type111, 12, false, 64, 64}}));
+  check(provider.bind(StreamType::Type111, 12, 2, 64, 64));
+  check(provider.enable_stream(StreamType::Type111, 42, 2));
+  check(provider.enqueue(unit(StreamType::Type111, 12, 2)) ==
+        AuthorizedMediaProvider::Result::Accepted);
+  check(provider.pending() == 1);
+  check(provider.drain_one() == AuthorizedMediaProvider::Result::Accepted);
+  check(primary->inputs == 1 && secondary->inputs == 1);
+  check(receiver.admitted_stream(StreamType::Type110, 10, 42) &&
+        receiver.admitted_stream(StreamType::Type111, 12, 42));
+  provider.close();
+  receiver.close();
 }
+}
+
+void reproduce_failed_secondary_queue_cleanup() {
+  auto auth = std::make_shared<SyntheticTestAuthenticationAuthority>();
+  auto primary = std::make_shared<Probe>(), secondary = std::make_shared<Probe>();
+  auto d0 = std::make_shared<MemoryFrameSink>(), d1 = std::make_shared<MemoryFrameSink>();
+  ReceiverGeneration receiver(42, d0, d1, auth,
+                              std::make_shared<Factory>(primary, secondary));
+  check(receiver.exchange_info(42));
+  check(receiver.setup(42, {{StreamType::Type110, 20, false, 32, 32},
+                            {StreamType::Type111, 21, false, 64, 64}}));
+  AuthorizedMediaProvider provider(receiver, 7, 42, *auth, true);
+  check(provider.bind(StreamType::Type110, 20, 1, 32, 32));
+  check(provider.bind(StreamType::Type111, 21, 1, 64, 64));
+  check(provider.enable_stream(StreamType::Type111, 42, 1));
+
+  auto failed_child = unit(StreamType::Type111, 21, 1);
+  failed_child.presentation_time = 10;
+  auto primary_first = unit(StreamType::Type110, 20, 1);
+  primary_first.presentation_time = 11;
+  auto queued_child = unit(StreamType::Type111, 21, 1);
+  queued_child.presentation_time = 12;
+  auto primary_second = unit(StreamType::Type110, 20, 1);
+  primary_second.presentation_time = 13;
+  check(provider.enqueue(std::move(failed_child)) == AuthorizedMediaProvider::Result::Accepted);
+  check(provider.enqueue(std::move(primary_first)) == AuthorizedMediaProvider::Result::Accepted);
+  check(provider.enqueue(std::move(queued_child)) == AuthorizedMediaProvider::Result::Accepted);
+  check(provider.enqueue(std::move(primary_second)) == AuthorizedMediaProvider::Result::Accepted);
+
+  secondary->fail = true;
+  check(provider.drain_one() == AuthorizedMediaProvider::Result::Failed);
+  check(provider.pending() == 2);
+  check(provider.retained_bytes() ==
+        2 * (unit(StreamType::Type110, 20, 1).codec_configuration.size() +
+             unit(StreamType::Type110, 20, 1).access_unit.size()));
+  check(receiver.resources().streams == 1 &&
+        receiver.admitted_stream(StreamType::Type110, 20, 42) &&
+        !receiver.admitted_stream(StreamType::Type111, 21, 42));
+  check(provider.drain_one() == AuthorizedMediaProvider::Result::Accepted);
+  check(provider.drain_one() == AuthorizedMediaProvider::Result::Accepted);
+  check(provider.pending() == 0 && provider.retained_bytes() == 0);
+  check(primary->inputs == 2 && primary->timestamps == std::vector<uint64_t>({11, 13}));
+  check(secondary->inputs == 1);
+
+  secondary->fail = false;
+  check(receiver.setup(42, {{StreamType::Type111, 22, false, 64, 64}}));
+  check(provider.bind(StreamType::Type111, 22, 2, 64, 64));
+  check(provider.enable_stream(StreamType::Type111, 42, 2));
+  check(provider.enqueue(unit(StreamType::Type111, 21, 1)) ==
+        AuthorizedMediaProvider::Result::Stale);
+  check(provider.enqueue(unit(StreamType::Type111, 22, 2)) ==
+        AuthorizedMediaProvider::Result::Accepted);
+  check(provider.drain_one() == AuthorizedMediaProvider::Result::Accepted);
+  check(secondary->inputs == 2 && receiver.admitted_stream(StreamType::Type110, 20, 42) &&
+        receiver.admitted_stream(StreamType::Type111, 22, 42));
+  provider.close();
+  receiver.close();
+}
+
 int main() {
+  reproduce_type111_saturation(false);
+  reproduce_type111_saturation(true);
+  reproduce_failed_secondary_queue_cleanup();
   auto auth = std::make_shared<SyntheticTestAuthenticationAuthority>();
   auto a = std::make_shared<Probe>(), b = std::make_shared<Probe>();
   auto d0 = std::make_shared<MemoryFrameSink>(), d1 = std::make_shared<MemoryFrameSink>();
@@ -62,6 +180,8 @@ int main() {
   check(!provider.bind(StreamType::Type111, 11, 1,64,32));
   check(provider.bind(StreamType::Type110, 10, 1,32,32));
   check(provider.bind(StreamType::Type111, 11, 1,64,64));
+  check(provider.enqueue(unit(StreamType::Type111, 11, 1)) == AuthorizedMediaProvider::Result::Stale);
+  check(provider.enable_stream(StreamType::Type111, 42, 1));
   check(provider.enqueue(unit(StreamType::Type110, 10, 0)) == AuthorizedMediaProvider::Result::Stale);
   auto bad_session = unit(StreamType::Type110, 10, 1); bad_session.session_generation = 41;
   check(provider.enqueue(std::move(bad_session)) == AuthorizedMediaProvider::Result::Stale);
@@ -79,6 +199,7 @@ int main() {
   b->fail = false;
   check(receiver.setup(42, {{StreamType::Type111, 12, false, 64, 64}}));
   check(provider.bind(StreamType::Type111,12,2,64,64));
+  check(provider.enable_stream(StreamType::Type111, 42, 2));
   auto delayed=unit(StreamType::Type111,11,1);
   check(provider.enqueue(std::move(delayed)) == AuthorizedMediaProvider::Result::Stale);
   check(provider.enqueue(unit(StreamType::Type111,12,2)) == AuthorizedMediaProvider::Result::Accepted);
@@ -89,6 +210,7 @@ int main() {
   check(receiver.setup(42, {{StreamType::Type111, 13, false, 128, 72}}));
   check(!provider.bind(StreamType::Type111,13,3,64,64));
   check(provider.bind(StreamType::Type111,13,3,128,72));
+  check(provider.enable_stream(StreamType::Type111, 42, 3));
   auto old_format = unit(StreamType::Type111,13,3); old_format.width=64; old_format.height=64;
   check(provider.enqueue(std::move(old_format)) == AuthorizedMediaProvider::Result::Invalid);
   check(provider.enqueue(unit(StreamType::Type111,12,2)) == AuthorizedMediaProvider::Result::Stale);
@@ -101,6 +223,7 @@ int main() {
   receiver.close_stream(StreamType::Type111);
   check(receiver.setup(42, {{StreamType::Type111, 14, false, 192, 108}}));
   check(provider.bind(StreamType::Type111,14,4,192,108));
+  check(provider.enable_stream(StreamType::Type111, 42, 4));
   check(provider.pending()==3); // Rebinding one stream never drops primary ownership.
   for (int i=0;i<3;++i) check(provider.drain_one()==AuthorizedMediaProvider::Result::Accepted);
   auto after_second_restart=unit(StreamType::Type111,14,4);
@@ -127,6 +250,7 @@ int main() {
   for (int i=0;i<2;++i) check(provider.drain_one()==AuthorizedMediaProvider::Result::Accepted);
   check(receiver.setup(42,{{StreamType::Type111,15,false,192,108}}));
   check(provider.bind(StreamType::Type111,15,5,192,108));
+  check(provider.enable_stream(StreamType::Type111, 42, 5));
   auto rebound_secondary=unit(StreamType::Type111,15,5);
   rebound_secondary.width=192; rebound_secondary.height=108;
   check(provider.enqueue(std::move(rebound_secondary))==AuthorizedMediaProvider::Result::Accepted);
