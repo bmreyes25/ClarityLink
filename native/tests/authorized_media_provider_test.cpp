@@ -192,6 +192,10 @@ int main() {
   check(provider.enqueue(unit(StreamType::Type110, 10, 1)) == AuthorizedMediaProvider::Result::Backpressure);
   for (int i = 0; i < 8; ++i) check(provider.drain_one() == AuthorizedMediaProvider::Result::Accepted);
   check(a->inputs == 8 && provider.retained_bytes() == 0);
+  auto changed_primary_config = unit(StreamType::Type110, 10, 1);
+  changed_primary_config.codec_configuration = {0,0,0,1,0x68};
+  check(provider.enqueue(std::move(changed_primary_config)) ==
+        AuthorizedMediaProvider::Result::Invalid);
   b->fail = true;
   check(provider.enqueue(unit(StreamType::Type111, 11, 1)) == AuthorizedMediaProvider::Result::Accepted);
   check(provider.drain_one() == AuthorizedMediaProvider::Result::Failed);
@@ -204,6 +208,13 @@ int main() {
   check(provider.enqueue(std::move(delayed)) == AuthorizedMediaProvider::Result::Stale);
   check(provider.enqueue(unit(StreamType::Type111,12,2)) == AuthorizedMediaProvider::Result::Accepted);
   check(provider.drain_one() == AuthorizedMediaProvider::Result::Accepted);
+  auto changed_secondary_config = unit(StreamType::Type111,12,2);
+  changed_secondary_config.codec_configuration = {0,0,0,1,0x68};
+  check(provider.enqueue(std::move(changed_secondary_config)) ==
+        AuthorizedMediaProvider::Result::Invalid);
+  check(receiver.resources().streams == 1 &&
+        receiver.admitted_stream(StreamType::Type110, 10, 42) &&
+        !receiver.admitted_stream(StreamType::Type111, 12, 42));
   // A controlled receiver teardown/re-SETUP is the only path that can change
   // the negotiated format; old dimensions and stream generations stay stale.
   receiver.close_stream(StreamType::Type111);

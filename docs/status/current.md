@@ -1,12 +1,12 @@
-# Current status — 2026-12-06
+# Current status — 2026-12-08
 
-This is the authoritative current project status. The [master roadmap](../roadmap/claritylink-master-plan.md) holds project milestones; [next action](next-action.md) holds the immediate Campaign 53 work order.
+This is the authoritative current project status. The [master roadmap](../roadmap/claritylink-master-plan.md) holds project milestones; [next action](next-action.md) holds the immediate Campaign 54 work order.
 
 ## Project state
 
 ClarityLink targets a 2018 Honda Clarity. The objective is to preserve factory Type110 CarPlay on the center display while the original JMCS session supports a legitimate, independent Type111 navigation video stream for the instrument cluster. The Android path is the existing media provider, ReceiverGeneration, JNI, NVIDIA MediaCodec, and TextureView, followed by a Clusters-inspired independent Android window. Campaign 47 used Presentation only as its synthetic lab host; it is not the required final host.
 
-Canonical main is `37c43aff9af8dc6c687aff17758774eb1e33bbd2`. PR [#210](https://github.com/bmreyes25/ClarityLink/pull/210) is open and holds the published integration candidate. Its exact current head, checks, and review state are on the PR; the candidate is not merged, so its code and these instructions must not be described as present on main until GitHub confirms the merge.
+Canonical main is `37c43aff9af8dc6c687aff17758774eb1e33bbd2`. PR [#210](https://github.com/bmreyes25/ClarityLink/pull/210) is open and holds the reviewed-base integration candidate. PR [#213](https://github.com/bmreyes25/ClarityLink/pull/213) stacks Campaign 53 recovery and Campaign 54 work on that exact branch. Neither candidate is merged; their implementation and checks are not present on main until GitHub confirms integration.
 
 ## What the evidence establishes
 
@@ -42,4 +42,4 @@ The retained API 17/ARMv7 toolchain and earlier synthetic runtime evidence remai
 - `safeForHonda() == false`.
 - No software license has been selected.
 
-The next campaign is **CL-T111-DIRECT-INTEGRATION-53**, building the Clusters-inspired independent Android window and modernizing original-JMCS secondary-display support while preserving Type110. It uses [`alexpotv/Clusters` at pinned commit `2b9844e4c174df281de99e8e084ae7ee52ad1f61`](https://github.com/alexpotv/Clusters/tree/2b9844e4c174df281de99e8e084ae7ee52ad1f61) as a comparative Honda display reference, not proof of Clarity compatibility. The owner-reported Civic rendering/telemetry distinction is documented as unverified in [next action](next-action.md). See [active blockers](blockers.md), [integration readiness](integration-readiness.md), and the [evidence ledger](evidence-ledger.md).
+The active campaign is **CL-T111-JMCS-INTEGRATION-54**. The published recovery restored the complete 14-commit Campaign 53 history on PR #213; its USB bundle remains available as a verified recovery copy. Campaign 54 has normalized the hash-matched JMCS socket-write outcomes and pinned provider codec configuration to the stream binding. The actual JMCS completion observer, configuration delivery to the correct decoder, genuine iPhone media, and Honda output remain unestablished. It uses [`alexpotv/Clusters` at pinned commit `2b9844e4c174df281de99e8e084ae7ee52ad1f61`](https://github.com/alexpotv/Clusters/tree/2b9844e4c174df281de99e8e084ae7ee52ad1f61) as a comparative Honda display reference, not proof of Clarity compatibility. See [next action](next-action.md), [active blockers](blockers.md), [integration readiness](integration-readiness.md), and the [evidence ledger](evidence-ledger.md).

@@ -52,7 +52,16 @@ class AuthorizedMediaProvider final {
 #endif
 
  private:
-  struct Binding { uint16_t id = 0; uint64_t generation = 0; uint32_t width = 0, height = 0; bool ended = false; bool media_enabled = false; };
+  struct Binding {
+    uint16_t id = 0;
+    uint64_t generation = 0;
+    uint32_t width = 0, height = 0;
+    bool ended = false;
+    bool media_enabled = false;
+    // The first admitted unit pins the stream's codec configuration. Later
+    // units must carry the same configuration until this binding is retired.
+    std::vector<uint8_t> codec_configuration;
+  };
   Binding& binding(StreamType type) noexcept;
   ReceiverGeneration& receiver_;
   mutable std::mutex mutex_;

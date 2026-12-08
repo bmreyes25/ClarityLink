@@ -56,7 +56,7 @@ bool AuthorizedMediaProvider::bind(StreamType type, uint16_t id, uint64_t stream
     }
   }
   b = {id, stream_generation, width, height, false,
-       type == StreamType::Type110};
+       type == StreamType::Type110, {}};
   return true;
 }
 
@@ -79,7 +79,7 @@ AuthorizedMediaProvider::Result AuthorizedMediaProvider::enqueue(Unit unit) {
   std::lock_guard<std::mutex> lock(mutex_);
   if (closed_ || !authorized_) return Result::Unauthorized;
   if (unit.type != StreamType::Type110 && unit.type != StreamType::Type111) return Result::Invalid;
-  const Binding& b = binding(unit.type);
+  Binding& b = binding(unit.type);
   if (!b.media_enabled || unit.session_id != session_id_ || unit.session_generation != generation_ ||
       unit.stream_generation != b.generation || unit.connection_id != b.id || !b.id || b.ended)
     return Result::Stale;
@@ -91,12 +91,38 @@ AuthorizedMediaProvider::Result AuthorizedMediaProvider::enqueue(Unit unit) {
     return Result::Invalid;
   if (b.width != unit.width || b.height != unit.height)
     return Result::Invalid;
+  const bool first_configuration = b.codec_configuration.empty();
+  if (!first_configuration && b.codec_configuration != unit.codec_configuration) {
+    if (unit.type == StreamType::Type111) {
+      // A same-generation parameter-set change has no established decoder
+      // reconfiguration contract. Retire only the secondary stream rather
+      // than let mismatched bytes reach its existing decoder.
+      b.ended = true;
+      b.media_enabled = false;
+      for (auto it = queue_.begin(); it != queue_.end();) {
+        if (it->type == unit.type && it->connection_id == unit.connection_id &&
+            it->stream_generation == unit.stream_generation) {
+          retained_bytes_ -= it->access_unit.size() + it->codec_configuration.size();
+          it = queue_.erase(it);
+        } else {
+          ++it;
+        }
+      }
+      receiver_.close_stream(unit.type);
+    }
+    return Result::Invalid;
+  }
   if (unit.type == StreamType::Type111 &&
       (queue_.size() >= kMaxQueue - kPrimaryQueueReserve ||
        retained_bytes_ > kMaxRetained - kPrimaryByteReserve ||
        size > kMaxRetained - kPrimaryByteReserve - retained_bytes_))
     return Result::Backpressure;
   if (queue_.size() >= kMaxQueue || size > kMaxRetained - retained_bytes_) return Result::Backpressure;
+  if (first_configuration) {
+    // Configuration becomes owned by this exact stream tuple only after
+    // all admission and bounded-capacity checks have succeeded.
+    b.codec_configuration = unit.codec_configuration;
+  }
   retained_bytes_ += size;
   queue_.push_back(std::move(unit));
   return Result::Accepted;
@@ -120,7 +146,7 @@ AuthorizedMediaProvider::Result AuthorizedMediaProvider::drain_one() {
   packet.push_back(static_cast<uint8_t>(b.id >> 8)); packet.push_back(static_cast<uint8_t>(b.id));
   const uint32_t n = static_cast<uint32_t>(size);
   for (int i = 24; i >= 0; i -= 8) packet.push_back(static_cast<uint8_t>(n >> i));
-  packet.insert(packet.end(), unit.codec_configuration.begin(), unit.codec_configuration.end());
+  packet.insert(packet.end(), b.codec_configuration.begin(), b.codec_configuration.end());
   packet.insert(packet.end(), unit.access_unit.begin(), unit.access_unit.end());
   if (receiver_.ingest(generation_, b.id, packet, unit.presentation_time)) return Result::Accepted;
   if (unit.type == StreamType::Type111) {
@@ -174,6 +200,7 @@ bool AuthorizedMediaProvider::close_stream(StreamType type, uint64_t stream_gene
   b.id = 0;
   b.width = 0;
   b.height = 0;
+  b.codec_configuration.clear();
   b.ended = true;
   b.media_enabled = false;
   return true;
