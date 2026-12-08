@@ -29,7 +29,8 @@ public final class NativeBridge {
             byte[] packet, long presentationTimeUs);
     /** Runs an owned access unit through the bounded provider handoff in explicit lab mode. */
     public static native boolean nativeTestProviderIngestAt(long receiverHandle, long generation,
-            byte[] packet, long presentationTimeUs, int width, int height, long streamGeneration);
+            byte[] codecConfiguration, byte[] packet, long presentationTimeUs,
+            int width, int height, long streamGeneration);
     public static native boolean nativeTestProviderEnd(long receiverHandle, int stream,
             long streamGeneration, long presentationTimeUs);
     /** Synchronously retires the synthetic Type111 binding before its Surface is released. */

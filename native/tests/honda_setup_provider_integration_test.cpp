@@ -31,6 +31,10 @@ class TestDecoder final : public EncodedVideoDecoder {
  public:
   explicit TestDecoder(std::shared_ptr<DecoderProbe> probe)
       : probe_(std::move(probe)) {}
+  bool configure_stream(const std::vector<uint8_t>& config, uint32_t width,
+                        uint32_t height, uint64_t stream_generation) noexcept override {
+    return !config.empty() && width > 0 && height > 0 && stream_generation > 0;
+  }
   int decode(const std::vector<uint8_t>&, uint64_t, uint64_t) noexcept override {
     ++probe_->decode_count;
     return 1;

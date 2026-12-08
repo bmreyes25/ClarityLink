@@ -10,12 +10,31 @@
 using namespace claritylink;
 namespace {
 #define check(ok) do { if (!(ok)) throw std::runtime_error("provider assertion failed line " + std::to_string(__LINE__)); } while (0)
-struct Probe { int inputs = 0; int closed = 0; bool fail = false; std::vector<uint64_t> timestamps; };
+struct Probe {
+  int inputs = 0;
+  int closed = 0;
+  int configurations = 0;
+  bool fail = false;
+  uint32_t width = 0, height = 0;
+  uint64_t stream_generation = 0;
+  std::vector<uint8_t> codec_configuration;
+  std::vector<uint8_t> last_access_unit;
+  std::vector<uint64_t> timestamps;
+};
 class Decoder final : public EncodedVideoDecoder {
  public:
   explicit Decoder(std::shared_ptr<Probe> p) : probe(std::move(p)) {}
+  bool configure_stream(const std::vector<uint8_t>& config, uint32_t w,
+                        uint32_t h, uint64_t stream_generation) noexcept override {
+    if (config.empty() || !w || !h || !stream_generation) return false;
+    ++probe->configurations; probe->codec_configuration = config;
+    probe->width = w; probe->height = h;
+    probe->stream_generation = stream_generation;
+    return true;
+  }
   int decode(const std::vector<uint8_t>& bytes, uint64_t, uint64_t timestamp) noexcept override {
     ++probe->inputs;
+    probe->last_access_unit = bytes;
     probe->timestamps.push_back(timestamp);
     return probe->fail || bytes.empty() ? -1 : 1;
   }
@@ -82,7 +101,13 @@ void reproduce_type111_saturation(bool byte_limit) {
         AuthorizedMediaProvider::Result::Accepted);
   check(provider.pending() == 1);
   check(provider.drain_one() == AuthorizedMediaProvider::Result::Accepted);
-  check(primary->inputs == 1 && secondary->inputs == 1);
+  check(primary->inputs == 1 && secondary->inputs == 1 &&
+        primary->configurations == 1 && secondary->configurations == 2 &&
+        primary->codec_configuration == unit(StreamType::Type110, 10, 1).codec_configuration &&
+        primary->last_access_unit == unit(StreamType::Type110, 10, 1).access_unit &&
+        primary->width == 32 && primary->height == 32 &&
+        secondary->stream_generation == 2 && secondary->width == 64 &&
+        secondary->height == 64);
   check(receiver.admitted_stream(StreamType::Type110, 10, 42) &&
         receiver.admitted_stream(StreamType::Type111, 12, 42));
   provider.close();

@@ -119,8 +119,19 @@ AuthorizedMediaProvider::Result AuthorizedMediaProvider::enqueue(Unit unit) {
     return Result::Backpressure;
   if (queue_.size() >= kMaxQueue || size > kMaxRetained - retained_bytes_) return Result::Backpressure;
   if (first_configuration) {
-    // Configuration becomes owned by this exact stream tuple only after
-    // all admission and bounded-capacity checks have succeeded.
+    // Deliver receiver-owned parameter sets to this exact decoder before any
+    // access unit is queued. This is the seam the JMCS Type-1 callback must
+    // eventually populate; JNI currently supplies lab-only configuration.
+    if (!receiver_.configure_stream(unit.type, unit.connection_id,
+            unit.session_generation, unit.stream_generation, unit.width,
+            unit.height, unit.codec_configuration)) {
+      if (unit.type == StreamType::Type111) {
+        b.ended = true;
+        b.media_enabled = false;
+        receiver_.close_stream(unit.type);
+      }
+      return Result::Failed;
+    }
     b.codec_configuration = unit.codec_configuration;
   }
   retained_bytes_ += size;
@@ -139,14 +150,13 @@ AuthorizedMediaProvider::Result AuthorizedMediaProvider::drain_one() {
     return Result::Stale;
   if (!receiver_.admitted_stream(unit.type, b.id, generation_)) return Result::Stale;
   std::vector<uint8_t> packet;
-  const size_t size = unit.codec_configuration.size() + unit.access_unit.size();
+  const size_t size = unit.access_unit.size();
   packet.reserve(15 + size);
   append_u64(packet, generation_);
   packet.push_back(static_cast<uint8_t>(unit.type));
   packet.push_back(static_cast<uint8_t>(b.id >> 8)); packet.push_back(static_cast<uint8_t>(b.id));
   const uint32_t n = static_cast<uint32_t>(size);
   for (int i = 24; i >= 0; i -= 8) packet.push_back(static_cast<uint8_t>(n >> i));
-  packet.insert(packet.end(), b.codec_configuration.begin(), b.codec_configuration.end());
   packet.insert(packet.end(), unit.access_unit.begin(), unit.access_unit.end());
   if (receiver_.ingest(generation_, b.id, packet, unit.presentation_time)) return Result::Accepted;
   if (unit.type == StreamType::Type111) {

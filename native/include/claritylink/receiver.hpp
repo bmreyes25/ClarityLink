@@ -41,6 +41,11 @@ class FrameSink {
 class EncodedVideoDecoder {
  public:
   virtual ~EncodedVideoDecoder() = default;
+  // Supplies the stream's owned Annex-B SPS/PPS before its first access unit.
+  // A decoder instance belongs to one receiver stream; later changes require
+  // a replacement stream instance and a higher stream_generation.
+  virtual bool configure_stream(const std::vector<uint8_t>&,
+                                uint32_t, uint32_t, uint64_t) noexcept { return false; }
   virtual int decode(const std::vector<uint8_t>& access_unit,
                      uint64_t generation, uint64_t timestamp) noexcept = 0;
   virtual int signal_end_of_stream(uint64_t generation,
@@ -168,6 +173,10 @@ class ReceiverGeneration final {
   bool admitted_stream_format(StreamType type, uint16_t connection_id,
                               uint64_t generation, uint32_t& width,
                               uint32_t& height) const;
+  bool configure_stream(StreamType type, uint16_t connection_id,
+                        uint64_t session_generation, uint64_t stream_generation,
+                        uint32_t width, uint32_t height,
+                        const std::vector<uint8_t>& codec_configuration);
   ResourceCounts resources() const;
   uint64_t generation() const { return generation_; }
   std::vector<std::string> events() const;

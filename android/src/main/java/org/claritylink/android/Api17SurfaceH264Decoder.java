@@ -19,6 +19,7 @@ public final class Api17SurfaceH264Decoder {
     private ByteBuffer[] inputBuffers;
     private Surface surface;
     private long generation;
+    private long streamGeneration;
     private int width;
     private int height;
     private byte[] codecConfig;
@@ -123,6 +124,32 @@ public final class Api17SurfaceH264Decoder {
         if (newGeneration <= generation) throw new DecodeException("non_monotonic_decoder_generation");
         releaseCodec();
         configure(newWidth, newHeight, newSurface, newGeneration, newCodecConfig);
+    }
+
+    /**
+     * Replaces factory seed configuration with the configuration owned by the
+     * admitted receiver stream. This is allowed before the first access unit
+     * only; a later stream must receive a distinct decoder instance.
+     */
+    public synchronized boolean configureStream(int newWidth, int newHeight,
+            byte[] newCodecConfig, long newStreamGeneration) {
+        ensureOpen();
+        if (newWidth != width || newHeight != height || newStreamGeneration <= 0 ||
+                !validCodecConfig(newCodecConfig)) return false;
+        if (streamGeneration == newStreamGeneration)
+            return Arrays.equals(codecConfig, newCodecConfig);
+        if (streamGeneration != 0 || inputAccessUnits != 0 || outputFrames != 0 ||
+                lastQueuedPresentationTimeUs >= 0) return false;
+        Surface ownedSurface = surface;
+        long ownedGeneration = generation;
+        releaseCodec();
+        try {
+            configure(newWidth, newHeight, ownedSurface, ownedGeneration, newCodecConfig);
+            streamGeneration = newStreamGeneration;
+            return true;
+        } catch (DecodeException failure) {
+            return false;
+        }
     }
 
     public synchronized void close() {
