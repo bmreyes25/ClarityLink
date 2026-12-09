@@ -110,7 +110,7 @@ def run(root: Path, branch: str | None = None, pr: int | None = None,
               "unpushed_commit_count": 0, "uncommitted_source_count": 0, "pr": None}
     if pr:
         gh = subprocess.run(["gh", "pr", "view", str(pr), "-R", REPO, "--json",
-                             "url,headRefName,headRefOid,baseRefName,state,isCrossRepository,mergedAt,mergeCommit"],
+                             "url,headRefName,headRefOid,baseRefName,baseRefOid,state,isCrossRepository,mergedAt,mergeCommit"],
                             text=True, capture_output=True, timeout=timeout)
         if gh.returncode:
             output["result"] = "NO_REMOTE_BRANCH"

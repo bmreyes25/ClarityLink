@@ -290,6 +290,30 @@ def active_task_reservation(root: Path) -> dict | None:
     return state
 
 
+def verify_task_start_checkpoint(root: Path, reservation: dict, scope: list[str]) -> None:
+    start = reservation.get("starting_sha")
+    head = git(root, "rev-parse", "HEAD")
+    if head == start:
+        return
+    if not isinstance(start, str) or not re.fullmatch(r"[0-9a-fA-F]{40}", start):
+        raise Failure("active task has an invalid starting checkpoint")
+    ancestor = subprocess.run(["git", "-C", str(root), "merge-base", "--is-ancestor", start, head],
+                              text=True, capture_output=True, timeout=10)
+    if ancestor.returncode:
+        raise Failure("active task starting checkpoint is not an ancestor of the published branch head")
+    commits = git(root, "rev-list", "--reverse", f"{start}..{head}").splitlines()
+    if not commits:
+        raise Failure("active task checkpoint range is empty despite a different HEAD")
+    changed: set[str] = set()
+    for commit in commits:
+        paths = git(root, "diff-tree", "--root", "--no-commit-id", "--name-only", "-r", "-m", commit)
+        changed.update(paths.splitlines())
+    outside = sorted(changed - set(scope))
+    if outside:
+        raise Failure("published commits since task start changed paths outside the reserved scope: "
+                       + ", ".join(outside))
+
+
 def publish(args: argparse.Namespace) -> dict:
     root = Path(git(args.repo, "rev-parse", "--show-toplevel")).resolve()
     if git(root, "remote", "get-url", "origin") not in (REMOTE, "git@github.com:bmreyes25/ClarityLink.git", "ssh://git@github.com/bmreyes25/ClarityLink.git"):
@@ -310,8 +334,7 @@ def publish(args: argparse.Namespace) -> dict:
             raise Failure("active task reservation identity differs from this publication")
         if set(scope) != set(reservation.get("scope", [])):
             raise Failure("publication files must exactly match the active task reservation")
-        if reservation.get("starting_sha") != git(root, "rev-parse", "HEAD"):
-            raise Failure("active task starting checkpoint differs from HEAD; refusing publication")
+        verify_task_start_checkpoint(root, reservation, scope)
         recorded_base_sha = reservation.get("base_sha")
         if recorded_base_sha:
             if expected_base_sha is not None and expected_base_sha != recorded_base_sha:

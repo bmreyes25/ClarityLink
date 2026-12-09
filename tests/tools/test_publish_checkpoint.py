@@ -255,6 +255,34 @@ class PublishScopeTests(unittest.TestCase):
         with patch.object(publisher.subprocess, "run", return_value=response):
             self.assertEqual(publisher.active_task_reservation(Path("/synthetic/repo")), state)
 
+    def test_published_descendant_is_allowed_when_commits_stay_in_reserved_scope(self):
+        root = Path("/synthetic/repo")
+        reservation = {"starting_sha": "a" * 40}
+        ancestor = subprocess.CompletedProcess([], 0, "", "")
+        with patch.object(publisher, "git", side_effect=["b" * 40, "commit-a\ncommit-b\n",
+                                                            "tools/a.py\n", "tools/a.py\n"]), \
+             patch.object(publisher.subprocess, "run", return_value=ancestor):
+            publisher.verify_task_start_checkpoint(root, reservation, ["tools/a.py"])
+
+    def test_published_descendant_rejects_commits_outside_reserved_scope(self):
+        root = Path("/synthetic/repo")
+        reservation = {"starting_sha": "a" * 40}
+        ancestor = subprocess.CompletedProcess([], 0, "", "")
+        with patch.object(publisher, "git", side_effect=["b" * 40, "commit-a\n", "other.py\n"]), \
+             patch.object(publisher.subprocess, "run", return_value=ancestor):
+            with self.assertRaisesRegex(publisher.Failure, "outside the reserved scope"):
+                publisher.verify_task_start_checkpoint(root, reservation, ["tools/a.py"])
+
+    def test_published_descendant_rejects_out_of_scope_change_later_reverted(self):
+        root = Path("/synthetic/repo")
+        reservation = {"starting_sha": "a" * 40}
+        ancestor = subprocess.CompletedProcess([], 0, "", "")
+        with patch.object(publisher, "git", side_effect=["b" * 40, "commit-a\ncommit-b\n",
+                                                            "other.py\n", "other.py\n"]), \
+             patch.object(publisher.subprocess, "run", return_value=ancestor):
+            with self.assertRaisesRegex(publisher.Failure, "outside the reserved scope"):
+                publisher.verify_task_start_checkpoint(root, reservation, ["tools/a.py"])
+
     def test_pr_checkpoint_retries_stale_head_after_push(self):
         import json
         expected = {"headRefName": "feature/synthetic", "headRefOid": "abc123",
@@ -534,6 +562,19 @@ class VerifyResultTests(unittest.TestCase):
             result = verifier.run(self.root, pr=7, expected_base_sha="b" * 40)
         self.assertEqual(result["result"], "REMOTE_SHA_MISMATCH")
         self.assertIn("base SHA", result["reason"])
+
+    def test_pr_verifier_requests_the_base_ref_oid(self):
+        payload = {"url": "https://github.com/bmreyes25/ClarityLink/pull/7",
+                   "headRefName": "feature/synthetic", "headRefOid": "abc123",
+                   "baseRefName": "main", "baseRefOid": "b" * 40,
+                   "state": "OPEN", "isCrossRepository": False}
+        response = subprocess.CompletedProcess([], 0, json.dumps(payload), "")
+        with patch.object(verifier, "git", side_effect=self.git_result), \
+             patch.object(verifier.subprocess, "run", return_value=response) as run:
+            result = verifier.run(self.root, pr=7, expected_base_sha="b" * 40)
+        self.assertEqual(result["result"], "REMOTE_VERIFIED")
+        args = run.call_args.args[0]
+        self.assertIn("baseRefOid", args[args.index("--json") + 1])
 
     def merged_git_result(self, root, *args, **kwargs):
         if args and args[0] == "ls-remote" and args[-1] == "refs/heads/main":
