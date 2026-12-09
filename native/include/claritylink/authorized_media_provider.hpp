@@ -43,6 +43,10 @@ class AuthorizedMediaProvider final {
   // provider session. The stream generation is retained so a later binding
   // must advance monotonically.
   bool close_stream(StreamType type, uint64_t stream_generation);
+  // Parent-session teardown owns only the Type111 child here. A matching
+  // parent generation retires that child idempotently while preserving the
+  // provider and Type110; a stale parent generation has no effect.
+  bool withdraw_parent_type111(uint64_t parent_generation);
   void close() noexcept;
   size_t pending() const noexcept;
   size_t retained_bytes() const noexcept;
@@ -63,6 +67,8 @@ class AuthorizedMediaProvider final {
     std::vector<uint8_t> codec_configuration;
   };
   Binding& binding(StreamType type) noexcept;
+  bool close_stream_locked(StreamType type, uint64_t stream_generation,
+                           bool idempotent);
   ReceiverGeneration& receiver_;
   mutable std::mutex mutex_;
   uint64_t session_id_;

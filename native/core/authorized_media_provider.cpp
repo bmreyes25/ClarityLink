@@ -192,8 +192,21 @@ bool AuthorizedMediaProvider::close_stream(StreamType type, uint64_t stream_gene
   std::lock_guard<std::mutex> lock(mutex_);
   if (closed_ || !authorized_ ||
       (type != StreamType::Type110 && type != StreamType::Type111)) return false;
+  return close_stream_locked(type, stream_generation, false);
+}
+
+bool AuthorizedMediaProvider::withdraw_parent_type111(uint64_t parent_generation) {
+  std::lock_guard<std::mutex> lock(mutex_);
+  if (parent_generation == 0 || parent_generation != generation_) return false;
+  if (closed_) return false;
+  return close_stream_locked(StreamType::Type111, secondary_.generation, true);
+}
+
+bool AuthorizedMediaProvider::close_stream_locked(StreamType type,
+    uint64_t stream_generation, bool idempotent) {
   Binding& b = binding(type);
-  if (!b.id || b.generation != stream_generation) return false;
+  if (b.generation != stream_generation) return false;
+  if (!b.id) return idempotent && (b.generation == 0 || b.ended);
 
   // Stop queue ownership before asking ReceiverGeneration to destroy the
   // decoder. This call is synchronous: the caller may release its borrowed

@@ -2,7 +2,7 @@
 
 This is the authoritative milestone sequence. Statuses reflect verified project
 state and existing GitHub issues; no dates or completion percentages are
-inferred. The immediate Campaign 53 work order remains in
+inferred. The immediate Campaign 54 work order remains in
 [next action](../status/next-action.md). Historical CL-MASTER-01 material is
 retained below for provenance and is not an active task list.
 
@@ -12,15 +12,17 @@ retained below for provenance and is not an active task list.
    The existing provider, ReceiverGeneration, JNI, MediaCodec, and TextureView
    path has been exercised with synthetic media (PR #204). Genuine JMCS
    Type111 admission is not established.
-2. **Clusters-inspired independent Android display host — Ready.**
-   Adapt relevant alexpotv/Clusters display-host code with attribution and
-   integrate it with the existing TextureView path (issue
-   [#62](https://github.com/bmreyes25/ClarityLink/issues/62)). Android
-   Presentation remains a lab option, not a required final host.
-3. **Original JMCS secondary-display modernization — Ready.**
-   Establish a source-backed capability extension while preserving factory
-   Type110 and its teardown path (issue
-   [#60](https://github.com/bmreyes25/ClarityLink/issues/60)).
+2. **Clusters-inspired independent Android display host — In Progress.**
+   The independent window host reuses the existing TextureView output path in
+   PR [#213](https://github.com/bmreyes25/ClarityLink/pull/213), stacked on the
+   integration branch. Its current safety policy still rejects Honda
+   admission; Presentation remains a lab option, not the required final host.
+3. **Original JMCS secondary-display modernization — In Progress.**
+   Campaign 54 is advancing the source-backed Type111 boundary while
+   preserving factory Type110 (issue
+   [#60](https://github.com/bmreyes25/ClarityLink/issues/60)). Provider-side
+   parent-generation teardown is now represented and tested in the offline
+   composition. The JMCS binding remains synthetic and production-disabled.
 4. **Genuine Type111 media delivery — Blocked.**
    The original JMCS same-session admission, authentication, and media contract
    remain unverified (issue
@@ -28,8 +30,9 @@ retained below for provenance and is not an active task list.
    independent offline implementation while that evidence is unavailable.
 5. **Complete receiver-to-renderer integration — In Review.**
    PR [#210](https://github.com/bmreyes25/ClarityLink/pull/210) is open and
-   awaits independent review. Read the PR for exact-head checks. Synthetic
-   media is not genuine end-to-end delivery.
+   awaits independent review; PR #213 carries the continuing integration
+   work. Read each PR for exact-head checks. Synthetic media is not genuine
+   end-to-end delivery.
 6. **Physical Honda integration, warning preservation, and restoration — Deferred and gated.**
    No vehicle operation is authorized. Revisit only after technical and
    qualified safety review, exact owner approval, warning-priority evidence,

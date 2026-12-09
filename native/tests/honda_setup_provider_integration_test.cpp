@@ -269,9 +269,10 @@ struct BridgeFixture {
                                          uint64_t parent_generation) {
     auto* self = static_cast<BridgeFixture*>(context);
     if (!self || parent_generation != self->parent_generation) return -1;
-    if (!self->child_bound) return 0;
-    return withdraw_type111(context, parent_generation,
-                            self->stream_generation);
+    ++self->child_withdraw_calls;
+    const bool closed = self->provider.withdraw_parent_type111(parent_generation);
+    if (closed) self->child_bound = false;
+    return closed ? 0 : -1;
   }
 };
 
@@ -343,8 +344,13 @@ void run_composed_lifecycle() {
         AuthorizedMediaProvider::Result::Accepted);
   CHECK(provider.drain_one() == AuthorizedMediaProvider::Result::Accepted);
   CHECK(secondary_probe->decode_count == 1);
-  CHECK(cl_native_setup_withdraw_type111(&fixture.bindings.type111_ops, 42, 2) != 0);
+  CHECK(!provider.withdraw_parent_type111(41));
   CHECK(receiver.admitted_stream(StreamType::Type111, 12, 42));
+  CHECK(provider.withdraw_parent_type111(42));
+  CHECK(receiver.admitted_stream(StreamType::Type110, 10, 42));
+  CHECK(!receiver.admitted_stream(StreamType::Type111, 12, 42));
+  CHECK(provider.withdraw_parent_type111(42));
+  CHECK(cl_native_setup_withdraw_type111(&fixture.bindings.type111_ops, 42, 2) != 0);
   CHECK(provider.pending() == 0);
 
   CHECK(cl_honda_setup_bridge_parent_ended(&parent_result) ==
@@ -403,6 +409,7 @@ void run_composed_lifecycle() {
   provider.close();
   receiver.close();
   CHECK(!provider.active());
+  CHECK(!provider.withdraw_parent_type111(42));
   CHECK(provider.pending() == 0);
   CHECK(receiver.resources().streams == 0);
   CHECK(receiver.state() == SessionState::Closed);
