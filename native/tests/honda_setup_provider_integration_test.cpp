@@ -390,6 +390,15 @@ void run_composed_lifecycle() {
         AuthorizedMediaProvider::Result::Accepted);
   CHECK(provider.drain_one() == AuthorizedMediaProvider::Result::Accepted);
   CHECK(secondary_probe->decode_count == 2);
+  auto pending_primary = media_unit(StreamType::Type110, 10, 1);
+  auto pending_secondary = media_unit(StreamType::Type111, 14, 5);
+  pending_primary.presentation_time = 200;
+  pending_secondary.presentation_time = 200;
+  CHECK(provider.enqueue(std::move(pending_primary)) ==
+        AuthorizedMediaProvider::Result::Accepted);
+  CHECK(provider.enqueue(std::move(pending_secondary)) ==
+        AuthorizedMediaProvider::Result::Accepted);
+  CHECK(provider.pending() == 2);
   const int32_t withdrawals_before_parent_end = fixture.child_withdraw_calls;
   CHECK(cl_honda_setup_bridge_parent_ended(&replacement_result) ==
         CL_HONDA_BRIDGE_PARENT_ENDED);
@@ -397,6 +406,11 @@ void run_composed_lifecycle() {
   CHECK(receiver.resources().streams == 1);
   CHECK(receiver.admitted_stream(StreamType::Type110, 10, 42));
   CHECK(!receiver.admitted_stream(StreamType::Type111, 14, 42));
+  CHECK(provider.pending() == 1);
+  CHECK(provider.drain_one() == AuthorizedMediaProvider::Result::Accepted);
+  CHECK(provider.pending() == 0);
+  CHECK(primary_probe->decode_count == 2);
+  CHECK(secondary_probe->decode_count == 2);
   CHECK(cl_honda_setup_bridge_parent_ended(&replacement_result) ==
         CL_HONDA_BRIDGE_PARENT_ENDED);
   CHECK(fixture.child_withdraw_calls == withdrawals_before_parent_end + 1);
