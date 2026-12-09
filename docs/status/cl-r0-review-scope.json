@@ -124,7 +124,7 @@
       },
       {
         "path": "tools/README.md",
-        "sha256": "942fa44196f5f15ce35d8faa4736143ec35f74af2599b9aa5326b4148c518d31"
+        "sha256": "71b76bad10f70b791373b5a774b8be30730e1f4d8405dd1b9509c2a6daad73d3"
       },
       {
         "path": "tools/api17_runner_guard.py",
@@ -476,5 +476,6 @@
   "schema_version": 2,
   "cl_t111_jmcs_integration_54_screenstream_lifecycle_note": "CL-T111-JMCS-INTEGRATION-54 (2026-12-08): refreshed the exact-content SHA-256 for docs/status/current.md after recording the bounded ARMv7/Bionic JMCS constructor and proxy callback experiments. Integrity only; historical review ranges, review_status, and approval_claimed remain unchanged.",
   "cl_t111_jmcs_integration_54_screenstream_result_precision_note": "CL-T111-JMCS-INTEGRATION-54 (2026-12-08): refreshed docs/status/current.md exact-content SHA-256 while clarifying that the offline ScreenStreamCreate result -6735 was observed in a sessionless guest, but its precise internal failure precondition was not isolated. Integrity only; no historical review or approval status changed.",
-  "cl_t111_jmcs_integration_54_parent_withdrawal_integrity_note": "CL-T111-JMCS-INTEGRATION-54 (2026-12-08): refreshed the docs/status/current.md exact-content SHA-256 after recording the generation-checked Type111-only parent withdrawal increment and its verification. Integrity refresh only; historical review ranges, review_status, and approval_claimed remain unchanged."
+  "cl_t111_jmcs_integration_54_parent_withdrawal_integrity_note": "CL-T111-JMCS-INTEGRATION-54 (2026-12-08): refreshed the docs/status/current.md exact-content SHA-256 after recording the generation-checked Type111-only parent withdrawal increment and its verification. Integrity refresh only; historical review ranges, review_status, and approval_claimed remain unchanged.",
+  "cl_task_guard_continuation_54_scope_refresh_note": "CL-TASK-GUARD-CONTINUATION-54 (2026-12-09): refreshed the tools/README.md exact-content SHA-256 after documenting the published-PR continuation transaction, reservation identity, and integration-base pin. This is an integrity refresh only; it does not extend historical CL-R0 review or claim independent CL-R0 approval. Historical review ranges, review_status, and approval_claimed remain unchanged."
 }
