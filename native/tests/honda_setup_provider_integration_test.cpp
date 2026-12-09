@@ -346,19 +346,11 @@ void run_composed_lifecycle() {
   CHECK(secondary_probe->decode_count == 1);
   CHECK(!provider.withdraw_parent_type111(41));
   CHECK(receiver.admitted_stream(StreamType::Type111, 12, 42));
-  CHECK(provider.withdraw_parent_type111(42));
-  CHECK(receiver.admitted_stream(StreamType::Type110, 10, 42));
-  CHECK(!receiver.admitted_stream(StreamType::Type111, 12, 42));
-  CHECK(provider.withdraw_parent_type111(42));
   CHECK(cl_native_setup_withdraw_type111(&fixture.bindings.type111_ops, 42, 2) != 0);
-  CHECK(provider.pending() == 0);
-
-  CHECK(cl_honda_setup_bridge_parent_ended(&parent_result) ==
-        CL_HONDA_BRIDGE_PARENT_ENDED);
-  CHECK(provider.pending() == 0);
-  CHECK(receiver.resources().streams == 1);
+  CHECK(cl_native_setup_withdraw_type111(&fixture.bindings.type111_ops, 42, 3) == 0);
   CHECK(receiver.admitted_stream(StreamType::Type110, 10, 42));
   CHECK(!receiver.admitted_stream(StreamType::Type111, 12, 42));
+  CHECK(provider.pending() == 0);
 
   // An uncertain write withdraws only the staged child. A late success for
   // that result must not enable a later stream generation on the same parent.
@@ -398,11 +390,17 @@ void run_composed_lifecycle() {
         AuthorizedMediaProvider::Result::Accepted);
   CHECK(provider.drain_one() == AuthorizedMediaProvider::Result::Accepted);
   CHECK(secondary_probe->decode_count == 2);
+  const int32_t withdrawals_before_parent_end = fixture.child_withdraw_calls;
   CHECK(cl_honda_setup_bridge_parent_ended(&replacement_result) ==
         CL_HONDA_BRIDGE_PARENT_ENDED);
+  CHECK(fixture.child_withdraw_calls == withdrawals_before_parent_end + 1);
   CHECK(receiver.resources().streams == 1);
   CHECK(receiver.admitted_stream(StreamType::Type110, 10, 42));
   CHECK(!receiver.admitted_stream(StreamType::Type111, 14, 42));
+  CHECK(cl_honda_setup_bridge_parent_ended(&replacement_result) ==
+        CL_HONDA_BRIDGE_PARENT_ENDED);
+  CHECK(fixture.child_withdraw_calls == withdrawals_before_parent_end + 1);
+  CHECK(provider.withdraw_parent_type111(42));
 
   // The outer parent-session owner closes the provider and receiver after the
   // bridge has withdrawn its Type111 child.
