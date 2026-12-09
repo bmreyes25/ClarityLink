@@ -84,7 +84,7 @@
       },
       {
         "path": "docs/status/current.md",
-        "sha256": "68dcf94a699b89fc838c7188de32197204857cd44066db728521b24056d55aef"
+        "sha256": "513ba16712d5ebb1d47996b3a05cabffd242bf66087658a4c199d69872d073fc"
       },
       {
         "path": "docs/status/milestones.json",
@@ -473,5 +473,6 @@
     "cl_t111_jmcs_integration_54_status_integrity_note": "CL-T111-JMCS-INTEGRATION-54 (2026-12-08): refreshed the exact-content SHA-256 for docs/status/current.md after recording the Campaign 54 receiver-to-decoder configuration handoff and its remaining original JMCS-to-provider boundary. Integrity only; historical review ranges, review_status, and approval_claimed remain unchanged.",
     "cl_t111_jmcs_integration_54_callback_audit_note": "CL-T111-JMCS-INTEGRATION-54 (2026-12-08): refreshed the exact-content SHA-256 for docs/status/current.md after recording the recovered ScreenStream callback types and the remaining internal secondary-stream creation boundary. Integrity only; historical review ranges, review_status, and approval_claimed remain unchanged."
   },
-  "schema_version": 2
+  "schema_version": 2,
+  "cl_t111_jmcs_integration_54_screenstream_lifecycle_note": "CL-T111-JMCS-INTEGRATION-54 (2026-12-08): refreshed the exact-content SHA-256 for docs/status/current.md after recording the bounded ARMv7/Bionic JMCS constructor and proxy callback experiments. Integrity only; historical review ranges, review_status, and approval_claimed remain unchanged."
 }
