@@ -84,7 +84,7 @@
       },
       {
         "path": "docs/status/current.md",
-        "sha256": "513ba16712d5ebb1d47996b3a05cabffd242bf66087658a4c199d69872d073fc"
+        "sha256": "c14e1f06bbd6ba036cee2877823170b70ad8fa029edea98995d562bc30275140"
       },
       {
         "path": "docs/status/milestones.json",
@@ -474,5 +474,6 @@
     "cl_t111_jmcs_integration_54_callback_audit_note": "CL-T111-JMCS-INTEGRATION-54 (2026-12-08): refreshed the exact-content SHA-256 for docs/status/current.md after recording the recovered ScreenStream callback types and the remaining internal secondary-stream creation boundary. Integrity only; historical review ranges, review_status, and approval_claimed remain unchanged."
   },
   "schema_version": 2,
-  "cl_t111_jmcs_integration_54_screenstream_lifecycle_note": "CL-T111-JMCS-INTEGRATION-54 (2026-12-08): refreshed the exact-content SHA-256 for docs/status/current.md after recording the bounded ARMv7/Bionic JMCS constructor and proxy callback experiments. Integrity only; historical review ranges, review_status, and approval_claimed remain unchanged."
+  "cl_t111_jmcs_integration_54_screenstream_lifecycle_note": "CL-T111-JMCS-INTEGRATION-54 (2026-12-08): refreshed the exact-content SHA-256 for docs/status/current.md after recording the bounded ARMv7/Bionic JMCS constructor and proxy callback experiments. Integrity only; historical review ranges, review_status, and approval_claimed remain unchanged.",
+  "cl_t111_jmcs_integration_54_screenstream_result_precision_note": "CL-T111-JMCS-INTEGRATION-54 (2026-12-08): refreshed docs/status/current.md exact-content SHA-256 while clarifying that the offline ScreenStreamCreate result -6735 was observed in a sessionless guest, but its precise internal failure precondition was not isolated. Integrity only; no historical review or approval status changed."
 }
