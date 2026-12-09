@@ -45,6 +45,21 @@ tools/publish_checkpoint.sh \
 
 Repeat `--file` for every intended path. The publisher never stages the whole repository. It requires a public-safety review attestation, rejects ignored paths, restricted path classes, binary artifacts, credential-like content, pre-staged unrelated files, and direct `main` publication. Shared status files require the designated maintenance-owner flag. A verified checkpoint needs a successful verification command. A public-safe `WIP_UNVERIFIED` checkpoint also needs notes of incomplete work and known failures, keeps its branch, and skips creating a new PR; do not publish restricted or uncertain material to this public repository.
 
+### Continue an existing published PR
+
+`begin` starts a new task branch exactly at its declared integration base. For a later scoped transaction on the same already-published PR branch, use `continue-pr` instead:
+
+```sh
+python3 tools/task_worktree_guard.py continue-pr \
+  --task CL-T111-JMCS-INTEGRATION-54 \
+  --pr 213 \
+  --file src/example.c --file tests/example_test.c
+```
+
+The guard derives the integration base from that PR and refuses a dirty worktree, a branch/PR head mismatch, a closed or cross-repository PR, a changed integration base, an invalid stacked base, or a base that is not an ancestor of the published head. It records the integration-base branch and SHA, the published checkpoint SHA, and the new transaction's `starting_sha`, then acquires the same explicit-path reservations and concurrency locks as `begin`. Do not pass `--base` to `continue-pr`.
+
+Publish the reserved scope with `tools/publish_checkpoint.sh`, passing the same original `--base`, the existing `--pr`, and only the reserved `--file` paths. The publisher reads the active reservation, requires its exact task, branch, base, starting checkpoint, and file scope, then pins the recorded base SHA before staging and after publication. `--expected-base-sha <base_sha from continue-pr>` may also be passed as an explicit assertion. Finish with `tools/task_worktree_guard.py finish --pr <number>`; it verifies the live branch, exact PR base branch and SHA, and exact PR head before reservations are released.
+
 Run `python3 tools/verify_remote_publication.py` to compare local `HEAD` with the live remote branch. Run `python3 tools/check_source_discovery.py` to find source-like files hidden by ignore rules; classify each result manually.
 
 `.codex/hooks.json` configures bounded, read-only `SessionStart` and `Stop` audits. Codex Desktop must load the actual repository root as the project and the user must review/trust these project hooks before they run. The Stop hook can request one continuation but never commits or pushes. Hooks do not protect against crashes or power loss.

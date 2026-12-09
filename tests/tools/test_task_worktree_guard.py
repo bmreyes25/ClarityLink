@@ -162,7 +162,8 @@ class ScopeReservationTests(unittest.TestCase):
             manifest = root / "task.json"
             manifest.write_text("{}\n")
             data = {"task_id": "stage-a", "branch": "codex/stage-a",
-                    "base": "codex/stage-a", "starting_sha": "abc123",
+                    "base": "codex/cycle12", "base_sha": "base123",
+                    "starting_sha": "abc123",
                     "worktree": str(root), "files": ["tools/a.py"]}
             responses = [
                 subprocess.CompletedProcess([], 0, "", ""),  # ref format
@@ -179,23 +180,38 @@ class ScopeReservationTests(unittest.TestCase):
             with patch.object(guard, "manifest_transaction", return_value=nullcontext()), \
                  patch.object(guard, "manifest", return_value=(manifest, root / "locks", data)), \
                  patch.object(guard, "changed_paths", return_value={"tools/a.py"}), \
-                 patch.object(guard, "git", side_effect=["abc123", ""]) as git, \
+                 patch.object(guard, "git", side_effect=["abc123", "", "base123"]) as git, \
                  patch.object(guard.subprocess, "run", side_effect=responses) as run, \
                  patch.object(guard, "atomic_manifest_write", side_effect=lambda _path, value: captured.update(value)):
                 result = guard.bind_pull_request(root, 140, "codex/cycle12")
             self.assertEqual(result["base"], "codex/cycle12")
+            self.assertEqual(result["base_sha"], "base123")
             self.assertEqual(result["pull_request"], 140)
             self.assertEqual(captured["starting_sha"], "abc123")
             self.assertEqual(run.call_args_list[2].args[0][0:4],
                              ["gh", "pr", "view", "140"])
             git.assert_any_call(root, "fetch", "--quiet", "origin", "codex/cycle12")
 
+    def test_bind_pr_cannot_change_the_task_integration_base(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            data = {"task_id": "stage-a", "branch": "codex/stage-a",
+                    "base": "codex/cycle12", "base_sha": "base123",
+                    "starting_sha": "abc123", "worktree": str(root),
+                    "files": ["tools/a.py"]}
+            with patch.object(guard, "manifest_transaction", return_value=nullcontext()), \
+                 patch.object(guard, "manifest", return_value=(root / "task.json", root / "locks", data)), \
+                 patch.object(guard, "changed_paths", return_value={"tools/a.py"}), \
+                 patch.object(guard, "git", return_value="abc123"):
+                with self.assertRaisesRegex(guard.GuardError, "differs from the integration base"):
+                    guard.bind_pull_request(root, 140, "main")
+
     def test_bind_pr_rejects_a_base_that_is_not_an_open_pr_head(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             manifest = root / "task.json"
             data = {"task_id": "stage-a", "branch": "codex/stage-a",
-                    "base": "codex/stage-a", "starting_sha": "abc123",
+                    "base": "codex/cycle12", "starting_sha": "abc123",
                     "worktree": str(root), "files": []}
             responses = [
                 subprocess.CompletedProcess([], 0, "", ""),
@@ -219,7 +235,8 @@ class ScopeReservationTests(unittest.TestCase):
             root = Path(directory)
             manifest = root / "task.json"
             manifest.write_text("{}\n")
-            data = {"task_id": "stage-a", "branch": "codex/stage-a", "base": "codex/cycle12", "files": []}
+            data = {"task_id": "stage-a", "branch": "codex/stage-a", "base": "codex/cycle12",
+                    "starting_sha": "b" * 40, "files": []}
             response = subprocess.CompletedProcess([], 0,
                 json.dumps({"result": "REMOTE_VERIFIED", "head": "abc123", "pr": {"url": "https://github.com/bmreyes25/ClarityLink/pull/140"}}), "")
             with patch.object(guard, "manifest_transaction", return_value=nullcontext()), \
@@ -229,8 +246,14 @@ class ScopeReservationTests(unittest.TestCase):
                  patch.object(guard, "release_reservations"):
                 result = guard.finish(root, 140, "codex/cycle12")
             self.assertEqual(result["result"], "TASK_COMPLETE")
-            self.assertIn("--base", run.call_args.args[0])
-            self.assertEqual(run.call_args.args[0][-1], "codex/cycle12")
+            command = run.call_args.args[0]
+            self.assertEqual(command[command.index("--base") + 1], "codex/cycle12")
+            self.assertEqual(command[command.index("--expected-base-sha") + 1], "b" * 40)
+
+    def test_continuation_does_not_infer_a_missing_integration_base_sha(self):
+        self.assertIsNone(guard.task_base_sha({
+            "transaction_kind": "continuation", "starting_sha": "c" * 40,
+        }))
 
     def test_finish_rejects_a_base_that_differs_from_task_manifest(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -315,7 +338,7 @@ class ScopeReservationTests(unittest.TestCase):
             root = Path(directory)
             manifest = root / "task.json"
             locks = root / "locks"
-            with patch.object(guard, "git", return_value=str(root)), \
+            with patch.object(guard, "git", side_effect=[str(root), str(root), "abc123"]), \
                  patch.object(guard, "canonical_origin"), \
                  patch.object(guard, "branch_and_owner", return_value="codex/task"), \
                  patch.object(guard, "porcelain", return_value=[]), \
@@ -324,6 +347,8 @@ class ScopeReservationTests(unittest.TestCase):
                  patch.object(guard, "validate_paths", return_value=["src/owned.py"]):
                 data = guard.begin(root, "task-42", ["src/owned.py"])
             self.assertEqual(data["starting_sha"], "abc123")
+            self.assertEqual(data["base_sha"], "abc123")
+            self.assertEqual(data["transaction_kind"], "initial")
             self.assertEqual(data["files"], ["src/owned.py"])
             self.assertEqual(json.loads(manifest.read_text())["task_id"], "task-42")
             self.assertEqual(len([path for path in locks.iterdir() if not path.name.startswith(".")]), 1)
@@ -333,7 +358,7 @@ class ScopeReservationTests(unittest.TestCase):
             root = Path(directory)
             manifest = root / "task.json"
             locks = root / "locks"
-            with patch.object(guard, "git", return_value=str(root)), \
+            with patch.object(guard, "git", side_effect=[str(root), str(root), "abc123"]), \
                  patch.object(guard, "canonical_origin"), \
                  patch.object(guard, "branch_and_owner", return_value="codex/task"), \
                  patch.object(guard, "porcelain", return_value=[]), \
@@ -343,6 +368,101 @@ class ScopeReservationTests(unittest.TestCase):
                 data = guard.begin(root, "task-43", ["src/owned.py"], "codex/cycle12")
             self.assertEqual(data["base"], "codex/cycle12")
             preflight.assert_called_once_with(root.resolve(), "codex/cycle12")
+
+    def test_continue_pr_records_integration_base_and_published_checkpoint(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            manifest = root / "task.json"
+            locks = root / "locks"
+            published = "c" * 40
+            base_sha = "b" * 40
+            readiness = {"base": "codex/campaign-base", "base_sha": base_sha,
+                         "starting_sha": published,
+                         "published_checkpoint_sha": published, "pull_request": 213}
+            with patch.object(guard, "published_pr_preflight", return_value=readiness) as preflight, \
+                 patch.object(guard, "git", side_effect=[str(root), published]), \
+                 patch.object(guard, "branch_and_owner", return_value="codex/campaign"), \
+                 patch.object(guard, "porcelain", return_value=[]), \
+                 patch.object(guard, "layout", return_value=(manifest, locks)), \
+                 patch.object(guard, "validate_paths", return_value=["src/owned.c"]):
+                data = guard.continue_published_pr(root, "campaign-next", ["src/owned.c"], 213)
+            self.assertEqual(data["base"], "codex/campaign-base")
+            self.assertEqual(data["base_sha"], base_sha)
+            self.assertEqual(data["published_checkpoint_sha"], published)
+            self.assertEqual(data["starting_sha"], published)
+            self.assertEqual(data["pull_request"], 213)
+            self.assertEqual(data["transaction_kind"], "continuation")
+            self.assertEqual(json.loads(manifest.read_text())["starting_sha"], published)
+            self.assertEqual(len([path for path in locks.iterdir() if not path.name.startswith(".")]), 1)
+            preflight.assert_called_once_with(root, 213)
+
+    def test_published_pr_preflight_verifies_exact_remote_head_and_original_base(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            branch = "codex/campaign"
+            base = "codex/campaign-base"
+            head_sha = "c" * 40
+            base_sha = "b" * 40
+
+            def fake_git(_root, *args, **_kwargs):
+                if args == ("rev-parse", "--show-toplevel"):
+                    return str(root)
+                if args == ("remote", "get-url", "origin"):
+                    return "https://github.com/bmreyes25/ClarityLink.git"
+                if args == ("branch", "--show-current"):
+                    return branch
+                if args == ("worktree", "list", "--porcelain"):
+                    return f"worktree {root}\nbranch refs/heads/{branch}\n"
+                if args == ("status", "--porcelain=v2", "--untracked-files=all"):
+                    return ""
+                if args == ("rev-parse", "HEAD"):
+                    return head_sha
+                if args == ("fetch", "--quiet", "origin", base):
+                    return ""
+                if args == ("rev-parse", f"refs/remotes/origin/{base}"):
+                    return base_sha
+                raise AssertionError(args)
+
+            def fake_guard_run(command, **_kwargs):
+                if command[:4] == ["git", "-C", str(root), "ls-remote"]:
+                    return subprocess.CompletedProcess(command, 0,
+                        f"{head_sha}\trefs/heads/{branch}\n", "")
+                if command[:4] == ["gh", "pr", "view", "213"]:
+                    return subprocess.CompletedProcess(command, 0, json.dumps({
+                        "headRefName": branch, "headRefOid": head_sha,
+                        "baseRefName": base, "baseRefOid": base_sha,
+                        "state": "OPEN", "isCrossRepository": False}), "")
+                if command[:4] == ["gh", "pr", "list", "-R"]:
+                    return subprocess.CompletedProcess(command, 0, json.dumps([{
+                        "headRefName": base, "headRefOid": base_sha,
+                        "isCrossRepository": False}]), "")
+                if command[:5] == ["git", "-C", str(root), "merge-base", "--is-ancestor"]:
+                    return subprocess.CompletedProcess(command, 0, "", "")
+                raise AssertionError(command)
+
+            with patch.object(guard, "git", side_effect=fake_git), \
+                 patch.object(guard, "guard_run", side_effect=fake_guard_run):
+                readiness = guard.published_pr_preflight(root, 213)
+            self.assertEqual(readiness["base"], base)
+            self.assertEqual(readiness["base_sha"], base_sha)
+            self.assertEqual(readiness["published_checkpoint_sha"], head_sha)
+            self.assertEqual(readiness["starting_sha"], head_sha)
+            self.assertEqual(readiness["pull_request"], 213)
+
+    def test_published_pr_preflight_rejects_a_stale_remote_head(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            branch = "codex/campaign"
+            responses = [
+                subprocess.CompletedProcess([], 0, f"{'d' * 40}\trefs/heads/{branch}\n", "")
+            ]
+            with patch.object(guard, "git", side_effect=[str(root), "c" * 40]), \
+                 patch.object(guard, "canonical_origin"), \
+                 patch.object(guard, "branch_and_owner", return_value=branch), \
+                 patch.object(guard, "porcelain", return_value=[]), \
+                 patch.object(guard, "guard_run", side_effect=responses):
+                with self.assertRaisesRegex(guard.GuardError, "HEAD to equal the live published branch"):
+                    guard.published_pr_preflight(root, 213)
 
     def test_publication_preflight_rejects_historical_head_before_reservation(self):
         with tempfile.TemporaryDirectory() as directory:
