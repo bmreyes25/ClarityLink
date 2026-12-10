@@ -84,7 +84,7 @@
       },
       {
         "path": "docs/status/current.md",
-        "sha256": "547a88c37ed157cc68e9142d7ca640ca3aee0268781e8de2a82c13725db7373c"
+        "sha256": "412f09cebb9352fd18f784c2ff3040098c00c0439ebd2626094d6cf437503fa9"
       },
       {
         "path": "docs/status/milestones.json",
@@ -482,5 +482,6 @@
   "cl_task_guard_continuation_54_scope_refresh_note": "CL-TASK-GUARD-CONTINUATION-54 (2026-12-09): refreshed the tools/README.md exact-content SHA-256 after documenting the published-PR continuation transaction, reservation identity, and integration-base pin. This is an integrity refresh only; it does not extend historical CL-R0 review or claim independent CL-R0 approval. Historical review ranges, review_status, and approval_claimed remain unchanged.",
   "cl_t111_jmcs_setup_54_integrity_note": "CL-T111-JMCS-SETUP-54 (2026-12-09): refreshed only the current_content_integrity SHA-256 for docs/status/current.md after recording the SETUP dispatcher harness correction and its Unicorn initialization limitation. The historical review pin remains unchanged. This does not extend historical review or claim independent CL-R0 approval.",
   "cl_t111_jmcs_transport_54_integrity_note": "CL-T111-JMCS-TRANSPORT-54 (2026-12-09): refreshed only the current_content_integrity SHA-256 for docs/status/current.md after recording the project-owned generation-keyed transport adapter and its synthetic HondaSetupBridge verification. The historical CL-R0 review hashes, ranges, review status, and approval claim remain unchanged; this integrity refresh is not an independent CL-R0 approval.",
-  "cl_t111_jmcs_transport_54_02_integrity_note": "CL-T111-JMCS-TRANSPORT-54-02: refreshed the current status digest for the transport portability correction and future decoder verification requirements. Historical review and approval records remain unchanged."
+  "cl_t111_jmcs_transport_54_02_integrity_note": "CL-T111-JMCS-TRANSPORT-54-02: refreshed the current status digest for the transport portability correction and future decoder verification requirements. Historical review and approval records remain unchanged.",
+  "cl_t111_jmcs_advertise_54_02_integrity_note": "Refreshed the mutable status digest for the receiver-built server-info experiment and the sequential Campaign 54 work order. Historical review records are unchanged."
 }

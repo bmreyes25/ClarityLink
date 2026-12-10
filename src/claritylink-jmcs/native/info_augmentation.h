@@ -103,12 +103,12 @@ CLInfoAugmentResult cl_info_create_type111_candidate(
     const CLDisplayProfile *profile, CLCFMutableDictionaryRef *out_descriptor);
 
 /* Creates a separate array that retains each original descriptor plus the
- * candidate. Requires explicit accepted altScreen state and the synthetic-only
- * policy. The factory array and descriptors remain untouched and available
- * for serialization fallback. The caller owns the returned array. Production
- * CFArrayAppendValue has no status return; its adapter reports success after
- * the call and cannot recover from process-level OOM. The input must remain
- * immutable throughout this call. */
+ * candidate. Requires a nonempty factory array, explicit accepted altScreen
+ * state, and the synthetic-only policy. The factory array and descriptors
+ * remain untouched and available for serialization fallback. The caller owns
+ * the returned array. Production CFArrayAppendValue has no status return;
+ * its adapter reports success after the call and cannot recover from
+ * process-level OOM. The input must remain immutable throughout this call. */
 CLInfoAugmentResult cl_info_create_augmented_displays(
     const CLCFAPI *api, CLCFTypeRef factory_displays,
     const CLDisplayProfile *profile, void **out_augmented_displays);

@@ -50,7 +50,8 @@ static void release_if(const CLCFAPI *api, CLCFTypeRef value) {
 
 static CLInfoAugmentResult create_candidate(
     const CLCFAPI *api, CLCFTypeRef existing_displays,
-    const CLDisplayProfile *profile, CLCFIndex *out_count,
+    const CLDisplayProfile *profile, CLCFIndex minimum_display_count,
+    CLCFIndex *out_count,
     CLCFMutableDictionaryRef *out_descriptor) {
     static const char type_key_text[] = "type";
     static const char uuid_key_text[] = "uuid";
@@ -75,7 +76,7 @@ static CLInfoAugmentResult create_candidate(
     if (!api->is_array(existing_displays))
         return CL_INFO_AUGMENT_INVALID_ARGUMENT;
     count = api->array_get_count(existing_displays);
-    if (count < 0 || count > CL_INFO_MAX_EXISTING_DISPLAYS)
+    if (count < minimum_display_count || count > CL_INFO_MAX_EXISTING_DISPLAYS)
         return CL_INFO_AUGMENT_INVALID_ARGUMENT;
     if (!has_uuid_shape(profile->uuid)) return CL_INFO_AUGMENT_INVALID_UUID;
 
@@ -151,7 +152,7 @@ static CLInfoAugmentResult create_candidate(
 CLInfoAugmentResult cl_info_create_type111_candidate(
     const CLCFAPI *api, CLCFTypeRef existing_displays,
     const CLDisplayProfile *profile, CLCFMutableDictionaryRef *out_descriptor) {
-    return create_candidate(api, existing_displays, profile, 0, out_descriptor);
+    return create_candidate(api, existing_displays, profile, 0, 0, out_descriptor);
 }
 
 CLInfoAugmentResult cl_info_create_augmented_displays(
@@ -174,7 +175,7 @@ CLInfoAugmentResult cl_info_create_augmented_displays(
         !out_augmented_displays || !api->array_callbacks_are_verified_retaining ||
         !api->array_callbacks_are_verified_retaining(profile->array_callbacks))
         return CL_INFO_AUGMENT_INVALID_ARGUMENT;
-    result = create_candidate(api, factory_displays, profile, &count, &candidate);
+    result = create_candidate(api, factory_displays, profile, 1, &count, &candidate);
     if (result != CL_INFO_AUGMENT_OK) return result;
     augmented = api->array_create_mutable(count + 1,
                                           profile->array_callbacks);

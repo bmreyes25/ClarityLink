@@ -298,6 +298,38 @@ int main(void) {
            receiver_displays);
     profile.capability_state = CL_INFO_CAPABILITY_ALT_SCREEN_ACCEPTED;
 
+    {
+        CFMutableDictionaryRef no_primary = CFDictionaryCreateMutable(
+            kCFAllocatorDefault, 0, &kCFTypeDictionaryKeyCallBacks,
+            &kCFTypeDictionaryValueCallBacks);
+        CFMutableArrayRef empty_displays = CFArrayCreateMutable(
+            kCFAllocatorDefault, 0, &kCFTypeArrayCallBacks);
+        assert(no_primary && empty_displays);
+        CFDictionarySetValue(no_primary, CFSTR("other"), CFSTR("unchanged"));
+        created_before = api_created; released_before = api_released;
+        status = cl_info_augment_server_info(&api, no_primary, &profile);
+        assert(status == CL_INFO_AUGMENT_INVALID_ARGUMENT);
+        assert(!CFDictionaryGetValue(no_primary, CFSTR("displays")));
+        assert_api_balanced(created_before, released_before);
+
+        status = cl_info_create_augmented_displays(
+            &api, empty_displays, &profile, &failed_augmented);
+        assert(status == CL_INFO_AUGMENT_INVALID_ARGUMENT && !failed_augmented);
+        assert(api_created == created_before + 1);
+
+        CFDictionarySetValue(no_primary, CFSTR("displays"), empty_displays);
+        status = cl_info_augment_server_info(&api, no_primary, &profile);
+        assert(status == CL_INFO_AUGMENT_INVALID_ARGUMENT);
+        assert(CFDictionaryGetValue(no_primary, CFSTR("displays")) == empty_displays);
+        assert(CFArrayGetCount(empty_displays) == 0);
+        assert(CFDictionaryGetCount(no_primary) == 2);
+        assert(CFEqual(CFDictionaryGetValue(no_primary, CFSTR("other")),
+                       CFSTR("unchanged")));
+        assert_api_balanced(created_before, released_before);
+        CFRelease(empty_displays);
+        CFRelease(no_primary);
+    }
+
     created_before = api_created; released_before = api_released;
     status = cl_info_augment_server_info(&api, server_info, &profile);
     assert(status == CL_INFO_AUGMENT_OK);

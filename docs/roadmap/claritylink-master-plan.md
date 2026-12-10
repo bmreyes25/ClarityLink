@@ -18,25 +18,19 @@ retained below for provenance and is not an active task list.
    integration branch. Its current safety policy still rejects Honda
    admission; Presentation remains a lab option, not the required final host.
 3. **Original JMCS secondary-display modernization — In Progress.**
-   Campaign 54 preserves factory Type110. Iteration 0.0.1.1 added a disabled
-   target-CFLite helper for a separate candidate descriptor; the actual JMCS
-   primary callback and receiver serializer ran in the offline API17/ARMv7
-   lab, but the top-level server-info object was laboratory-created. Iteration
-   0.0.2.0 gates C advertisement on explicit accepted `altScreen` state while
-   leaving that state caller-supplied and synthetic. An authenticated `/info`
-   session path, Honda feature-state owner, and genuine phone acceptance remain
-   unverified (issue [#60](https://github.com/bmreyes25/ClarityLink/issues/60)).
-   Version 0.0.4.1 adds a generation-keyed transport owner connected to the
-   project SETUP/bridge delivery lifecycle in an offline harness. Honda
-   authority, peer security, wire-field compatibility, media framing, and
-   provider handoff remain unestablished; 0.0.1.x, 0.0.2.x, and 0.0.3.x are
-   still partial. Provider-side parent-generation teardown is represented and
-   tested. Production activation remains disabled.
+   Campaign 54 is working on **0.0.1.x secondary-display advertisement**.
+   The stock server-info builder now executes in the offline ARMv7 guest.
+   Augmentation and target CFLite serialization pass with the genuine primary
+   descriptor supplied by the lab. The stock session-backed display producer
+   and authenticated `/info` path remain open (issue
+   [#60](https://github.com/bmreyes25/ClarityLink/issues/60)). The published
+   0.0.4.2 transport portability checkpoint remains verified. Capability, SETUP,
+   transport, security, and ingress work remain partial or deferred.
 4. **Genuine Type111 media delivery — Blocked.**
    The original JMCS same-session admission, authentication, and media contract
    remain unverified (issue
    [#59](https://github.com/bmreyes25/ClarityLink/issues/59)). Continue
-   independent offline implementation while that evidence is unavailable.
+   after the preceding receiver milestones meet their acceptance criteria.
 5. **Complete receiver-to-renderer integration — In Review.**
    PR [#210](https://github.com/bmreyes25/ClarityLink/pull/210) is open and
    awaits independent review; PR #213 carries the continuing integration
@@ -50,6 +44,17 @@ retained below for provenance and is not an active task list.
 7. **Final display sizing and optimization — Deferred.**
    Refine only after a compatible independent window and real media path are
    established.
+
+## Campaign 54 sequencing
+
+Complete the active milestone before advancing. If its receiver boundary
+cannot be exercised offline, keep that milestone open pending a project-owner
+decision. Sequence: **0.0.1.x** advertisement, **0.0.2.x** capability negotiation,
+**0.0.3.x** SETUP, **0.0.4.x** transport, **0.0.5.x** stream security, **0.0.6.x**
+receiver-owned media ingress, **0.0.7.x** receiver integration, **0.0.8.x**
+offline verification, **0.0.9.x** stabilization, and **0.1.0.0** offline release
+candidate. The decoder and display compatibility checks remain in the
+[next action](../status/next-action.md#later-decoder-and-display-gates).
 
 ## Historical CL-MASTER-01 — end-to-end Type111 Honda integration program
 
