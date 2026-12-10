@@ -15,8 +15,13 @@ HARNESS = ROOT / "tests/jmcs/native/honda_setup_transport_harness.c"
 
 
 def checked(command: list[str], timeout: int = 30) -> str:
-    result = subprocess.run(command, check=True, capture_output=True, text=True,
+    result = subprocess.run(command, check=False, capture_output=True, text=True,
                             timeout=timeout)
+    if result.returncode != 0:
+        pytest.fail(
+            f"command failed with exit status {result.returncode}: {command!r}\n"
+            f"stdout:\n{result.stdout}\nstderr:\n{result.stderr}"
+        )
     return result.stdout
 
 

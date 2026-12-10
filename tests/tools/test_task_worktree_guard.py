@@ -398,7 +398,7 @@ class ScopeReservationTests(unittest.TestCase):
 
     def test_published_pr_preflight_verifies_exact_remote_head_and_original_base(self):
         with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
+            root = Path(directory).resolve()
             branch = "codex/campaign"
             base = "codex/campaign-base"
             head_sha = "c" * 40
@@ -424,7 +424,8 @@ class ScopeReservationTests(unittest.TestCase):
                 raise AssertionError(args)
 
             def fake_guard_run(command, **_kwargs):
-                if command[:4] == ["git", "-C", str(root), "ls-remote"]:
+                if command == ["git", "-C", str(root), "ls-remote", "--heads", "origin",
+                               f"refs/heads/{branch}"]:
                     return subprocess.CompletedProcess(command, 0,
                         f"{head_sha}\trefs/heads/{branch}\n", "")
                 if command[:4] == ["gh", "pr", "view", "213"]:
