@@ -21,7 +21,8 @@ retained below for provenance and is not an active task list.
    Campaign 54 is working on **0.0.1.x secondary-display advertisement**.
    The stock server-info builder now executes in the offline ARMv7 guest.
    Augmentation and target CFLite serialization pass with the genuine primary
-   descriptor supplied by the lab. The stock session-backed display producer
+   descriptor supplied by the lab. The stock sessionless `/info` endpoint
+   returns a binary plist without `displays`. The session-backed display producer
    and authenticated `/info` path remain open (issue
    [#60](https://github.com/bmreyes25/ClarityLink/issues/60)). The published
    0.0.4.2 transport portability checkpoint remains verified. Capability, SETUP,
