@@ -55,6 +55,11 @@ typedef enum CLInfoAugmentPolicy {
     CL_INFO_AUGMENT_POLICY_SYNTHETIC_TYPE111 = 1
 } CLInfoAugmentPolicy;
 
+typedef enum CLInfoCapabilityState {
+    CL_INFO_CAPABILITY_UNNEGOTIATED = 0,
+    CL_INFO_CAPABILITY_ALT_SCREEN_ACCEPTED = 1
+} CLInfoCapabilityState;
+
 typedef struct CLDisplayProfile {
     const char *uuid;
     const void *dictionary_key_callbacks;
@@ -63,6 +68,9 @@ typedef struct CLDisplayProfile {
     /* Zero-initialized profiles are disabled. Synthetic Type111 work requires
      * an explicit policy value; no runtime-enabled policy is defined. */
     CLInfoAugmentPolicy augmentation_policy;
+    /* Server-info mutation is withheld unless the caller supplies accepted
+     * altScreen state. This is a testable input contract, not session proof. */
+    CLInfoCapabilityState capability_state;
 } CLDisplayProfile;
 
 #define CL_INFO_MAX_EXISTING_DISPLAYS 8L
@@ -75,7 +83,8 @@ typedef enum CLInfoAugmentResult {
     CL_INFO_AUGMENT_ALLOCATION_FAILED = 4,
     CL_INFO_AUGMENT_APPEND_FAILED = 5,
     CL_INFO_AUGMENT_DICTIONARY_FAILED = 6,
-    CL_INFO_AUGMENT_DISABLED = 7
+    CL_INFO_AUGMENT_DISABLED = 7,
+    CL_INFO_AUGMENT_CAPABILITY_NOT_ACCEPTED = 8
 } CLInfoAugmentResult;
 
 /* Creates an independent, caller-owned Type111 candidate dictionary.
@@ -94,7 +103,8 @@ CLInfoAugmentResult cl_info_create_type111_candidate(
     const CLDisplayProfile *profile, CLCFMutableDictionaryRef *out_descriptor);
 
 /* Creates a separate array that retains each original descriptor plus the
- * candidate. The factory array and descriptors remain untouched and available
+ * candidate. Requires explicit accepted altScreen state and the synthetic-only
+ * policy. The factory array and descriptors remain untouched and available
  * for serialization fallback. The caller owns the returned array. Production
  * CFArrayAppendValue has no status return; its adapter reports success after
  * the call and cannot recover from process-level OOM. The input must remain
@@ -105,7 +115,9 @@ CLInfoAugmentResult cl_info_create_augmented_displays(
 
 /* Replaces the mutable server-info dictionary's "displays" value with a
  * separately owned array containing every original descriptor plus one
- * candidate. The caller must establish that the server-info dictionary uses
+ * candidate. Requires explicit accepted altScreen state as well as the
+ * synthetic-only policy; this state is not Honda session authority. The
+ * caller must establish that the server-info dictionary uses
  * profile->dictionary callback tables; the replacement array uses
  * profile->array_callbacks. A retaining guard keeps the original array alive
  * through replacement verification and rollback. */

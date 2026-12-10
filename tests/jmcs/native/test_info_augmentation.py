@@ -47,6 +47,7 @@ def test_native_augmentation_host_corefoundation(tmp_path):
     )
     result = checked([str(binary)], timeout=10)
     assert "NATIVE_INFO_AUGMENT_HOST_CF_PASS" in result.stdout
+    assert "capability_gate=PASS" in result.stdout
     assert "target_runtime=NOT_RUN" in result.stdout
 
 

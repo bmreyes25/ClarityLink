@@ -34,6 +34,16 @@ static int api_is_complete(const CLCFAPI *api) {
            api->array_callbacks_are_verified_retaining && api->release;
 }
 
+static CLInfoAugmentResult require_accepted_alt_screen(
+    const CLDisplayProfile *profile) {
+    if (!profile) return CL_INFO_AUGMENT_INVALID_ARGUMENT;
+    if (profile->capability_state == CL_INFO_CAPABILITY_UNNEGOTIATED)
+        return CL_INFO_AUGMENT_CAPABILITY_NOT_ACCEPTED;
+    if (profile->capability_state != CL_INFO_CAPABILITY_ALT_SCREEN_ACCEPTED)
+        return CL_INFO_AUGMENT_INVALID_ARGUMENT;
+    return CL_INFO_AUGMENT_OK;
+}
+
 static void release_if(const CLCFAPI *api, CLCFTypeRef value) {
     if (value) api->release(value);
 }
@@ -158,6 +168,8 @@ CLInfoAugmentResult cl_info_create_augmented_displays(
     if (profile->augmentation_policy !=
             CL_INFO_AUGMENT_POLICY_SYNTHETIC_TYPE111)
         return CL_INFO_AUGMENT_INVALID_ARGUMENT;
+    result = require_accepted_alt_screen(profile);
+    if (result != CL_INFO_AUGMENT_OK) return result;
     if (!api || !factory_displays || !profile->array_callbacks ||
         !out_augmented_displays || !api->array_callbacks_are_verified_retaining ||
         !api->array_callbacks_are_verified_retaining(profile->array_callbacks))
@@ -205,6 +217,8 @@ CLInfoAugmentResult cl_info_augment_server_info(
     if (profile->augmentation_policy !=
             CL_INFO_AUGMENT_POLICY_SYNTHETIC_TYPE111)
         return CL_INFO_AUGMENT_INVALID_ARGUMENT;
+    result = require_accepted_alt_screen(profile);
+    if (result != CL_INFO_AUGMENT_OK) return result;
     if (!mutable_server_info || !api_is_complete(api) ||
         !api->is_dictionary(mutable_server_info) ||
         !profile->dictionary_key_callbacks ||

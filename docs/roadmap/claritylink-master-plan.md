@@ -18,14 +18,16 @@ retained below for provenance and is not an active task list.
    integration branch. Its current safety policy still rejects Honda
    admission; Presentation remains a lab option, not the required final host.
 3. **Original JMCS secondary-display modernization — In Progress.**
-   Campaign 54 preserves factory Type110 and has a disabled target-CFLite
-   helper for a separate candidate descriptor (issue
-   [#60](https://github.com/bmreyes25/ClarityLink/issues/60)). The actual JMCS
+   Campaign 54 preserves factory Type110. Iteration 0.0.1.1 added a disabled
+   target-CFLite helper for a separate candidate descriptor; the actual JMCS
    primary callback and receiver serializer ran in the offline API17/ARMv7
-   lab, but the top-level server-info object was laboratory-created; an
-   authenticated `/info` session path and genuine phone acceptance remain
-   unverified. Provider-side parent-generation teardown is represented and
-   tested. Production activation remains disabled.
+   lab, but the top-level server-info object was laboratory-created. Iteration
+   0.0.2.0 gates C advertisement on explicit accepted `altScreen` state while
+   leaving that state caller-supplied and synthetic. An authenticated `/info`
+   session path, Honda feature-state owner, and genuine phone acceptance remain
+   unverified (issue [#60](https://github.com/bmreyes25/ClarityLink/issues/60)).
+   Provider-side parent-generation teardown is represented and tested.
+   Production activation remains disabled.
 4. **Genuine Type111 media delivery — Blocked.**
    The original JMCS same-session admission, authentication, and media contract
    remain unverified (issue

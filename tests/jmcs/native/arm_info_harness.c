@@ -236,7 +236,8 @@ static const CLCFAPI api = {
 static int32_t run_append_success(void) {
     CLDisplayProfile profile = { candidate_uuid, (const void *)1,
                                  (const void *)1, (const void *)1,
-                                 CL_INFO_AUGMENT_POLICY_SYNTHETIC_TYPE111 };
+                                 CL_INFO_AUGMENT_POLICY_SYNTHETIC_TYPE111,
+                                 CL_INFO_CAPABILITY_ALT_SCREEN_ACCEPTED };
     CLInfoAugmentResult result;
     allocation_number = 0;
     fail_allocation_number = 0;
@@ -293,7 +294,8 @@ static int32_t run_append_success(void) {
 int32_t cl_native_info_test_entry(void) {
     CLDisplayProfile profile = { candidate_uuid, (const void *)1,
                                  (const void *)1, (const void *)1,
-                                 CL_INFO_AUGMENT_POLICY_SYNTHETIC_TYPE111 };
+                                 CL_INFO_AUGMENT_POLICY_SYNTHETIC_TYPE111,
+                                 CL_INFO_CAPABILITY_ALT_SCREEN_ACCEPTED };
     CLInfoAugmentResult result;
     int32_t failure_at;
     int32_t baseline_live;

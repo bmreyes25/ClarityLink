@@ -229,7 +229,8 @@ int main(void) {
     CLDisplayProfile profile = {
         candidate_uuid, &kCFTypeDictionaryKeyCallBacks,
         &kCFTypeDictionaryValueCallBacks, &kCFTypeArrayCallBacks,
-        CL_INFO_AUGMENT_POLICY_SYNTHETIC_TYPE111
+        CL_INFO_AUGMENT_POLICY_SYNTHETIC_TYPE111,
+        CL_INFO_CAPABILITY_UNNEGOTIATED
     };
     void *augmented = NULL, *failed_augmented = NULL;
     CLCFMutableDictionaryRef candidate = NULL;
@@ -274,6 +275,28 @@ int main(void) {
                                                &candidate);
     assert(status == CL_INFO_AUGMENT_INVALID_ARGUMENT && !candidate);
     profile.augmentation_policy = CL_INFO_AUGMENT_POLICY_SYNTHETIC_TYPE111;
+
+    created_before = api_created; released_before = api_released;
+    status = cl_info_create_augmented_displays(&api, displays, &profile,
+                                                &failed_augmented);
+    assert(status == CL_INFO_AUGMENT_CAPABILITY_NOT_ACCEPTED &&
+           !failed_augmented);
+    assert(CFArrayGetCount(displays) == 1);
+    assert_api_balanced(created_before, released_before);
+
+    status = cl_info_augment_server_info(&api, server_info, &profile);
+    assert(status == CL_INFO_AUGMENT_CAPABILITY_NOT_ACCEPTED);
+    assert(CFDictionaryGetValue(server_info, CFSTR("displays")) ==
+           receiver_displays);
+    assert(CFArrayGetCount(receiver_displays) == 1);
+    assert_api_balanced(created_before, released_before);
+
+    profile.capability_state = (CLInfoCapabilityState)2;
+    status = cl_info_augment_server_info(&api, server_info, &profile);
+    assert(status == CL_INFO_AUGMENT_INVALID_ARGUMENT);
+    assert(CFDictionaryGetValue(server_info, CFSTR("displays")) ==
+           receiver_displays);
+    profile.capability_state = CL_INFO_CAPABILITY_ALT_SCREEN_ACCEPTED;
 
     created_before = api_created; released_before = api_released;
     status = cl_info_augment_server_info(&api, server_info, &profile);
@@ -680,7 +703,7 @@ int main(void) {
     assert_api_balanced(api_start_created, api_start_released);
     assert(insertion_retains_children && dictionary_retention_observed &&
            array_retention_observed);
-    printf("NATIVE_INFO_AUGMENT_HOST_CF_PASS primary_preserved=PASS server_info_replacement=PASS binary_plist=PASS duplicate_casefold=PASS ownership_ledger=PASS failure_rollback=PASS target_runtime=NOT_RUN\n");
+    printf("NATIVE_INFO_AUGMENT_HOST_CF_PASS primary_preserved=PASS capability_gate=PASS server_info_replacement=PASS binary_plist=PASS duplicate_casefold=PASS ownership_ledger=PASS failure_rollback=PASS target_runtime=NOT_RUN\n");
     CFRelease(width);
     CFRelease(primary_identifier);
     CFRelease(factory_only);

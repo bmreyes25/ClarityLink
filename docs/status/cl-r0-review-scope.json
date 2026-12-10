@@ -84,7 +84,7 @@
       },
       {
         "path": "docs/status/current.md",
-        "sha256": "4c4dff9b4a8bb759005e550a4cf67950c9a479a1f5e8fee575c491964fa97fba"
+        "sha256": "252e0f9fa4bcef39b187929409eb3fe7a7db18119d38619faaa561c5f1fed29b"
       },
       {
         "path": "docs/status/milestones.json",
@@ -478,5 +478,6 @@
   "cl_t111_jmcs_integration_54_screenstream_result_precision_note": "CL-T111-JMCS-INTEGRATION-54 (2026-12-08): refreshed docs/status/current.md exact-content SHA-256 while clarifying that the offline ScreenStreamCreate result -6735 was observed in a sessionless guest, but its precise internal failure precondition was not isolated. Integrity only; no historical review or approval status changed.",
   "cl_t111_jmcs_integration_54_parent_withdrawal_integrity_note": "CL-T111-JMCS-INTEGRATION-54 (2026-12-08): refreshed the docs/status/current.md exact-content SHA-256 after recording the generation-checked Type111-only parent withdrawal increment and its verification. Integrity refresh only; historical review ranges, review_status, and approval_claimed remain unchanged.",
   "cl_t111_jmcs_advertisement_54_integrity_note": "CL-T111-JMCS-ADVERTISE-54 (2026-12-09): refreshed the docs/status/current.md exact-content SHA-256 after recording the target-CFLite advertisement experiment and its laboratory-wrapper/session limitations. Integrity only; historical review ranges, review_status, and approval_claimed remain unchanged.",
+  "cl_t111_jmcs_capability_54_integrity_note": "CL-T111-JMCS-CAPABILITY-54 (2026-12-09): refreshed the docs/status/current.md exact-content SHA-256 after recording the versioned advertisement correction and fail-closed native accepted-altScreen gate. Integrity only; historical review ranges, review_status, and approval_claimed remain unchanged.",
   "cl_task_guard_continuation_54_scope_refresh_note": "CL-TASK-GUARD-CONTINUATION-54 (2026-12-09): refreshed the tools/README.md exact-content SHA-256 after documenting the published-PR continuation transaction, reservation identity, and integration-base pin. This is an integrity refresh only; it does not extend historical CL-R0 review or claim independent CL-R0 approval. Historical review ranges, review_status, and approval_claimed remain unchanged."
 }
