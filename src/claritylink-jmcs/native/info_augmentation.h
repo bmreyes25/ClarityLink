@@ -103,6 +103,16 @@ CLInfoAugmentResult cl_info_create_augmented_displays(
     const CLCFAPI *api, CLCFTypeRef factory_displays,
     const CLDisplayProfile *profile, void **out_augmented_displays);
 
+/* Replaces the mutable server-info dictionary's "displays" value with a
+ * separately owned array containing every original descriptor plus one
+ * candidate. The caller must establish that the server-info dictionary uses
+ * profile->dictionary callback tables; the replacement array uses
+ * profile->array_callbacks. A retaining guard keeps the original array alive
+ * through replacement verification and rollback. */
+CLInfoAugmentResult cl_info_augment_server_info(
+    const CLCFAPI *api, CLCFTypeRef mutable_server_info,
+    const CLDisplayProfile *profile);
+
 #ifdef __cplusplus
 }
 #endif

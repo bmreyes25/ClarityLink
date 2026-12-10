@@ -16,6 +16,10 @@ static int array_append_calls;
 static int fail_array_append_at;
 static int callbacks_retain = 1;
 static int fail_negative_count;
+static int equal_calls;
+static int fail_equal_at;
+static int array_create_calls;
+static int fail_array_create_at;
 static int api_created;
 static int api_released;
 static int insertion_retains_children = 1;
@@ -40,7 +44,8 @@ static void set_value(CLCFMutableDictionaryRef dictionary,
     ++dictionary_set_calls;
     if (dictionary_set_calls == fail_dictionary_set_at) return;
     {
-        CFIndex before = CFGetRetainCount(value);
+        CFIndex before = CFGetTypeID(value) == CFDataGetTypeID()
+                             ? CFGetRetainCount(value) : LONG_MAX;
         CFDictionarySetValue((CFMutableDictionaryRef)dictionary, key, value);
         if (before != LONG_MAX) {
             if (CFGetRetainCount(value) <= before) insertion_retains_children = 0;
@@ -89,7 +94,9 @@ static CLCFTypeRef array_value(CLCFTypeRef array, CLCFIndex index) {
 
 static void *create_array(CLCFIndex capacity, const void *callbacks) {
     CFMutableArrayRef result;
-    if (fail_array_create) return NULL;
+    ++array_create_calls;
+    if (fail_array_create || array_create_calls == fail_array_create_at)
+        return NULL;
     result = CFArrayCreateMutable(kCFAllocatorDefault, capacity,
                                   (const CFArrayCallBacks *)callbacks);
     if (result) ++api_created;
@@ -100,7 +107,8 @@ static int append_value(void *array, CLCFTypeRef value) {
     ++array_append_calls;
     if (array_append_calls == fail_array_append_at) return 0;
     {
-        CFIndex before = CFGetRetainCount(value);
+        CFIndex before = CFGetTypeID(value) == CFDataGetTypeID()
+                             ? CFGetRetainCount(value) : LONG_MAX;
         CFArrayAppendValue((CFMutableArrayRef)array, value);
         if (before != LONG_MAX) {
             if (CFGetRetainCount(value) <= before) insertion_retains_children = 0;
@@ -139,6 +147,8 @@ static int is_type111(CLCFTypeRef value) {
 }
 
 static int values_equal(CLCFTypeRef left, CLCFTypeRef right) {
+    ++equal_calls;
+    if (fail_equal_at == equal_calls) return 0;
     return CFEqual(left, right) ? 1 : 0;
 }
 
@@ -194,6 +204,16 @@ int main(void) {
         &kCFTypeDictionaryValueCallBacks);
     CFMutableArrayRef displays = CFArrayCreateMutable(
         kCFAllocatorDefault, 0, &kCFTypeArrayCallBacks);
+    CFMutableArrayRef receiver_displays = CFArrayCreateMutable(
+        kCFAllocatorDefault, 0, &kCFTypeArrayCallBacks);
+    CFMutableDictionaryRef failed_server_info = CFDictionaryCreateMutable(
+        kCFAllocatorDefault, 0, &kCFTypeDictionaryKeyCallBacks,
+        &kCFTypeDictionaryValueCallBacks);
+    CFMutableArrayRef failed_displays = CFArrayCreateMutable(
+        kCFAllocatorDefault, 0, &kCFTypeArrayCallBacks);
+    CFMutableDictionaryRef server_info = CFDictionaryCreateMutable(
+        kCFAllocatorDefault, 0, &kCFTypeDictionaryKeyCallBacks,
+        &kCFTypeDictionaryValueCallBacks);
     CFMutableArrayRef factory_only = CFArrayCreateMutable(
         kCFAllocatorDefault, 0, &kCFTypeArrayCallBacks);
     CFStringRef uuid_key = CFSTR("uuid");
@@ -220,11 +240,17 @@ int main(void) {
     int status, i, created_before, released_before;
     int api_start_created, api_start_released;
 
-    assert(primary && displays && factory_only && primary_identifier && width);
+    assert(primary && displays && receiver_displays && failed_server_info &&
+           failed_displays && server_info && factory_only &&
+           primary_identifier && width);
     CFDictionarySetValue(primary, uuid_key, primary_identifier);
     CFDictionarySetValue(primary, pixels_key, width);
     CFArrayAppendValue(displays, primary);
+    CFArrayAppendValue(receiver_displays, primary);
+    CFArrayAppendValue(failed_displays, primary);
     CFArrayAppendValue(factory_only, primary);
+    CFDictionarySetValue(server_info, CFSTR("displays"), receiver_displays);
+    CFDictionarySetValue(failed_server_info, CFSTR("displays"), failed_displays);
     factory_before = serialize(displays);
     assert(factory_before);
     api_start_created = api_created; api_start_released = api_released;
@@ -239,12 +265,123 @@ int main(void) {
     status = cl_info_create_augmented_displays(&api, displays, &profile,
                                                 &failed_augmented);
     assert(status == CL_INFO_AUGMENT_DISABLED && !failed_augmented);
+    status = cl_info_augment_server_info(&api, server_info, &profile);
+    assert(status == CL_INFO_AUGMENT_DISABLED &&
+           CFArrayGetCount(receiver_displays) == 1);
     assert_api_balanced(api_start_created, api_start_released);
     profile.augmentation_policy = (CLInfoAugmentPolicy)2;
     status = cl_info_create_type111_candidate(&api, displays, &profile,
                                                &candidate);
     assert(status == CL_INFO_AUGMENT_INVALID_ARGUMENT && !candidate);
     profile.augmentation_policy = CL_INFO_AUGMENT_POLICY_SYNTHETIC_TYPE111;
+
+    created_before = api_created; released_before = api_released;
+    status = cl_info_augment_server_info(&api, server_info, &profile);
+    assert(status == CL_INFO_AUGMENT_OK);
+    assert(CFArrayGetCount(receiver_displays) == 1);
+    assert(CFDictionaryGetValue(server_info, CFSTR("displays")) !=
+           receiver_displays);
+    {
+        CFArrayRef installed_displays = (CFArrayRef)CFDictionaryGetValue(
+            server_info, CFSTR("displays"));
+        assert(installed_displays && CFArrayGetCount(installed_displays) == 2);
+        assert(CFArrayGetValueAtIndex(installed_displays, 0) == primary);
+        candidate = (CLCFMutableDictionaryRef)CFArrayGetValueAtIndex(
+            installed_displays, 1);
+    }
+    assert_primary_unchanged(primary, primary_identifier);
+    assert(candidate != primary && CFDictionaryGetValue(candidate, type_key));
+    type_value = CFDictionaryGetValue(candidate, type_key);
+    assert(CFNumberGetValue(type_value, kCFNumberSInt64Type, &type_number));
+    assert(type_number == 111);
+    augmented_data = serialize((CFTypeRef)server_info);
+    assert(augmented_data);
+    roundtrip = CFPropertyListCreateWithData(
+        kCFAllocatorDefault, augmented_data, kCFPropertyListImmutable, NULL, &error);
+    assert(roundtrip && !error &&
+           CFGetTypeID(roundtrip) == CFDictionaryGetTypeID());
+    {
+        CFArrayRef roundtrip_displays = (CFArrayRef)CFDictionaryGetValue(
+            (CFDictionaryRef)roundtrip, CFSTR("displays"));
+        assert(roundtrip_displays && CFArrayGetCount(roundtrip_displays) == 2);
+        assert(CFEqual(CFArrayGetValueAtIndex(roundtrip_displays, 0), primary));
+        assert_primary_unchanged(CFArrayGetValueAtIndex(roundtrip_displays, 0),
+                                 primary_identifier);
+    }
+    CFRelease(roundtrip);
+    CFRelease(augmented_data);
+    assert(CFArrayGetCount(receiver_displays) == 1);
+    assert_api_balanced(created_before, released_before);
+
+    profile.augmentation_policy = CL_INFO_AUGMENT_POLICY_DISABLED;
+    status = cl_info_augment_server_info(&api, server_info, &profile);
+    assert(status == CL_INFO_AUGMENT_DISABLED &&
+           CFArrayGetCount(receiver_displays) == 1);
+    profile.augmentation_policy = CL_INFO_AUGMENT_POLICY_SYNTHETIC_TYPE111;
+
+    created_before = api_created; released_before = api_released;
+    fail_dictionary_set_at = dictionary_set_calls + 3;
+    status = cl_info_augment_server_info(&api, failed_server_info, &profile);
+    fail_dictionary_set_at = 0;
+    assert(status == CL_INFO_AUGMENT_DICTIONARY_FAILED);
+    assert(CFArrayGetCount(failed_displays) == 1);
+    assert(CFDictionaryGetValue(failed_server_info, CFSTR("displays")) ==
+           failed_displays);
+    assert_api_balanced(created_before, released_before);
+    assert_primary_unchanged(primary, primary_identifier);
+
+    created_before = api_created; released_before = api_released;
+    array_create_calls = 0;
+    fail_array_create_at = 2; /* fail the retained-original guard array */
+    status = cl_info_augment_server_info(&api, failed_server_info, &profile);
+    fail_array_create_at = 0;
+    assert(status == CL_INFO_AUGMENT_ALLOCATION_FAILED);
+    assert(CFDictionaryGetValue(failed_server_info, CFSTR("displays")) ==
+           failed_displays);
+    assert(CFArrayGetCount(failed_displays) == 1);
+    assert_api_balanced(created_before, released_before);
+
+    created_before = api_created; released_before = api_released;
+    array_append_calls = 0;
+    fail_array_append_at = 3; /* fail the retained-original guard append */
+    status = cl_info_augment_server_info(&api, failed_server_info, &profile);
+    fail_array_append_at = 0;
+    assert(status == CL_INFO_AUGMENT_APPEND_FAILED);
+    assert(CFDictionaryGetValue(failed_server_info, CFSTR("displays")) ==
+           failed_displays);
+    assert(CFArrayGetCount(failed_displays) == 1);
+    assert_api_balanced(created_before, released_before);
+
+    {
+        CFMutableDictionaryRef sole_owner_server_info = CFDictionaryCreateMutable(
+            kCFAllocatorDefault, 0, &kCFTypeDictionaryKeyCallBacks,
+            &kCFTypeDictionaryValueCallBacks);
+        CFMutableArrayRef sole_owner_displays = CFArrayCreateMutable(
+            kCFAllocatorDefault, 0, &kCFTypeArrayCallBacks);
+        CFArrayRef restored_displays;
+        assert(sole_owner_server_info && sole_owner_displays);
+        CFArrayAppendValue(sole_owner_displays, primary);
+        CFDictionarySetValue(sole_owner_server_info, CFSTR("displays"),
+                             sole_owner_displays);
+        CFRelease(sole_owner_displays);
+
+        /* Fail the post-insert verification. The server-info dictionary is
+         * the sole owner of the original array before the helper runs. */
+        equal_calls = 0;
+        fail_equal_at = 3;
+        created_before = api_created; released_before = api_released;
+        status = cl_info_augment_server_info(
+            &api, sole_owner_server_info, &profile);
+        fail_equal_at = 0;
+        assert(status == CL_INFO_AUGMENT_DICTIONARY_FAILED);
+        restored_displays = (CFArrayRef)CFDictionaryGetValue(
+            sole_owner_server_info, CFSTR("displays"));
+        assert(restored_displays && CFArrayGetCount(restored_displays) == 1);
+        assert(CFArrayGetValueAtIndex(restored_displays, 0) == primary);
+        assert_primary_unchanged(primary, primary_identifier);
+        assert_api_balanced(created_before, released_before);
+        CFRelease(sole_owner_server_info);
+    }
 
     created_before = api_created; released_before = api_released;
     status = cl_info_create_augmented_displays(&api, displays, &profile,
@@ -484,16 +621,23 @@ int main(void) {
         CFMutableDictionaryRef probe = CFDictionaryCreateMutable(
             kCFAllocatorDefault, 1, &kCFTypeDictionaryKeyCallBacks,
             &kCFTypeDictionaryValueCallBacks);
+        CFMutableArrayRef array_probe = CFArrayCreateMutable(
+            kCFAllocatorDefault, 1, &kCFTypeArrayCallBacks);
         UInt8 byte = 0x5a;
         CFMutableDataRef child = CFDataCreateMutable(kCFAllocatorDefault, 1);
-        CFIndex before;
-        assert(probe && child);
+        CFIndex before_dictionary, before_array;
+        assert(probe && array_probe && child);
         CFDataAppendBytes(child, &byte, 1);
-        before = CFGetRetainCount(child);
+        before_dictionary = CFGetRetainCount(child);
         api.dictionary_set_value(probe, type_key, child);
-        assert(CFGetRetainCount(child) > before);
+        assert(CFGetRetainCount(child) > before_dictionary);
         assert(dictionary_retention_observed);
+        before_array = CFGetRetainCount(child);
+        assert(api.array_append_value(array_probe, child));
+        assert(CFGetRetainCount(child) > before_array);
+        assert(array_retention_observed);
         CFRelease(child);
+        CFRelease(array_probe);
         CFRelease(probe);
     }
 
@@ -536,10 +680,14 @@ int main(void) {
     assert_api_balanced(api_start_created, api_start_released);
     assert(insertion_retains_children && dictionary_retention_observed &&
            array_retention_observed);
-    printf("NATIVE_INFO_AUGMENT_HOST_CF_PASS primary_preserved=PASS binary_plist=PASS duplicate_casefold=PASS ownership_ledger=PASS failure_rollback=PASS target_runtime=NOT_RUN\n");
+    printf("NATIVE_INFO_AUGMENT_HOST_CF_PASS primary_preserved=PASS server_info_replacement=PASS binary_plist=PASS duplicate_casefold=PASS ownership_ledger=PASS failure_rollback=PASS target_runtime=NOT_RUN\n");
     CFRelease(width);
     CFRelease(primary_identifier);
     CFRelease(factory_only);
+    CFRelease(failed_server_info);
+    CFRelease(failed_displays);
+    CFRelease(server_info);
+    CFRelease(receiver_displays);
     CFRelease(displays);
     CFRelease(primary);
     return 0;

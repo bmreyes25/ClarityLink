@@ -4,21 +4,22 @@ This is the one authoritative active roadmap. The project goal remains the origi
 
 ## Next engineering task
 
-**CL-T111-JMCS-INTEGRATION-54 — independently own the Type111 responsibilities at the authenticated SETUP boundary.**
+**Campaign 54 — continue the receiver extension through evidence-supported boundaries.**
 
 `QUESTION → METHOD → OBSERVATION → CONCLUSION → NEXT ACTION`
 
-- **Question:** Which secondary responsibilities can be implemented while leaving the stock Type110 path intact?
-- **Method:** Rechecked the preserved, hash-matched JMCS and proxy binaries; inspected their symbols/DWARF and prior QEMU/static traces, then mapped those contracts to the existing capability, SETUP bridge, provider, receiver, JNI, decoder, and window-host code.
-- **Observation:** The stock path only handles Type110. Its listener is receiver-owned; the accepted socket is local to a `NetSocket` wrapper; Type110 body crypto is tied to Type110 `streamConnectionID`. No Type111 accepted identity, separate security inputs, or receiver-to-provider media/configuration handoff is established. The internal constructor experiment already returned `-6735` in a guest without receiver-owned iAP2 context; do not repeat it. `ReceiverGeneration` models separate stream resources, but its transport implementation is an in-memory test queue. JNI ingress remains synthetic.
-- **Conclusion:** Existing capability augmentation, generation-scoped provider configuration, response staging/delivery, decoder, TextureView, and independent host cover modeled downstream work. They do not create legitimate Type111 authority or transport. The smallest independently achievable lifecycle increment is implemented: the provider now withdraws its Type111 child only for the matching parent generation, without closing Type110 or the provider. Focused native composition coverage exercises the `CLNativeSetupOps` parent callback. This remains model-only and production ingress stays disabled.
-- **Next action:** Continue only on contracts supported by preserved JMCS evidence. The next focused question is whether a version-matched JMCS parent/session event can be attached without replacing stock delegate state, and can provide a legitimate Type111 identity plus independent transport/security ownership. Do not reuse Type110 keys, connection, or shared Start/Stop state. If the receiver exposes no authorized child attachment, record that exact dependency and keep production disabled rather than inventing a private interface.
+- **Question:** Can the secondary candidate be serialized beside the unchanged primary using the version-matched JMCS object model?
+- **Method:** Reused Campaign 43's actual JMCS display callback in the preserved API17/ARMv7 guest, the Honda CFLite adapter, and the existing candidate builder; exercised ownership, replacement/rollback, and receiver-side property-list serialization.
+- **Observation:** The actual callback returned the seven-entry primary descriptor. The candidate was separate, the original descriptor remained unchanged, and the target CFLite serializer round-tripped a laboratory server-info wrapper. The top-level wrapper was not returned by `AirPlayCopyServerInfo`; no authenticated JMCS session context was available, and the phone-facing `/info` request was not executed. The focused host/API17 checks passed. A broader native group had one unrelated SETUP dispatcher harness link failure (`__aeabi_memclr4`).
+- **Conclusion:** The disabled candidate builder and target CFLite object/serialization behavior are executable; production advertisement and iPhone acceptance are not established. The original Type110 display remains unchanged. The 0.0.1 acceptance gate stays open at the receiver-owned server-info/session boundary.
+- **Next action:** Continue with existing capability augmentation at the version-matched offline boundary, keeping proposed versus accepted capability state separate and production disabled. Revisit the 0.0.1 `/info` attachment only if a legitimate receiver-owned session/server-info context becomes available; do not fabricate one or repeat the sessionless constructor experiment.
 
 The responsibility status is:
 
 | Responsibility | ClarityLink coverage | Remaining gap |
 |---|---|---|
-| Secondary capability | Existing augmentation is explicit synthetic-lab-only. | The stock JMCS display-info path selects its main display; no supported Type111 advertisement contract is established. |
+| Secondary advertisement | Disabled helper can build a separate candidate beside the real JMCS primary object and serialize it with target CFLite in a lab wrapper. | `AirPlayCopyServerInfo` with legitimate session context and genuine iPhone acceptance remain unverified; 0.0.1 is incomplete. |
+| Secondary capability | Existing augmentation is explicit synthetic-lab-only. | Receiver acceptance and phone behavior remain unverified; proposed state must not be reported as negotiated. |
 | Accepted stream identity | SETUP bridge and provider validate parent/stream generations and connection identity. | The original JMCS does not accept Type111 in the reviewed SETUP path, so there is no legitimate Type111 identity to bind. |
 | Independent transport ownership | `ReceiverGeneration` creates separate per-stream resources; the provider owns bounded per-stream media state. | The current transport is test-only. No Type111 listener/accepted socket and security inputs are established. |
 | Receiver-owned configuration | Provider configuration is pinned to the matching stream generation and delivered to its decoder before access units. | JNI supplies fixture configuration; no original JMCS configuration event reaches it. |

@@ -1,4 +1,4 @@
-# Current status — 2026-12-08
+# Current status — 2026-12-09
 
 This is the authoritative current project status. The [master roadmap](../roadmap/claritylink-master-plan.md) holds project milestones; [next action](next-action.md) holds the immediate Campaign 54 work order.
 
@@ -53,3 +53,10 @@ The preserved JMCS ELF and proxy identities were rechecked against the recorded 
 Capability augmentation and the display-host pipeline remain synthetic or fail-closed. Genuine same-session Type111 identity, independent receiver-owned transport/security, authorized media delivery, and an attachment to JMCS parent teardown remain unresolved. The current experiment performed no vehicle, Honda ADB, or connected-iPhone operation; `safeForHonda() == false`.
 
 Verification for this increment: the focused `honda_setup_provider_integration_test` passes, and the API17/ARMv7 native build succeeds with the pinned NDK r23c toolchain. The public-safety audit passed across tracked files, ignored-source discovery found none, and local repository health checks passed. The stop-publish hook now runs from the Campaign 54 worktree and returns its expected block while these six scoped files are pending (`outside_scope=[]`); the stale Campaign 53 path investigation is closed.
+
+## Versioned engineering record
+
+- **0.0.0.0 — reproducible baseline:** published Campaign 54 checkpoint `fa0b4b6118c7230340e3d111d4b793d4e73e12e9`. Existing native SETUP/provider integration, generation-owned configuration and decoder handoff, Android decode/render path, and independent display host remain the baseline; genuine JMCS Type111 admission is not established. Next: test the missing display advertisement boundary.
+- **0.0.1.0 — secondary-display advertisement experiment:** hypothesis: a separately owned Type111 candidate can be added without changing the actual Type110 descriptor. Added `cl_info_augment_server_info` behind the existing synthetic-only profile and verified retaining ownership, rollback, disabled behavior, and binary-plist round trip. In the private API17/ARMv7 QEMU lab, recovered JMCS executed its actual `ScreenCopyMain` display callback; the target CFLite adapter added a distinct candidate beside the returned primary object, and the receiver CFLite serializer round-tripped the lab server-info wrapper. The wrapper was laboratory-created: `AirPlayCopyServerInfo` and an authenticated `/info` session were not executed. Candidate Type111 fields and iPhone acceptance remain hypotheses. Focused host CoreFoundation/API17 compile tests: **2 passed**; receiver lab: **pass**; broader native group: **6 passed, 1 unrelated SETUP dispatcher harness link failure** (`__aeabi_memclr4`). Published SHA will be recorded in the follow-up version-ledger checkpoint. **0.0.1 acceptance remains incomplete** pending a verified receiver-owned server-info/session boundary; production activation remains disabled. Next: start **0.0.2.0** capability handling at the existing evidence-supported boundary while preserving the open 0.0.1 gate.
+
+The first independent ownership review found and the corrected implementation fixed an original-array lifetime defect on rollback. Its final review found no remaining actionable ownership issue in the disabled offline helper. The offline work used no vehicle or connected iPhone; `safeForHonda() == false`.

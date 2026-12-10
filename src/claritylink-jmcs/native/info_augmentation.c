@@ -187,3 +187,87 @@ CLInfoAugmentResult cl_info_create_augmented_displays(
     *out_augmented_displays = augmented;
     return CL_INFO_AUGMENT_OK;
 }
+
+CLInfoAugmentResult cl_info_augment_server_info(
+    const CLCFAPI *api, CLCFTypeRef mutable_server_info,
+    const CLDisplayProfile *profile) {
+    static const char displays_key_text[] = "displays";
+    CLCFTypeRef displays_key = 0;
+    CLCFTypeRef displays = 0;
+    void *augmented_displays = 0;
+    void *original_displays_hold = 0;
+    CLCFTypeRef installed_displays = 0;
+    CLInfoAugmentResult result;
+
+    if (!profile) return CL_INFO_AUGMENT_INVALID_ARGUMENT;
+    if (profile->augmentation_policy == CL_INFO_AUGMENT_POLICY_DISABLED)
+        return CL_INFO_AUGMENT_DISABLED;
+    if (profile->augmentation_policy !=
+            CL_INFO_AUGMENT_POLICY_SYNTHETIC_TYPE111)
+        return CL_INFO_AUGMENT_INVALID_ARGUMENT;
+    if (!mutable_server_info || !api_is_complete(api) ||
+        !api->is_dictionary(mutable_server_info) ||
+        !profile->dictionary_key_callbacks ||
+        !profile->dictionary_value_callbacks ||
+        !api->dictionary_callbacks_are_verified_retaining(
+            profile->dictionary_key_callbacks,
+            profile->dictionary_value_callbacks))
+        return CL_INFO_AUGMENT_INVALID_ARGUMENT;
+
+    displays_key = api->string_create_utf8(displays_key_text);
+    if (!displays_key) return CL_INFO_AUGMENT_ALLOCATION_FAILED;
+    displays = api->dictionary_get_value(mutable_server_info, displays_key);
+    if (!displays || !api->is_array(displays)) {
+        api->release(displays_key);
+        return CL_INFO_AUGMENT_INVALID_ARGUMENT;
+    }
+
+    result = cl_info_create_augmented_displays(
+        api, displays, profile, &augmented_displays);
+    if (result != CL_INFO_AUGMENT_OK) {
+        api->release(displays_key);
+        return result;
+    }
+
+    if (!profile->array_callbacks ||
+        !api->array_callbacks_are_verified_retaining(
+            profile->array_callbacks)) {
+        api->release(augmented_displays);
+        api->release(displays_key);
+        return CL_INFO_AUGMENT_INVALID_ARGUMENT;
+    }
+    original_displays_hold = api->array_create_mutable(
+        1, profile->array_callbacks);
+    if (!original_displays_hold) {
+        api->release(augmented_displays);
+        api->release(displays_key);
+        return CL_INFO_AUGMENT_ALLOCATION_FAILED;
+    }
+    if (!api->array_append_value(original_displays_hold, displays)) {
+        api->release(original_displays_hold);
+        api->release(augmented_displays);
+        api->release(displays_key);
+        return CL_INFO_AUGMENT_APPEND_FAILED;
+    }
+
+    api->dictionary_set_value((CLCFMutableDictionaryRef)mutable_server_info,
+                              displays_key, augmented_displays);
+    installed_displays = api->dictionary_get_value(mutable_server_info,
+                                                     displays_key);
+    if (!installed_displays || !api->equal(installed_displays,
+                                            augmented_displays)) {
+        CLCFTypeRef retained_original = api->array_get_value_at_index(
+            original_displays_hold, 0);
+        api->dictionary_set_value((CLCFMutableDictionaryRef)mutable_server_info,
+                                  displays_key, retained_original);
+        api->release(original_displays_hold);
+        api->release(augmented_displays);
+        api->release(displays_key);
+        return CL_INFO_AUGMENT_DICTIONARY_FAILED;
+    }
+
+    api->release(original_displays_hold);
+    api->release(augmented_displays);
+    api->release(displays_key);
+    return CL_INFO_AUGMENT_OK;
+}
