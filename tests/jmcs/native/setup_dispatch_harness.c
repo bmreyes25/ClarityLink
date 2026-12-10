@@ -25,6 +25,15 @@ void __aeabi_memclr8(void *destination, size_t length) {
 }
 
 __attribute__((optnone, noinline))
+void __aeabi_memclr4(void *destination, size_t length) {
+    volatile unsigned char *bytes = (volatile unsigned char *)destination;
+    while (length != 0) {
+        *bytes++ = 0;
+        --length;
+    }
+}
+
+__attribute__((optnone, noinline))
 void __aeabi_memcpy8(void *destination, const void *source, size_t length) {
     volatile unsigned char *out = (volatile unsigned char *)destination;
     const volatile unsigned char *in = (const volatile unsigned char *)source;

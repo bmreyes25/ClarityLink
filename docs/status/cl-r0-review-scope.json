@@ -84,7 +84,7 @@
       },
       {
         "path": "docs/status/current.md",
-        "sha256": "252e0f9fa4bcef39b187929409eb3fe7a7db18119d38619faaa561c5f1fed29b"
+        "sha256": "b5cb23027172df1c737c09f68febb2dbe9746ecd74ed0189714bbb4f951eb7be"
       },
       {
         "path": "docs/status/milestones.json",
@@ -479,5 +479,6 @@
   "cl_t111_jmcs_integration_54_parent_withdrawal_integrity_note": "CL-T111-JMCS-INTEGRATION-54 (2026-12-08): refreshed the docs/status/current.md exact-content SHA-256 after recording the generation-checked Type111-only parent withdrawal increment and its verification. Integrity refresh only; historical review ranges, review_status, and approval_claimed remain unchanged.",
   "cl_t111_jmcs_advertisement_54_integrity_note": "CL-T111-JMCS-ADVERTISE-54 (2026-12-09): refreshed the docs/status/current.md exact-content SHA-256 after recording the target-CFLite advertisement experiment and its laboratory-wrapper/session limitations. Integrity only; historical review ranges, review_status, and approval_claimed remain unchanged.",
   "cl_t111_jmcs_capability_54_integrity_note": "CL-T111-JMCS-CAPABILITY-54 (2026-12-09): refreshed the docs/status/current.md exact-content SHA-256 after recording the versioned advertisement correction and fail-closed native accepted-altScreen gate. Integrity only; historical review ranges, review_status, and approval_claimed remain unchanged.",
-  "cl_task_guard_continuation_54_scope_refresh_note": "CL-TASK-GUARD-CONTINUATION-54 (2026-12-09): refreshed the tools/README.md exact-content SHA-256 after documenting the published-PR continuation transaction, reservation identity, and integration-base pin. This is an integrity refresh only; it does not extend historical CL-R0 review or claim independent CL-R0 approval. Historical review ranges, review_status, and approval_claimed remain unchanged."
+  "cl_task_guard_continuation_54_scope_refresh_note": "CL-TASK-GUARD-CONTINUATION-54 (2026-12-09): refreshed the tools/README.md exact-content SHA-256 after documenting the published-PR continuation transaction, reservation identity, and integration-base pin. This is an integrity refresh only; it does not extend historical CL-R0 review or claim independent CL-R0 approval. Historical review ranges, review_status, and approval_claimed remain unchanged.",
+  "cl_t111_jmcs_setup_54_integrity_note": "CL-T111-JMCS-SETUP-54 (2026-12-09): refreshed only the current_content_integrity SHA-256 for docs/status/current.md after recording the SETUP dispatcher harness correction and its Unicorn initialization limitation. The historical review pin remains unchanged. This does not extend historical review or claim independent CL-R0 approval."
 }
