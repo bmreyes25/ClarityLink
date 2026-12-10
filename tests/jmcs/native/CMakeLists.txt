@@ -11,6 +11,15 @@ target_compile_options(test_honda_setup_bridge PRIVATE
   -Wall -Wextra -Werror -UNDEBUG -std=c11)
 add_test(NAME honda_setup_bridge COMMAND test_honda_setup_bridge)
 
+add_executable(test_honda_setup_transport
+  honda_setup_transport_harness.c
+  ../../../src/claritylink-jmcs/native/setup_dispatch.c
+  ../../../src/claritylink-jmcs/native/honda_setup_bridge.c
+  ../../../src/claritylink-jmcs/native/honda_setup_transport.c)
+target_compile_options(test_honda_setup_transport PRIVATE
+  -Wall -Wextra -Werror -UNDEBUG -std=c11)
+add_test(NAME honda_setup_transport COMMAND test_honda_setup_transport)
+
 add_executable(test_honda_cflite_adapter_synthetic
   honda_cflite_adapter_synthetic_harness.c
   ../../../src/claritylink-jmcs/native/honda_cflite_adapter.c)

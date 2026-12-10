@@ -26,8 +26,12 @@ retained below for provenance and is not an active task list.
    leaving that state caller-supplied and synthetic. An authenticated `/info`
    session path, Honda feature-state owner, and genuine phone acceptance remain
    unverified (issue [#60](https://github.com/bmreyes25/ClarityLink/issues/60)).
-   Provider-side parent-generation teardown is represented and tested.
-   Production activation remains disabled.
+   Version 0.0.4.1 adds a generation-keyed transport owner connected to the
+   project SETUP/bridge delivery lifecycle in an offline harness. Honda
+   authority, peer security, wire-field compatibility, media framing, and
+   provider handoff remain unestablished; 0.0.1.x, 0.0.2.x, and 0.0.3.x are
+   still partial. Provider-side parent-generation teardown is represented and
+   tested. Production activation remains disabled.
 4. **Genuine Type111 media delivery — Blocked.**
    The original JMCS same-session admission, authentication, and media contract
    remain unverified (issue
