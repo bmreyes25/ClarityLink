@@ -33,17 +33,48 @@ def utc(value):
     return stamp.astimezone(dt.timezone.utc).isoformat()
 
 
+# Archived year-prefixed Android threadtime has no offset. Retain its
+# wall time separately from UTC. Never infer an offset from the host.
+THREADTIME = re.compile(
+    r"(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3,6}) +"
+    r"\d+ +\d+ +[VDIWEF] +([\w.]+) *: *(.*)"
+)
+APP = r"(?:[a-zA-Z0-9_]+\.)+carplay"
+ACTIVITY = {
+    "app_launch_request": re.compile(r"START .*?\bcmp=" + APP + "/", re.I),
+    "app_process_start": re.compile(r"Start proc " + APP + " for ", re.I),
+    "app_kill_request": re.compile(r"Killing \d+:" + APP + "/", re.I),
+}
+
+
+def android_event(match):
+    if match[2] == "ActivityManager":
+        for kind, pattern in ACTIVITY.items():
+            if pattern.match(match[3]):
+                return kind
+    elif match[2] == "ExternalDisplayOutService":
+        return "external_service_log"
+    return None
+
+
 def parse(lines):
     expected = None
     events = {}
     pacific = False
     displays = []
     pid = uptime = stamp = day = display = None
-    for raw in lines:
+    refs = {}
+    for number, raw in enumerate(lines, 1):
         line = raw.strip()
         if not line:
             continue
-        if line.startswith("# ") and "synchronized evidence timeline" in line:
+        if match := THREADTIME.fullmatch(line):
+            kind = android_event(match)
+            if kind:
+                local = dt.datetime.fromisoformat(match[1]).isoformat()
+                events.setdefault((None, kind, "android", number), number)
+                refs[number] = local
+        elif line.startswith("# ") and "synchronized evidence timeline" in line:
             day = dt.datetime.strptime(line.split(" — ")[0][2:], "%B %d, %Y").date()
         elif day and line.startswith("| ") and "PST" in line:
             pacific = True
@@ -52,11 +83,11 @@ def parse(lines):
             if match:
                 for token, kind in PHONE.items():
                     if token in line:
-                        events[utc(f"{day}T{match[1]}-08:00"), kind] = "phone_summary"
+                        events.setdefault((utc(f"{day}T{match[1]}-08:00"), kind, "phone_summary", None), number)
         elif line.startswith("{") and '"app_name"' in line:
             header = json.loads(line)
             if header.get("app_name") == "CarPlay":
-                events[utc(header["timestamp"]), "app_report"] = "phone_header"
+                events.setdefault((utc(header["timestamp"]), "app_report", "phone_header", None), number)
         elif line.startswith("Time: "):
             if stamp is not None or events:
                 raise ValueError
@@ -64,20 +95,26 @@ def parse(lines):
         elif line.startswith("Pid:"):
             if pid is not None:
                 raise ValueError
+            refs["process"] = number
             pid = int(line[4:])
             if not 0 < pid < 2**31:
                 raise ValueError
         elif line.startswith("Uptime:"):
-            if not re.fullmatch(r"Uptime: \d{1,10}(?:\.\d{1,6})?", line):
+            refs["uptime"] = number
+            if uptime is not None or not re.fullmatch(r"Uptime: \d{1,10}(?:\.\d{1,6})?", line):
                 raise ValueError
             uptime = float(line[7:])
         elif line in ("running", "stopped", "restarting"):
-            events[stamp, line] = "service"
+            events.setdefault((stamp, line, "service", None if stamp else number), number)
         elif line.startswith("Logical Displays: size="):
+            if expected is not None:
+                raise ValueError
+            refs["display"] = number
             expected = int(line.split("=")[1])
         elif line.startswith("mDisplayId="):
             if display is not None or not re.fullmatch(r"mDisplayId=\d{1,4}", line):
                 raise ValueError
+            refs.setdefault("display", number)
             display = int(line.split("=")[1])
         elif display is not None and line.startswith("mBaseDisplayInfo="):
             size = re.search(r", real (\d{1,5}) x (\d{1,5}),", line)
@@ -90,15 +127,15 @@ def parse(lines):
         else:
             parts = line.split(maxsplit=1)
             if len(parts) == 2 and parts[1] in EVENTS:
-                events[utc(parts[0]), EVENTS[parts[1]]] = "event"
+                events.setdefault((utc(parts[0]), EVENTS[parts[1]], "event", None), number)
         if len(events) > MAX_EVENTS:
             raise ValueError
     if expected is not None and expected != len(displays):
         raise ValueError
-    if display is not None or not (events or displays or expected == 0 or pid):
+    if display is not None or not (events or displays or expected == 0 or pid or uptime is not None):
         raise ValueError
     topology = tuple(sorted(displays)) if displays or expected is not None else None
-    return events, topology, pid, uptime, stamp
+    return events, topology, pid, uptime, stamp, refs
 
 
 def read_lines(path):
@@ -126,14 +163,17 @@ def replay(paths):
     for index, path in enumerate(paths):
         try:
             with closing(read_lines(path)) as lines:
-                events, topology, pid, uptime, stamp = parse(lines)
+                events, topology, pid, uptime, stamp, refs = parse(lines)
         except (OSError, ValueError, OverflowError, KeyError, TypeError, AttributeError, RecursionError):
             rejected.append(index)
             continue
         if stamp and (pid or topology is not None) and latest and stamp < latest:
             rejected.append(index)
             continue
-        if len(timeline) + len(events) + bool(pid) + (topology is not None) > MAX_EVENTS:
+        fresh = [(time, kind, origin, line)
+                 for (time, kind, origin, _), line in events.items()
+                 if time is None or (time, kind, origin) not in seen]
+        if len(timeline) + len(fresh) + bool(pid or uptime is not None) + (topology is not None) > MAX_EVENTS:
             rejected.append(index)
             continue
         if stamp and (pid or topology is not None):
@@ -141,19 +181,30 @@ def replay(paths):
         if pid:
             changed = None if last_pid is None else pid != last_pid
             timeline.append(dict(source=index, utc=stamp, kind="process",
+                                 line=refs["process"], origin="snapshot",
                                  pid_changed=changed, uptime_seconds=uptime))
             last_pid = pid
+        elif uptime is not None:
+            timeline.append(dict(source=index, utc=stamp, kind="uptime",
+                                 line=refs["uptime"], origin="snapshot", uptime_seconds=uptime))
         if topology is not None:
             timeline.append(dict(source=index, utc=stamp, kind="logical_displays",
-                                 displays=topology, changed=None if last_topology is None
+                                 line=refs["display"], origin="snapshot", displays=topology, changed=None if last_topology is None
                                  else last_topology != topology))
             last_topology = topology
-        for (time, kind), origin in events.items():
+        for time, kind, origin, line in fresh:
             key = (time, kind, origin)
-            if time and key in seen:
-                continue
             seen.add(key)
-            timeline.append(dict(source=index, utc=time, kind=kind, origin=origin))
+            timeline.append(dict(source=index, utc=time, kind=kind, origin=origin, line=line))
+            if origin == "android":
+                timeline[-1]["device_local"] = refs[line]
+    for row in timeline:
+        row["classification"] = {
+            "phone_summary": "summary",
+            "event": "normalized",
+        }.get(row["origin"], "observation")
+        row["derived_fields"] = [key for key in ("changed", "pid_changed")
+                                 if row.get(key) is not None]
     timeline.sort(key=lambda e: (e["utc"] is None, e["utc"]))
     observed = {row["kind"] for row in timeline}
     missing = [name for name, kinds in (
@@ -165,7 +216,7 @@ def replay(paths):
     if not any(row.get("uptime_seconds") is not None for row in timeline):
         missing.append("uptime")
     if not any(row["utc"] for row in timeline):
-        missing.append("timestamp")
+        missing.append("utc" if any("device_local" in row for row in timeline) else "timestamp")
     return dict(timeline=timeline, rejected_sources=rejected, missing=missing,
                 unavailable=["receiver_display_array", "negotiated_safe_area",
                              "accepted_stream_types", "clock_alignment"])

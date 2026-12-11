@@ -2,6 +2,14 @@
 
 This is the authoritative current project status. The [master roadmap](../roadmap/claritylink-master-plan.md) holds project milestones; [next action](next-action.md) holds the receiver work order.
 
+## Campaign 56 — receiver integration decision
+
+Keep the original receiver as the target for 0.0.1.x. The [contract review](../research/cl-if-02a-receiver-contract-discovery.md) and [authority assessment](../../step-reports/cl-54-receiver-compatibility-authority.md) identify no supported external registration mechanism for this build. An internal callback and a lab-supplied display array establish different facts from a supplier-supported integration.
+
+Before another collection, obtain the applicable supplier interface or a supported build with an initialized bench session. It must expose the receiver-owned primary and permit adding a distinct navigation display before the receiver serializes its response. Compare stock, enabled and withdrawn responses within the authorized lifecycle. Require preserved primary identity and properties, exactly one added secondary when enabled, and clean restoration. Keep accepted features, genuine peer SETUP, protected media handoff and physical output as separate gates. A licensed independent or external receiver could exercise the downstream pipeline but would require separate authority and proof of primary continuity.
+
+The host model checks geometry within the advertised display and view. Late secondary conflicts must leave the active primary listener intact and permit a subsequent valid child. These tests cover the project model only. Local API17 checks remain separate from the hosted runtime recovery workflow that failed at startup.
+
 ## Campaign 55 — offline receiver diagnostics
 
 Run `python3 tools/receiver_observer.py snapshot.txt events.txt` on private local files in collection order. The observer writes JSON to stdout only. Keep output private. It opens no transport, starts no workers and retains no state after exit. Interrupt to stop. No device cleanup is needed.
@@ -15,6 +23,8 @@ Uptime: 123
 ```
 
 produces a process observation at midnight UTC with `pid_changed: null` and uptime 123. Comparisons use input order. A changed PID cannot establish cause. Logical display tuples contain ID, width and height. Normalized event lines use an ISO timestamp without spaces followed by one label from `EVENTS`. Replay also recognizes CarPlay report headers and selected point events in the existing PST phone timeline. It skips ranges and unrecognized lines. Phone summaries remain secondary evidence. Equal timestamp, kind and origin collapse for event lines. Untimed snapshots sort last. Clocks remain uncalibrated.
+
+Campaign 56 adds year-prefixed Android threadtime records. Device-local timestamps without offsets stay in `device_local` with null UTC, in source order. App launch and kill requests do not prove completion. External display log activity does not prove frame admission. Each row references a zero-based input and one-based line. Classification distinguishes summaries and normalized inputs from observations. Change flags are derived comparisons. Supply factory report events only as reviewed normalized lines until a verified export schema exists.
 
 Limits are 32 regular files, 16 MiB per file, 16 KiB per line, 16 displays per snapshot and 2,048 output rows. Rejected inputs return zero-based source indices and exit status 1 while valid files remain usable. The observer discards raw text and process identifiers. It cannot establish device identity, receiver advertisement, frame admission or warning safety.
 

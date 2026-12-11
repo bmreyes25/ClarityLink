@@ -229,6 +229,14 @@ def resolve_local_renderer_geometry(
     return left, top, width, height
 
 
+def valid_lab_geometry(width: int, height: int, fps: int,
+                       physical_width: int, physical_height: int) -> bool:
+    """Shared host limits before serialization and after plist decoding."""
+    values = (width, height, fps, physical_width, physical_height)
+    return all(type(value) is int and 1 <= value <= limit
+               for value, limit in zip(values, (4096, 4096, 120, 1000, 1000)))
+
+
 @dataclass(frozen=True)
 class SecondaryDisplayCapability:
     width: int = 800
@@ -247,12 +255,8 @@ class SecondaryDisplayCapability:
             raise CapabilityError("invalid_capability_mode")
         if self.enabled and self.mode is not CapabilityMode.SYNTHETIC_LAB:
             raise CapabilityError("secondary_advertisement_requires_explicit_synthetic_lab_mode")
-        numeric = (self.width, self.height, self.fps,
-                   self.physical_width_mm, self.physical_height_mm)
-        if any(isinstance(value, bool) or not isinstance(value, int) for value in numeric) or not (
-                1 <= self.width <= 4096 and 1 <= self.height <= 4096 and
-                1 <= self.fps <= 120 and 1 <= self.physical_width_mm <= 1000 and
-                1 <= self.physical_height_mm <= 1000):
+        if not valid_lab_geometry(self.width, self.height, self.fps,
+                                  self.physical_width_mm, self.physical_height_mm):
             raise ValueError("invalid_lab_display_geometry")
         try:
             main_uuid = canonical_display_uuid(self.main_uuid)

@@ -435,3 +435,77 @@ def test_100_replay_auth_session_cycles(tmp_path: Path):
         session.close()
         assert session.receiver.snapshot().sessions == 0
         assert session.receiver.snapshot().secondary_listeners == 0
+
+
+@pytest.mark.parametrize("field,value", [
+    ("widthPixels", False), ("heightPixels", 0), ("maxFPS", 121),
+    ("widthPhysical", -1), ("heightPhysical", 1.5), ("initialViewArea", 1),
+    ("viewAreas", []),
+])
+def test_host_shape_validates_lab_geometry(tmp_path: Path, field, value):
+    info = build_info(profile(tmp_path))
+    info["displays"][1][field] = value
+    assert validate_info_shape(info, require_secondary=True)
+
+
+def test_lab_safe_area_must_fit_view_after_serialization(tmp_path: Path):
+    info = build_info(profile(tmp_path))
+    safe = info["displays"][1]["viewAreas"][0]["safeArea"]
+    safe["originXPixels"] = 1
+    decoded = plistlib.loads(plistlib.dumps(info, fmt=plistlib.FMT_BINARY))
+    assert validate_info_shape(decoded) == ("displays[].viewAreas",)
+    safe["widthPixels"] -= 1
+    assert validate_info_shape(info) == ()
+
+
+def test_secondary_conflicts_preserve_active_primary_and_allow_recovery(tmp_path: Path):
+    handoff = replay_handoff(1)
+    primary = {"type": 110, "streamConnectionID": 41}
+    secondary = {"type": 111, "streamConnectionID": 42}
+    transport = ReplaySessionTransport(handoff, [
+        ControlRequest("SETUP", "/session", {"features": ["altScreen"]}, 1),
+        ControlRequest("GET", "/info", {}, 1),
+        ControlRequest("SETUP", "/session", {"streams": [primary]}, 1),
+        ControlRequest("SETUP", "/session", {"streams": [dict(secondary, streamConnectionID=41)]}, 1),
+        ControlRequest("SETUP", "/session", {"streams": [dict(primary, streamConnectionID=43), secondary]}, 1),
+        ControlRequest("SETUP", "/session", {"streams": [secondary]}, 1),
+    ])
+    receiver = Receiver(clear_lab=True)
+    session = ReceiverSession(ReplayAuthenticationProvider(handoff), receiver, profile(tmp_path),
+                              allow_replay=True, implemented_features=("altScreen",))
+    session.open(transport)
+    try:
+        session.handle_one()
+        session.handle_one()
+        first = session.handle_one()
+        listener = receiver.primary
+        for _ in range(2):
+            assert session.handle_one().status == 409
+            assert receiver.primary is listener and receiver.secondary is None
+        recovered = session.handle_one()
+        assert recovered.body["streams"][0] == first.body["streams"][0]
+        assert receiver.primary is listener and receiver.secondary is not None
+    finally:
+        session.close()
+    assert receiver.snapshot().sessions == 0
+
+
+def test_mapping_stream_descriptors_follow_primary_only_negotiation(tmp_path: Path):
+    handoff = replay_handoff(1)
+    transport = ReplaySessionTransport(handoff, [
+        ControlRequest("GET", "/info", {}, 1),
+        ControlRequest("SETUP", "/session", {"streams": [
+            {"type": 110, "streamConnectionID": 41},
+            types.MappingProxyType({"type": 111, "streamConnectionID": 42})]}, 1),
+    ])
+    receiver = Receiver(clear_lab=True)
+    session = ReceiverSession(ReplayAuthenticationProvider(handoff), receiver, profile(tmp_path),
+                              allow_replay=True)
+    session.open(transport)
+    try:
+        session.handle_one()
+        result = session.handle_one()
+        assert [s["type"] for s in result.body["streams"]] == [110]
+        assert receiver.primary is not None and receiver.secondary is None
+    finally:
+        session.close()

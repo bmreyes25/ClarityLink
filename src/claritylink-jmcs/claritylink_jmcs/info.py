@@ -5,7 +5,7 @@ from dataclasses import dataclass, replace
 import plistlib
 from typing import Any, Mapping
 
-from .capabilities import CapabilityMode, SecondaryDisplayCapability, host_info
+from .capabilities import SecondaryDisplayCapability, host_info, valid_lab_geometry
 from .identity import LabIdentity, canonical_display_uuid
 
 
@@ -83,6 +83,18 @@ def build_info(profile: InfoProfile) -> dict[str, Any]:
     return info
 
 
+def _fits(area: Any, parent: Mapping[str, Any]) -> bool:
+    if not isinstance(area, Mapping):
+        return False
+    for origin, dimension in (("originXPixels", "widthPixels"), ("originYPixels", "heightPixels")):
+        offset, size = area.get(origin), area.get(dimension)
+        if type(offset) is not int or type(size) is not int or offset < 0 or size < 1:
+            return False
+        if offset + size > parent[dimension]:
+            return False
+    return True
+
+
 def validate_info_shape(info: Mapping[str, Any], *, require_secondary: bool = False) -> tuple[str, ...]:
     """Check the project's bounded host profile. This is not an OEM schema."""
     required = ("sourceVersion", "features", "statusFlags", "model", "manufacturer", "deviceID",
@@ -103,6 +115,21 @@ def validate_info_shape(info: Mapping[str, Any], *, require_secondary: bool = Fa
             for key in ("uuid", "widthPixels", "heightPixels", "widthPhysical", "heightPhysical", "maxFPS", "viewAreas"):
                 if key not in entry:
                     missing.append(f"displays[].{key}")
+            geometry = valid_lab_geometry(
+                entry.get("widthPixels"), entry.get("heightPixels"), entry.get("maxFPS"),
+                entry.get("widthPhysical"), entry.get("heightPhysical"))
+            if not geometry:
+                missing.append("displays[].geometry")
+            areas = entry.get("viewAreas")
+            index = entry.get("initialViewArea")
+            if not isinstance(areas, list) or not areas:
+                missing.append("displays[].viewAreas")
+            else:
+                if type(index) is not int or not 0 <= index < len(areas):
+                    missing.append("displays[].initialViewArea")
+                if geometry and any(not _fits(area, entry) or not _fits(area.get("safeArea"), area)
+                                    for area in areas):
+                    missing.append("displays[].viewAreas")
             kind = entry.get("type")
             if type(kind) is not int or kind not in (110, 111):
                 missing.append("displays[].type")

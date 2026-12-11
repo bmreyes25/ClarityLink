@@ -18,12 +18,14 @@ retained below for provenance and is not an active task list.
    integration branch. Its current safety policy still rejects Honda
    admission; Presentation remains a lab option, not the required final host.
 3. **Original JMCS secondary-display modernization — In Progress.**
-   Campaign 55 continues **0.0.1.x secondary-display advertisement**.
+   Campaign 56 continues **0.0.1.x secondary-display advertisement**.
    The lab uses canonical UUIDs to distinguish primary and secondary displays
    across identity loading and capability serialization. The offline
    [observer](../status/current.md#campaign-55--offline-receiver-diagnostics)
    tracks process and topology changes independently of receiver state.
-   Acceptance still requires initialized receiver-owned display information.
+   The [integration decision](../status/current.md#campaign-56--receiver-integration-decision)
+   requires a supported receiver contract and an initialized bench comparison
+   of stock, augmented and restored receiver-owned display information.
    The stock server-info builder now executes in the offline ARMv7 guest.
    Augmentation and target CFLite serialization pass with the genuine primary
    descriptor supplied by the lab. The stock sessionless `/info` endpoint

@@ -83,3 +83,40 @@ def test_loss_and_return_and_time_regression(tmp_path):
                  "Time: 2025-01-01T00:00:00Z\nPid: 2", "Pid: 1")
     assert result["rejected_sources"] == [1]
     assert result["timeline"][-1]["pid_changed"] is False
+
+
+def test_archived_threadtime_stays_on_device_clock(tmp_path):
+    prefix = "2025-01-02 01:02:03.456  12  23 I "
+    body = [
+        "ActivityManager: START u0 {cmp=example.carplay/.Main}",
+        "ActivityManager: Start proc example.carplay for activity private",
+        "ActivityManager: Killing 23:example.carplay/u0a10 remove task",
+        "ExternalDisplayOutService: private",
+        "ExternalDisplayTest: private",
+        "ActivityManager: START u0 {cmp=example.carplayother/.Main}",
+    ]
+    result = run(tmp_path, "\n".join(prefix + line for line in body))
+    rows = result["timeline"]
+    assert [r["kind"] for r in rows] == [
+        "app_launch_request", "app_process_start", "app_kill_request", "external_service_log"]
+    assert [r["line"] for r in rows] == [1, 2, 3, 4]
+    assert all(r["utc"] is None and r["device_local"] == "2025-01-02T01:02:03.456000"
+               for r in rows)
+    assert {"connection", "utc", "external_event"} <= set(result["missing"])
+    assert "private" not in json.dumps(result)
+
+
+def test_provenance_and_duplicate_at_capacity(tmp_path, monkeypatch):
+    monkeypatch.setattr(observer, "MAX_EVENTS", 1)
+    event = "2025-01-02T08:00:00Z CarPlay connected"
+    report = run(tmp_path, "\n" + event, event)
+    assert report["rejected_sources"] == []
+    row, = report["timeline"]
+    assert (row["source"], row["line"], row["classification"]) == (0, 2, "normalized")
+
+
+def test_standalone_uptime_and_inference(tmp_path):
+    result = run(tmp_path, "Uptime: 10.5", "Pid: 11", "Pid: 12")
+    assert result["timeline"][0]["uptime_seconds"] == 10.5
+    assert result["timeline"][1]["derived_fields"] == []
+    assert result["timeline"][2]["derived_fields"] == ["pid_changed"]
