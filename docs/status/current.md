@@ -2,6 +2,16 @@
 
 This is the authoritative current project status. The [master roadmap](../roadmap/claritylink-master-plan.md) holds project milestones; [next action](next-action.md) holds the receiver work order.
 
+## Campaign 59 — first receiver feasibility result
+
+The recovered init service stanza includes a service environment mechanism. Android 4.2 loader behavior allows a non-secure service to load a library through LD_PRELOAD. This is a technically possible loading route for an authorized receiver build. It does not establish a supported callback ABI or access to receiver-owned display state. Existing startup research recovers init, process, configuration and native receiver setup. After startup, reviewed Android app service interfaces expose app/device controls and the display service exposes LVDS, meter, channel, status and interrupt controls. Their reviewed Binder interfaces carry no authenticated JMCS session, display descriptor or video surface. Inside JMCS, session setup reaches the screen setup and server-info producer. Static analysis finds the session delegate is replaced as a whole, the factory screen callback is singleton, and Type111 is skipped in the reviewed SETUP path. This describes the examined binary path, not intent or all receiver states. No supported external registration or companion callback was found. A supplier-supported build or source-level integration point that passes the live primary descriptor, accepted feature state and session lifetime remains necessary.
+
+The companion reduces implementation work only after this boundary is supplied. It can validate a borrowed owner view and produce a candidate synchronously, with no session-owning worker. It cannot find the owner view, prove accepted authentication, or connect its output to JMCS. The implementation has not eliminated the receiver integration problem.
+
+Campaign 58's first-principles experiment found that equal foreign arrays pass the pre-existing builder and that OS file descriptors may be reused across generations. The project-owned companion now checks exact owner-array identity and session generation. The transport returns descriptors only for the matching parent and child generation. It contains no new loader hook and does not authenticate a receiver. See the private feasibility report outside the repository.
+
+The hosted CL-R12 workflow failed to create a runner job on PR and manual dispatch. GitHub returned zero jobs before workflow steps, a suspected platform runner-provisioning failure. The Apple Silicon host also refused both configured API17 ARM and x86 AVD images because their architectures are unsupported by Emulator 37.2.12/QEMU2 here. Local NDK API17 ARM build and Unicorn execution passed. They validate the project-owned companion logic and ELF, not Bionic loading or Android process lifecycle.
+
 ## Campaign 58 — session ownership experiments
 
 Keep the receiver responsible for authentication, the primary display, negotiation and response delivery. The project-owned native companion borrows a live view during one serialized call. It has no session store, listener or worker. Its synthetic descriptor contains only type and UUID. The actual receiver must define any required geometry and supply the accepted capability for that generation.
