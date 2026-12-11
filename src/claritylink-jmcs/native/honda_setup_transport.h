@@ -109,8 +109,13 @@ CLHondaSetupTransportResult cl_honda_setup_transport_accept(
     uint64_t stream_generation, uint32_t timeout_ms,
     CLHondaSetupTransportAuthorizePeerFn authorize_peer,
     void *authorization_context);
-int32_t cl_honda_setup_transport_accepted_fd(
-    const CLHondaSetupTransport *transport);
+/* A failed or stale borrow returns -1. The owner must assign a fresh
+ * parent/stream generation pair for each lifetime and hold serialization
+ * through the last use of the descriptor. Never cache across withdrawal.
+ * OS descriptor numbers may be reused. */
+int32_t cl_honda_setup_transport_borrow_fd(
+    const CLHondaSetupTransport *transport, uint64_t parent_generation,
+    uint64_t stream_generation);
 
 CLHondaSetupTransportResult cl_honda_setup_transport_rollback(
     CLHondaSetupTransport *transport, uint64_t parent_generation,

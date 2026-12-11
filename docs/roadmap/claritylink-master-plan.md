@@ -2,7 +2,7 @@
 
 This is the authoritative milestone sequence. Statuses reflect verified project
 state and existing GitHub issues; no dates or completion percentages are
-inferred. The immediate Campaign 54 work order remains in
+inferred. The active receiver work order remains in
 [next action](../status/next-action.md). Historical CL-MASTER-01 material is
 retained below for provenance and is not an active task list.
 
@@ -18,7 +18,7 @@ retained below for provenance and is not an active task list.
    integration branch. Its current safety policy still rejects Honda
    admission; Presentation remains a lab option, not the required final host.
 3. **Original JMCS secondary-display modernization — In Progress.**
-   Campaign 56 continues **0.0.1.x secondary-display advertisement**.
+   Campaign 58 continues **0.0.1.x secondary-display advertisement**.
    The lab uses canonical UUIDs to distinguish primary and secondary displays
    across identity loading and capability serialization. The offline
    [observer](../status/current.md#campaign-55--offline-receiver-diagnostics)
@@ -53,11 +53,13 @@ retained below for provenance and is not an active task list.
    Refine only after a compatible independent window and real media path are
    established.
 
-## Campaign 54 sequencing
+## Acceptance sequence
 
-Complete the active milestone before advancing. If its receiver boundary
-cannot be exercised offline, keep that milestone open pending a project-owner
-decision. Sequence: **0.0.1.x** advertisement, **0.0.2.x** capability negotiation,
+Keep production gates in order. Run independent [laboratory work](dependency-map.md)
+on ownership, transport, decoding and recovery while the receiver contract is
+pending. A later lab result cannot close an earlier production gate.
+
+Sequence: **0.0.1.x** advertisement, **0.0.2.x** capability negotiation,
 **0.0.3.x** SETUP, **0.0.4.x** transport, **0.0.5.x** stream security, **0.0.6.x**
 receiver-owned media ingress, **0.0.7.x** receiver integration, **0.0.8.x**
 offline verification, **0.0.9.x** stabilization, and **0.1.0.0** offline release

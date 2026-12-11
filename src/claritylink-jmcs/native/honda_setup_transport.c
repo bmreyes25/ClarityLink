@@ -241,9 +241,11 @@ CLHondaSetupTransportResult cl_honda_setup_transport_accept(
     return CL_HONDA_SETUP_TRANSPORT_OK;
 }
 
-int32_t cl_honda_setup_transport_accepted_fd(
-    const CLHondaSetupTransport *transport) {
+int32_t cl_honda_setup_transport_borrow_fd(
+    const CLHondaSetupTransport *transport, uint64_t parent_generation,
+    uint64_t stream_generation) {
     if (!transport_valid(transport) ||
+        !identity_matches(transport, parent_generation, stream_generation) ||
         transport->state != CL_HONDA_SETUP_TRANSPORT_COMMITTED)
         return -1;
     return transport->accepted_fd;

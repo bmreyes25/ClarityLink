@@ -197,6 +197,55 @@ static void assert_api_balanced(int created_before, int released_before) {
     assert(api_created - created_before == api_released - released_before);
 }
 
+/* Model an owner ending the session synchronously during CF construction. */
+static CLInfoSessionView *ending_session;
+
+static int append_and_end(void *array, CLCFTypeRef value) {
+    ending_session->generation = 0;
+    return append_value(array, value);
+}
+
+static void test_session_handoff(CFArrayRef current, CFArrayRef foreign,
+                                 const CLDisplayProfile *accepted) {
+    const uint64_t generation = ((uint64_t)1 << 32) + 7;
+    CLDisplayProfile config = *accepted;
+    CLInfoSessionView owner = {0};
+    CLCFAPI ending_api = api;
+    void *out = &owner;
+    int created = api_created, released = api_released;
+    assert(current != foreign && CFEqual(current, foreign));
+    assert(cl_info_copy_session_displays(&api, &owner, 0, current, &out)
+           == CL_INFO_AUGMENT_STALE_SESSION && !out);
+    owner.generation = generation;
+    owner.displays = current;
+    owner.profile = &config;
+    assert(cl_info_copy_session_displays(&api, &owner, 7, current, &out)
+           == CL_INFO_AUGMENT_STALE_SESSION && !out);
+    assert(cl_info_copy_session_displays(&api, &owner, generation, foreign, &out)
+           == CL_INFO_AUGMENT_STALE_SESSION && !out);
+    config.capability_state = CL_INFO_CAPABILITY_UNNEGOTIATED;
+    assert(cl_info_copy_session_displays(&api, &owner, generation, current, &out)
+           == CL_INFO_AUGMENT_CAPABILITY_NOT_ACCEPTED && !out);
+    assert(api_created == created);
+    config = *accepted;
+    ending_api.array_append_value = append_and_end;
+    ending_session = &owner;
+    assert(cl_info_copy_session_displays(&ending_api, &owner, generation, current, &out)
+           == CL_INFO_AUGMENT_STALE_SESSION && !out);
+    ending_session = NULL;
+    assert_api_balanced(created, released);
+    assert(CFArrayGetCount(current) == 1);
+    owner.generation = generation + 1;
+    assert(cl_info_copy_session_displays(&api, &owner, generation, current, &out)
+           == CL_INFO_AUGMENT_STALE_SESSION && !out);
+    assert(cl_info_copy_session_displays(&api, &owner, generation + 1, current, &out)
+           == CL_INFO_AUGMENT_OK && out);
+    assert(CFArrayGetCount(out) == 2);
+    assert(CFArrayGetValueAtIndex(out, 0) == CFArrayGetValueAtIndex(current, 0));
+    api.release(out);
+    assert_api_balanced(created, released);
+}
+
 int main(void) {
     const char *candidate_uuid = "abcdefab-cdef-4abc-8def-abcdefabcdef";
     CFMutableDictionaryRef primary = CFDictionaryCreateMutable(
@@ -297,6 +346,7 @@ int main(void) {
     assert(CFDictionaryGetValue(server_info, CFSTR("displays")) ==
            receiver_displays);
     profile.capability_state = CL_INFO_CAPABILITY_ALT_SCREEN_ACCEPTED;
+    test_session_handoff(receiver_displays, displays, &profile);
 
     {
         CFMutableDictionaryRef no_primary = CFDictionaryCreateMutable(

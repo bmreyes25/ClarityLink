@@ -2,6 +2,17 @@
 
 This is the authoritative current project status. The [master roadmap](../roadmap/claritylink-master-plan.md) holds project milestones; [next action](next-action.md) holds the receiver work order.
 
+## Campaign 58 — session ownership experiments
+
+Keep the receiver responsible for authentication, the primary display, negotiation and response delivery. The project-owned native companion borrows a live view during one serialized call. It has no session store, listener or worker. Its synthetic descriptor contains only type and UUID. The actual receiver must define any required geometry and supply the accepted capability for that generation.
+
+| Question | Method and observation | Decision and next action |
+|---|---|---|
+| Can the old acceptance flag identify the owner's array? | An equal but foreign array produced a candidate. The new companion rejected it and a stale generation before allocation. Ending the generation inside an append callback discarded the result and balanced ownership. A fresh generation succeeded. | Require the receiver to bind the immutable array and profile to the live generation. Verify this contract on an authorized receiver build. |
+| Can a delayed reader identify its socket by descriptor number? | Two successive loopback generations received the same OS descriptor number. The original getter took no identity. The replacement requires both generations. Stale borrows failed and the current reader received a marker after bounded readiness polling. | The owner must serialize use through the final read, never reuse a generation pair and discard borrowed descriptors on withdrawal. Validate real media handoff separately. |
+
+The host calls a separate library. The ARMv7 test executes the contribution against synthetic callbacks and checks a separate API17 ELF with one export and no runtime imports. This does not establish Honda loader support, Android execution or production authority. See [next action](next-action.md) and the [dependency graph](../roadmap/dependency-map.md).
+
 ## Campaign 56 — receiver integration decision
 
 Keep the original receiver as the target for 0.0.1.x. The [contract review](../research/cl-if-02a-receiver-contract-discovery.md) and [authority assessment](../../step-reports/cl-54-receiver-compatibility-authority.md) identify no supported external registration mechanism for this build. An internal callback and a lab-supplied display array establish different facts from a supplier-supported integration.

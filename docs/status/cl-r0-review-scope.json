@@ -56,7 +56,7 @@
       },
       {
         "path": "docs/roadmap/dependency-map.md",
-        "sha256": "27f85e1757ff469d8c4b0561b241f6787a151a509f20db99a3ee1f8cd721c13d"
+        "sha256": "ecb0b40360ff167f7ac8436e56b0f434c08db436def87674d8985b8d6734986a"
       },
       {
         "path": "docs/roadmap/final-development-plan.md",
@@ -84,7 +84,7 @@
       },
       {
         "path": "docs/status/current.md",
-        "sha256": "95e656ba2abef60944c7dc2653b6aa07b31133e0cdefab43a4da6bb33f78f51f"
+        "sha256": "7aef529b6be6be3049a61e4d33999322f937b82214fc6171f2d3b5bb2ef078ae"
       },
       {
         "path": "docs/status/milestones.json",

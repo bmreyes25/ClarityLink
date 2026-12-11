@@ -2,6 +2,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <netinet/in.h>
+#include <poll.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
@@ -199,7 +200,7 @@ int main(void) {
     assert(cl_honda_setup_transport_accept(&transport, 7, 11, 1000,
                                             authorize_mock_peer, &authority) ==
            CL_HONDA_SETUP_TRANSPORT_PEER_REJECTED);
-    assert(cl_honda_setup_transport_accepted_fd(&transport) == -1);
+    assert(cl_honda_setup_transport_borrow_fd(&transport, 7, 11) == -1);
     assert(authority.calls == 1);
     close(peer_fd);
     authority.authorized = 1;
@@ -207,7 +208,7 @@ int main(void) {
     assert(cl_honda_setup_transport_accept(&transport, 7, 11, 1000,
                                             authorize_mock_peer, &authority) ==
            CL_HONDA_SETUP_TRANSPORT_OK);
-    accepted_fd = cl_honda_setup_transport_accepted_fd(&transport);
+    accepted_fd = cl_honda_setup_transport_borrow_fd(&transport, 7, 11);
     assert(accepted_fd >= 0);
     assert((fcntl(accepted_fd, F_GETFD, 0) & FD_CLOEXEC) != 0);
     assert(cl_honda_setup_transport_accept(&transport, 7, 11, 0,
@@ -220,7 +221,7 @@ int main(void) {
            CL_HONDA_SETUP_TRANSPORT_INVALID_ARGUMENT);
     assert(cl_honda_setup_transport_withdraw_stream(&transport, 8, 11) ==
            CL_HONDA_SETUP_TRANSPORT_STALE_GENERATION);
-    assert(cl_honda_setup_transport_accepted_fd(&transport) == accepted_fd);
+    assert(cl_honda_setup_transport_borrow_fd(&transport, 7, 11) == accepted_fd);
     assert(cl_honda_setup_transport_withdraw_stream(&transport, 7, 11) ==
            CL_HONDA_SETUP_TRANSPORT_OK);
     assert_closed(accepted_fd);
@@ -239,8 +240,28 @@ int main(void) {
     assert(cl_honda_setup_transport_accept(&transport, 9, 12, 0,
                                             authorize_mock_peer, &authority) ==
            CL_HONDA_SETUP_TRANSPORT_TIMEOUT);
+    /* Delayed work from the first stream must not see the next socket. */
+    peer_fd = connect_loopback(port);
+    assert(cl_honda_setup_transport_accept(&transport, 9, 12, 1000,
+                                            authorize_mock_peer, &authority) ==
+           CL_HONDA_SETUP_TRANSPORT_OK);
+    assert(cl_honda_setup_transport_borrow_fd(&transport, 7, 11) == -1);
+    assert(cl_honda_setup_transport_borrow_fd(&transport, 7, 12) == -1);
+    assert(cl_honda_setup_transport_borrow_fd(&transport, 9, 11) == -1);
+    accepted_fd = cl_honda_setup_transport_borrow_fd(&transport, 9, 12);
+    assert(accepted_fd >= 0);
+    {
+        char marker = 0;
+        struct pollfd ready = {accepted_fd, POLLIN, 0};
+        assert(write(peer_fd, "B", 1) == 1);
+        assert(poll(&ready, 1, 1000) == 1 && (ready.revents & POLLIN));
+        assert(read(accepted_fd, &marker, 1) == 1 && marker == 'B');
+    }
+    close(peer_fd);
     assert(cl_honda_setup_transport_withdraw_parent(&transport, 9) ==
            CL_HONDA_SETUP_TRANSPORT_OK);
+    assert_closed(accepted_fd);
+    assert(cl_honda_setup_transport_borrow_fd(&transport, 9, 12) == -1);
     assert_closed(listener_fd);
     assert(cl_honda_setup_transport_data_port(&transport) == 0);
 
@@ -312,8 +333,8 @@ int main(void) {
     assert(cl_honda_setup_transport_setup_accept(
                &setup_adapter, 77, 71, 1000) ==
            CL_HONDA_SETUP_TRANSPORT_OK);
-    accepted_fd = cl_honda_setup_transport_accepted_fd(
-        &setup_adapter.transport);
+    accepted_fd = cl_honda_setup_transport_borrow_fd(
+        &setup_adapter.transport, 77, 71);
     assert(accepted_fd >= 0 && setup_authority.calls == 1);
     assert(cl_native_setup_withdraw_type111(&setup_ops, 77, 71) == 0);
     assert_closed(accepted_fd);
@@ -390,8 +411,8 @@ int main(void) {
     assert(cl_honda_setup_transport_setup_accept(
                &bridge_adapter, 88, 99, 1000) ==
            CL_HONDA_SETUP_TRANSPORT_OK);
-    accepted_fd = cl_honda_setup_transport_accepted_fd(
-        &bridge_adapter.transport);
+    accepted_fd = cl_honda_setup_transport_borrow_fd(
+        &bridge_adapter.transport, 88, 99);
     assert(accepted_fd >= 0 && setup_authority.calls == 1);
     assert(cl_honda_setup_bridge_parent_ended(&bridge_result) ==
            CL_HONDA_BRIDGE_PARENT_ENDED);

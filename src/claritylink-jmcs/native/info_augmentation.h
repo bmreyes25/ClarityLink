@@ -84,7 +84,8 @@ typedef enum CLInfoAugmentResult {
     CL_INFO_AUGMENT_APPEND_FAILED = 5,
     CL_INFO_AUGMENT_DICTIONARY_FAILED = 6,
     CL_INFO_AUGMENT_DISABLED = 7,
-    CL_INFO_AUGMENT_CAPABILITY_NOT_ACCEPTED = 8
+    CL_INFO_AUGMENT_CAPABILITY_NOT_ACCEPTED = 8,
+    CL_INFO_AUGMENT_STALE_SESSION = 9
 } CLInfoAugmentResult;
 
 /* Creates an independent, caller-owned Type111 candidate dictionary.
@@ -112,6 +113,29 @@ CLInfoAugmentResult cl_info_create_type111_candidate(
 CLInfoAugmentResult cl_info_create_augmented_displays(
     const CLCFAPI *api, CLCFTypeRef factory_displays,
     const CLDisplayProfile *profile, void **out_augmented_displays);
+
+/* Lab companion boundary, not a receiver ABI. The session owner supplies
+ * one live view and serializes access through consumption of the result.
+ * Zero ends the session. Never reuse a generation for a new session or
+ * changed configuration. The owner alone identifies the primary-bearing
+ * array and binds the negotiated profile. Keep both immutable and alive
+ * through return, even when a synchronous callback invalidates the view.
+ * Keep the view storage alive too. The output slot must be independent
+ * of all inputs. A captured copy of the view cannot report withdrawal.
+ * This is an ownership check, not proof of authentication. */
+typedef struct CLInfoSessionView {
+    uint64_t generation;
+    CLCFTypeRef displays;
+    const CLDisplayProfile *profile;
+} CLInfoSessionView;
+
+/* The request must name the exact owner array, not an equal copy. No
+ * references escape on failure. On success the caller owns the independent
+ * result and must discard it before releasing the session serialization
+ * boundary. Leave the stock response untouched on all failures. */
+CLInfoAugmentResult cl_info_copy_session_displays(
+    const CLCFAPI *api, const CLInfoSessionView *owner,
+    uint64_t generation, CLCFTypeRef request_displays, void **out_displays);
 
 /* Replaces the mutable server-info dictionary's "displays" value with a
  * separately owned array containing every original descriptor plus one

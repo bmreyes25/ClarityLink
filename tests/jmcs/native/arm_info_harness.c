@@ -272,8 +272,15 @@ static int32_t run_append_success(void) {
     retain_object(&primary_identifier);
     displays.values[0] = &primary;
     augmented_raw = 0;
-    result = cl_info_create_augmented_displays(&api, &displays, &profile,
-                                                &augmented_raw);
+    {
+        CLInfoSessionView owner = {((uint64_t)1 << 32) + 1, &displays, &profile};
+        result = cl_info_copy_session_displays(&api, &owner, 1, &displays,
+                                               &augmented_raw);
+        if (result != CL_INFO_AUGMENT_STALE_SESSION || augmented_raw || pool_used)
+            return 51;
+        result = cl_info_copy_session_displays(&api, &owner, owner.generation,
+                                               &displays, &augmented_raw);
+    }
     augmented = (TestObject *)augmented_raw;
     if (result != CL_INFO_AUGMENT_OK || !augmented || augmented->count != 2u)
         return 1;

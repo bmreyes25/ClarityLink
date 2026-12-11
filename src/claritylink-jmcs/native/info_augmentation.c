@@ -201,6 +201,33 @@ CLInfoAugmentResult cl_info_create_augmented_displays(
     return CL_INFO_AUGMENT_OK;
 }
 
+CLInfoAugmentResult cl_info_copy_session_displays(
+    const CLCFAPI *api, const CLInfoSessionView *owner,
+    uint64_t generation, CLCFTypeRef request_displays, void **out_displays) {
+    const CLDisplayProfile *profile;
+    CLInfoAugmentResult result;
+    void *candidate = 0;
+    if (!out_displays) return CL_INFO_AUGMENT_INVALID_ARGUMENT;
+    *out_displays = 0;
+    if (!owner || !request_displays) return CL_INFO_AUGMENT_INVALID_ARGUMENT;
+    if (!generation || owner->generation != generation ||
+        owner->displays != request_displays)
+        return CL_INFO_AUGMENT_STALE_SESSION;
+    profile = owner->profile;
+    result = cl_info_create_augmented_displays(
+        api, request_displays, profile, &candidate);
+    if (result != CL_INFO_AUGMENT_OK) return result;
+
+    /* A callback may have withdrawn the offer during construction. */
+    if (owner->generation != generation || owner->displays != request_displays ||
+        owner->profile != profile) {
+        api->release(candidate);
+        return CL_INFO_AUGMENT_STALE_SESSION;
+    }
+    *out_displays = candidate;
+    return CL_INFO_AUGMENT_OK;
+}
+
 CLInfoAugmentResult cl_info_augment_server_info(
     const CLCFAPI *api, CLCFTypeRef mutable_server_info,
     const CLDisplayProfile *profile) {
