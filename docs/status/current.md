@@ -1,6 +1,22 @@
-# Current status — 2026-12-10
+# Current status — 2026-12-11
 
-This is the authoritative current project status. The [master roadmap](../roadmap/claritylink-master-plan.md) holds project milestones; [next action](next-action.md) holds the immediate Campaign 54 work order.
+This is the authoritative current project status. The [master roadmap](../roadmap/claritylink-master-plan.md) holds project milestones; [next action](next-action.md) holds the receiver work order.
+
+## Campaign 55 — offline receiver diagnostics
+
+Run `python3 tools/receiver_observer.py snapshot.txt events.txt` on private local files in collection order. The observer writes JSON to stdout only. Keep output private. It opens no transport, starts no workers and retains no state after exit. Interrupt to stop. No device cleanup is needed.
+
+Supply one service state, process snapshot or logical display dump per file. For normalized snapshots use an optional offset-aware `Time:` first, then `Pid:` and optional `Uptime:` in seconds. For example, synthetic input
+
+```text
+Time: 2025-01-01T01:00:00+01:00
+Pid: 42
+Uptime: 123
+```
+
+produces a process observation at midnight UTC with `pid_changed: null` and uptime 123. Comparisons use input order. A changed PID cannot establish cause. Logical display tuples contain ID, width and height. Normalized event lines use an ISO timestamp without spaces followed by one label from `EVENTS`. Replay also recognizes CarPlay report headers and selected point events in the existing PST phone timeline. It skips ranges and unrecognized lines. Phone summaries remain secondary evidence. Equal timestamp, kind and origin collapse for event lines. Untimed snapshots sort last. Clocks remain uncalibrated.
+
+Limits are 32 regular files, 16 MiB per file, 16 KiB per line, 16 displays per snapshot and 2,048 output rows. Rejected inputs return zero-based source indices and exit status 1 while valid files remain usable. The observer discards raw text and process identifiers. It cannot establish device identity, receiver advertisement, frame admission or warning safety.
 
 ## Project state
 

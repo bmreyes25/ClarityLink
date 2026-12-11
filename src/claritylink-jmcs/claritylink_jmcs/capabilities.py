@@ -5,10 +5,11 @@ advertisement are separate blockers; this object is not a working iPhone server.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import Enum
-import uuid
 from typing import Any
+
+from .identity import canonical_display_uuid
 
 
 class CapabilityMode(str, Enum):
@@ -254,13 +255,15 @@ class SecondaryDisplayCapability:
                 1 <= self.physical_height_mm <= 1000):
             raise ValueError("invalid_lab_display_geometry")
         try:
-            main_uuid = uuid.UUID(self.main_uuid)
-            secondary_uuid = uuid.UUID(self.secondary_uuid)
-        except (ValueError, TypeError, AttributeError) as exc:
+            main_uuid = canonical_display_uuid(self.main_uuid)
+            secondary_uuid = canonical_display_uuid(self.secondary_uuid)
+        except ValueError as exc:
             raise CapabilityError("invalid_display_uuid") from exc
         if main_uuid == secondary_uuid:
             raise CapabilityError("duplicate_display_uuid")
-        if not self.initial_url.startswith("maps:/car/instrumentcluster/"):
+        object.__setattr__(self, "main_uuid", main_uuid)
+        object.__setattr__(self, "secondary_uuid", secondary_uuid)
+        if not isinstance(self.initial_url, str) or not self.initial_url.startswith("maps:/car/instrumentcluster/"):
             raise ValueError("invalid_lab_initial_url")
 
     @classmethod
@@ -344,18 +347,7 @@ def negotiate_host_info(
         raise CapabilityError("accepted_alt_screen_missing_descriptor")
     profile = capability
     if capability.enabled and "altScreen" not in accepted:
-        profile = SecondaryDisplayCapability(
-            enabled=False,
-            mode=CapabilityMode.DISABLED,
-            width=capability.width,
-            height=capability.height,
-            fps=capability.fps,
-            physical_width_mm=capability.physical_width_mm,
-            physical_height_mm=capability.physical_height_mm,
-            main_uuid=capability.main_uuid,
-            secondary_uuid=capability.secondary_uuid,
-            initial_url=capability.initial_url,
-        )
+        profile = replace(capability, enabled=False, mode=CapabilityMode.DISABLED)
     return NegotiatedHostInfo(
         tuple(accepted), host_info(profile), EvidenceClass.SYNTHETIC_TEST_VALUE)
 

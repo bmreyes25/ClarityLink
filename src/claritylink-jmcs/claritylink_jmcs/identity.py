@@ -14,11 +14,29 @@ class IdentityError(RuntimeError):
         super().__init__(code)
 
 
+def canonical_display_uuid(value: str) -> str:
+    """Return one spelling for a non-nil display identity."""
+    if not isinstance(value, str):
+        raise ValueError("invalid_display_uuid")
+    identifier = uuid.UUID(value)
+    if identifier.int == 0:
+        raise ValueError("invalid_display_uuid")
+    return str(identifier)
+
+
 @dataclass(frozen=True)
 class LabIdentity:
     device_id: str
     main_uuid: str
     secondary_uuid: str
+
+    def __post_init__(self) -> None:
+        main = canonical_display_uuid(self.main_uuid)
+        secondary = canonical_display_uuid(self.secondary_uuid)
+        if main == secondary:
+            raise ValueError("duplicate_display_uuid")
+        object.__setattr__(self, "main_uuid", main)
+        object.__setattr__(self, "secondary_uuid", secondary)
 
 
 def load_or_create_identity(path: Path) -> LabIdentity:
@@ -33,9 +51,7 @@ def load_or_create_identity(path: Path) -> LabIdentity:
         try:
             data = json.loads(target.read_text())
             identity = LabIdentity(**data)
-            uuid.UUID(identity.main_uuid)
-            uuid.UUID(identity.secondary_uuid)
-            if identity.main_uuid == identity.secondary_uuid or len(identity.device_id.split(":")) != 6:
+            if not isinstance(identity.device_id, str) or len(identity.device_id.split(":")) != 6:
                 raise ValueError
             return identity
         except (OSError, ValueError, TypeError, KeyError) as exc:

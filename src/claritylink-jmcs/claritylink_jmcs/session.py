@@ -225,15 +225,18 @@ class ReceiverSession:
 
         # Synthetic Type111 authority is confined to an explicit sanitized
         # replay. An authenticated lab channel is not a Honda session adapter.
-        replay_only_features = self.implemented_features
+        implemented_features = self.implemented_features
+        stock_features = self.stock_enabled_features
         if not (self.allow_replay and isinstance(self.transport, ReplaySessionTransport)):
-            replay_only_features = tuple(
-                item for item in replay_only_features if item != "altScreen")
+            implemented_features = tuple(
+                item for item in implemented_features if item != "altScreen")
+            stock_features = tuple(
+                item for item in stock_features if item != "altScreen")
         try:
             negotiated = negotiate_host_info(
                 self.info_profile.displays, requested,
-                stock_enabled_features=self.stock_enabled_features,
-                implemented_features=replay_only_features)
+                stock_enabled_features=stock_features,
+                implemented_features=implemented_features)
         except CapabilityError as exc:
             raise SessionError(exc.args[0]) from exc
         self._feature_proposal = requested

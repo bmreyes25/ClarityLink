@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+from dataclasses import replace
 import json
 from pathlib import Path
+import plistlib
 import sys
 import types
 import pytest
@@ -57,6 +59,46 @@ def test_identity_stable_private_and_outside_repo(tmp_path: Path):
     assert int(first.device_id[:2], 16) & 3 == 2
     with pytest.raises(IdentityError, match="identity_path_inside_repository"):
         load_or_create_identity(ROOT / "tmp-identity.json")
+
+
+def test_existing_identity_file_aliases_preserve_stable_identity(tmp_path: Path):
+    path = tmp_path / "identity.json"
+    first = load_or_create_identity(path)
+    aliases = {**first.__dict__, "main_uuid": first.main_uuid.upper(),
+               "secondary_uuid": first.secondary_uuid.replace("-", "")}
+    serialized = json.dumps(aliases)
+    path.write_text(serialized)
+    assert load_or_create_identity(path) == first
+    assert path.read_text() == serialized
+    path.write_text(json.dumps({**aliases, "secondary_uuid": first.main_uuid}))
+    with pytest.raises(IdentityError, match="invalid_identity_file"):
+        load_or_create_identity(path)
+
+
+def test_info_round_trip_keeps_hid_bound_to_primary_display(tmp_path: Path):
+    lab = profile(tmp_path)
+    old_hid = {**lab.hid_devices[0], "displayUUID": lab.identity.main_uuid.upper()}
+    info = build_info(replace(lab, hid_devices=(old_hid,)))
+    wire = plistlib.dumps(info, fmt=plistlib.FMT_BINARY)
+    decoded = plistlib.loads(wire)
+    assert validate_info_shape(decoded, require_secondary=True) == ()
+    assert decoded["hidDevices"][0]["displayUUID"] == decoded["displays"][0]["uuid"]
+    assert old_hid["displayUUID"] == lab.identity.main_uuid.upper()
+    assert plistlib.dumps(build_info(lab), fmt=plistlib.FMT_BINARY) == wire
+    invalid_audio = {**lab.audio_formats[0], "unsupported_value": object()}
+    with pytest.raises(InfoError, match="info_not_serializable"):
+        build_info(replace(lab, audio_formats=(invalid_audio,)))
+
+
+def test_host_info_shape_rejects_duplicate_displays(tmp_path: Path):
+    info = build_info(profile(tmp_path))
+    primary, secondary = info["displays"]
+    secondary["uuid"] = primary["uuid"].upper()
+    assert validate_info_shape(info) == ("displays[duplicate_uuid]",)
+    secondary.update(type=110, uuid=profile(tmp_path).identity.secondary_uuid)
+    assert validate_info_shape(info) == ("displays[duplicate_type]",)
+    info["displays"].append(secondary)
+    assert validate_info_shape(info) == ("displays[count]",)
 
 
 def test_complete_shape_info_requires_injected_audio_hid(tmp_path: Path):
@@ -207,7 +249,10 @@ def test_live_handoff_contract_with_external_channel(tmp_path: Path):
     # This proves only the adapter contract; the channel above is a test double.
 
 
-def test_authenticated_lab_channel_cannot_receive_synthetic_alt_screen_authority(tmp_path: Path):
+@pytest.mark.parametrize("stock_features", [("iAPChannel",), ("iAPChannel", "altScreen")])
+def test_authenticated_lab_channel_cannot_receive_synthetic_alt_screen_authority(
+    tmp_path: Path, stock_features: tuple[str, ...],
+):
     class Channel:
         def __init__(self):
             self.authenticated = True
@@ -239,12 +284,13 @@ def test_authenticated_lab_channel_cannot_receive_synthetic_alt_screen_authority
     receiver = Receiver(clear_lab=True)
     session = ReceiverSession(
         LabAuthenticationProvider(authority=ContractAuthority()), receiver, profile(tmp_path),
-        implemented_features=("altScreen", "viewAreas"))
+        implemented_features=("altScreen", "viewAreas"),
+        stock_enabled_features=stock_features)
     session.open()
     feature_response = session.handle_one()
     info = session.handle_one()
     setup = session.handle_one()
-    assert feature_response.body == {"enabledFeatures": ["viewAreas"]}
+    assert feature_response.body == {"enabledFeatures": ["iAPChannel", "viewAreas"]}
     assert [entry["type"] for entry in info.body["displays"]] == [110]
     assert [entry["type"] for entry in setup.body["streams"]] == [110]
     assert receiver.secondary is None
