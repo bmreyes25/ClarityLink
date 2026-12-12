@@ -174,6 +174,7 @@ CLHondaSetupTransportResult cl_honda_setup_transport_accept(
     socklen_t peer_length = (socklen_t)sizeof(peer);
     int poll_result;
     int accepted_fd;
+    int expected_listener_fd;
     int remaining_ms;
     if (!transport_valid(transport) || parent_generation == 0 ||
         stream_generation == 0 ||
@@ -224,6 +225,7 @@ CLHondaSetupTransportResult cl_honda_setup_transport_accept(
         (void)close(accepted_fd);
         return CL_HONDA_SETUP_TRANSPORT_SOCKET_FAILED;
     }
+    expected_listener_fd = transport->listener_fd;
     {
         int32_t authorization = authorize_peer(
             authorization_context, accepted_fd, parent_generation,
@@ -236,6 +238,18 @@ CLHondaSetupTransportResult cl_honda_setup_transport_accept(
             return close_failed ? CL_HONDA_SETUP_TRANSPORT_CLOSE_FAILED
                                 : CL_HONDA_SETUP_TRANSPORT_PEER_REJECTED;
         }
+    }
+    /* The owner callback may synchronously revoke this transaction and close
+     * the listener. Revalidate before transferring ownership of the accepted
+     * descriptor so a callback cannot repopulate an empty or newer transport. */
+    if (!transport_valid(transport) ||
+        transport->state != CL_HONDA_SETUP_TRANSPORT_COMMITTED ||
+        !identity_matches(transport, parent_generation, stream_generation) ||
+        transport->listener_fd != expected_listener_fd ||
+        transport->accepted_fd >= 0) {
+        int close_failed = close(accepted_fd) != 0;
+        if (close_failed) return CL_HONDA_SETUP_TRANSPORT_CLOSE_FAILED;
+        return CL_HONDA_SETUP_TRANSPORT_STALE_GENERATION;
     }
     transport->accepted_fd = accepted_fd;
     return CL_HONDA_SETUP_TRANSPORT_OK;
@@ -296,17 +310,30 @@ static int setup_adapter_valid(
     const CLHondaSetupTransportSetupAdapter *adapter) {
     return adapter && adapter->magic == CL_HONDA_SETUP_TRANSPORT_SETUP_MAGIC &&
            transport_valid(&adapter->transport) &&
-           adapter->authority_delegate.factory_setup &&
-           adapter->authority_delegate.validate_type111 &&
-           adapter->authorize_peer;
+           adapter->transaction_owner.factory_setup &&
+           adapter->transaction_owner.validate_type111 &&
+           adapter->transaction_owner.prepare_type111 &&
+           adapter->transaction_owner.commit_type111 &&
+           adapter->transaction_owner.enable_type111 &&
+           adapter->transaction_owner.rollback_type111 &&
+           adapter->transaction_owner.withdraw_type111 &&
+           adapter->transaction_owner.withdraw_parent_type111 &&
+           adapter->authorize_peer && adapter->peer_admitted;
 }
 
 static void setup_adapter_clear_transaction(
     CLHondaSetupTransportSetupAdapter *adapter) {
     memset(&adapter->candidate, 0, sizeof(adapter->candidate));
+    adapter->media_transaction = NULL;
+    adapter->media_candidate_entry = NULL;
     adapter->transaction_pending = 0;
+    adapter->media_prepared = 0;
+    adapter->media_committed = 0;
+    adapter->media_withdrawn = 0;
+    adapter->media_parent_withdrawn = 0;
     adapter->response_serialized = 0;
     adapter->response_delivered = 0;
+    adapter->peer_admission_complete = 0;
 }
 
 static int32_t setup_adapter_factory_setup(
@@ -315,8 +342,8 @@ static int32_t setup_adapter_factory_setup(
     CLHondaSetupTransportSetupAdapter *adapter =
         (CLHondaSetupTransportSetupAdapter *)context;
     if (!setup_adapter_valid(adapter)) return -1;
-    return adapter->authority_delegate.factory_setup(
-        adapter->authority_delegate.context, request, response_entry);
+    return adapter->transaction_owner.factory_setup(
+        adapter->transaction_owner.context, request, response_entry);
 }
 
 static CLNativeReadiness setup_adapter_validate_type111(
@@ -325,8 +352,11 @@ static CLNativeReadiness setup_adapter_validate_type111(
         (CLHondaSetupTransportSetupAdapter *)context;
     if (!setup_adapter_valid(adapter))
         return CL_NATIVE_READINESS_AUTHORITY_UNAVAILABLE;
-    return adapter->authority_delegate.validate_type111(
-        adapter->authority_delegate.context, request);
+    if (request && adapter->parent_revoked &&
+        request->parent_generation == adapter->revoked_parent_generation)
+        return CL_NATIVE_READINESS_STALE_PARENT;
+    return adapter->transaction_owner.validate_type111(
+        adapter->transaction_owner.context, request);
 }
 
 static CLNativePrepareStatus setup_adapter_prepare_type111(
@@ -346,20 +376,53 @@ static CLNativePrepareStatus setup_adapter_prepare_type111(
     if (adapter->transaction_pending ||
         adapter->transport.state != CL_HONDA_SETUP_TRANSPORT_EMPTY)
         return CL_NATIVE_PREPARE_NOT_READY;
+    if (adapter->parent_revoked &&
+        adapter->revoked_parent_generation == request->parent_generation)
+        return CL_NATIVE_PREPARE_NOT_READY;
+
+    /* The adapter is the transaction owner: stage provider media before the
+     * socket and roll it back if the socket cannot be prepared. The provider
+     * candidate remains opaque inside the composite response token. */
+    {
+        CLNativePrepareStatus media_status;
+        void *media_transaction = NULL;
+        const void *media_candidate = NULL;
+        media_status = adapter->transaction_owner.prepare_type111(
+            adapter->transaction_owner.context, request, &media_transaction,
+            &media_candidate);
+        if (media_status != CL_NATIVE_PREPARE_READY)
+            return media_status;
+        if (!media_transaction) {
+            adapter->transaction_owner.rollback_type111(
+                adapter->transaction_owner.context, media_transaction,
+                media_candidate);
+            return CL_NATIVE_PREPARE_ERROR;
+        }
+        adapter->media_transaction = media_transaction;
+        adapter->media_candidate_entry = media_candidate;
+        adapter->media_prepared = 1;
+    }
     result = cl_honda_setup_transport_prepare(
         &adapter->transport, request->parent_generation,
         request->stream_generation, adapter->bind_ipv4);
-    if (result != CL_HONDA_SETUP_TRANSPORT_OK)
+    if (result != CL_HONDA_SETUP_TRANSPORT_OK) {
+        adapter->transaction_owner.rollback_type111(
+            adapter->transaction_owner.context, adapter->media_transaction,
+            adapter->media_candidate_entry);
+        setup_adapter_clear_transaction(adapter);
         return result == CL_HONDA_SETUP_TRANSPORT_SOCKET_FAILED
                    ? CL_NATIVE_PREPARE_ALLOCATION_FAILED
                    : CL_NATIVE_PREPARE_ERROR;
+    }
 
     adapter->candidate.magic = CL_HONDA_SETUP_TRANSPORT_CANDIDATE_MAGIC;
     adapter->candidate.data_port = adapter->transport.data_port;
     adapter->candidate.reserved = 0;
     adapter->candidate.parent_generation = request->parent_generation;
     adapter->candidate.stream_generation = request->stream_generation;
+    adapter->candidate.media_candidate_entry = adapter->media_candidate_entry;
     adapter->transaction_pending = 1;
+    adapter->last_parent_generation = request->parent_generation;
     *transaction = adapter;
     *candidate_entry = &adapter->candidate;
     return CL_NATIVE_PREPARE_READY;
@@ -369,12 +432,29 @@ static int32_t setup_adapter_commit_type111(void *context,
                                             void *transaction) {
     CLHondaSetupTransportSetupAdapter *adapter =
         (CLHondaSetupTransportSetupAdapter *)context;
+    void *media_transaction;
     if (!setup_adapter_valid(adapter) || transaction != adapter ||
         !adapter->transaction_pending ||
+        !adapter->media_prepared || adapter->media_committed ||
+        (adapter->parent_revoked &&
+         adapter->revoked_parent_generation ==
+             adapter->candidate.parent_generation) ||
         adapter->transport.state != CL_HONDA_SETUP_TRANSPORT_PREPARED)
         return -1;
-    /* CLNativeSetupOps commit follows private serialization. Keep the
-     * listener uncommitted until the bridge reports complete response delivery. */
+    media_transaction = adapter->media_transaction;
+    if (adapter->transaction_owner.commit_type111(
+            adapter->transaction_owner.context,
+            media_transaction) != 0)
+        return -1;
+    if (!adapter->transaction_pending ||
+        (adapter->parent_revoked &&
+         adapter->revoked_parent_generation ==
+             adapter->candidate.parent_generation) ||
+        adapter->candidate.parent_generation == 0 ||
+        adapter->media_transaction != media_transaction)
+        return -1;
+    adapter->media_committed = 1;
+    /* Keep the listener uncommitted until confirmed delivery. */
     adapter->response_serialized = 1;
     return 0;
 }
@@ -387,12 +467,25 @@ static int32_t setup_adapter_enable_type111(void *context,
     CLHondaSetupTransportResult result;
     if (!setup_adapter_valid(adapter) || !adapter->transaction_pending ||
         !adapter->response_serialized || adapter->response_delivered ||
+        !adapter->media_committed ||
+        (adapter->parent_revoked &&
+         adapter->revoked_parent_generation == parent_generation) ||
         adapter->candidate.parent_generation != parent_generation ||
         adapter->candidate.stream_generation != stream_generation)
         return -1;
     result = cl_honda_setup_transport_commit(
         &adapter->transport, parent_generation, stream_generation);
     if (result != CL_HONDA_SETUP_TRANSPORT_OK) return -1;
+    if (adapter->transaction_owner.enable_type111(
+            adapter->transaction_owner.context, parent_generation,
+            stream_generation) != 0)
+        return -1;
+    if (!adapter->transaction_pending ||
+        (adapter->parent_revoked &&
+         adapter->revoked_parent_generation == parent_generation) ||
+        adapter->candidate.parent_generation != parent_generation ||
+        adapter->candidate.stream_generation != stream_generation)
+        return -1;
     adapter->response_delivered = 1;
     return 0;
 }
@@ -400,40 +493,84 @@ static int32_t setup_adapter_enable_type111(void *context,
 static int32_t setup_adapter_withdraw_identity(
     CLHondaSetupTransportSetupAdapter *adapter, uint64_t parent_generation,
     uint64_t stream_generation) {
-    CLHondaSetupTransportResult result;
+    CLHondaSetupTransportResult transport_result;
+    int32_t media_result;
     if (!setup_adapter_valid(adapter) || !parent_generation ||
         !stream_generation)
         return -1;
     if (!adapter->transaction_pending &&
         adapter->transport.state == CL_HONDA_SETUP_TRANSPORT_EMPTY)
-        return 0;
+        return adapter->retired_parent_generation == parent_generation &&
+                       adapter->retired_stream_generation == stream_generation
+                   ? 0 : -1;
     if (adapter->candidate.parent_generation != parent_generation ||
         adapter->candidate.stream_generation != stream_generation)
         return -1;
+    media_result = 0;
+    if (!adapter->media_withdrawn) {
+        media_result = adapter->transaction_owner.withdraw_type111(
+            adapter->transaction_owner.context, parent_generation,
+            stream_generation);
+        if (media_result == 0) adapter->media_withdrawn = 1;
+    }
     if (adapter->transport.state == CL_HONDA_SETUP_TRANSPORT_PREPARED)
-        result = cl_honda_setup_transport_rollback(
+        transport_result = cl_honda_setup_transport_rollback(
             &adapter->transport, parent_generation, stream_generation);
     else
-        result = cl_honda_setup_transport_withdraw_stream(
+        transport_result = cl_honda_setup_transport_withdraw_stream(
             &adapter->transport, parent_generation, stream_generation);
-    if (result == CL_HONDA_SETUP_TRANSPORT_OK ||
-        adapter->transport.state == CL_HONDA_SETUP_TRANSPORT_EMPTY)
+    if (media_result == 0 && transport_result == CL_HONDA_SETUP_TRANSPORT_OK) {
+        adapter->retired_parent_generation = parent_generation;
+        adapter->retired_stream_generation = stream_generation;
         setup_adapter_clear_transaction(adapter);
-    return result == CL_HONDA_SETUP_TRANSPORT_OK ? 0 : -1;
+        return 0;
+    }
+    adapter->cleanup_failed = 1;
+    return -1;
 }
 
 static void setup_adapter_rollback_type111(void *context, void *transaction,
                                             const void *candidate_entry) {
     CLHondaSetupTransportSetupAdapter *adapter =
         (CLHondaSetupTransportSetupAdapter *)context;
+    CLHondaSetupTransportResult transport_result =
+        CL_HONDA_SETUP_TRANSPORT_OK;
     if (!setup_adapter_valid(adapter) ||
         (transaction && transaction != adapter) ||
         (candidate_entry && candidate_entry != &adapter->candidate))
         return;
     if (!adapter->transaction_pending) return;
-    (void)setup_adapter_withdraw_identity(
-        adapter, adapter->candidate.parent_generation,
-        adapter->candidate.stream_generation);
+    if (adapter->candidate.parent_generation == 0 ||
+        adapter->candidate.stream_generation == 0)
+        return;
+    if (adapter->transport.state == CL_HONDA_SETUP_TRANSPORT_PREPARED)
+        transport_result = cl_honda_setup_transport_rollback(
+            &adapter->transport, adapter->candidate.parent_generation,
+            adapter->candidate.stream_generation);
+    else if (adapter->transport.state != CL_HONDA_SETUP_TRANSPORT_EMPTY)
+        transport_result = cl_honda_setup_transport_withdraw_stream(
+            &adapter->transport, adapter->candidate.parent_generation,
+            adapter->candidate.stream_generation);
+    if (adapter->media_prepared && !adapter->media_committed &&
+        !adapter->media_withdrawn) {
+        adapter->transaction_owner.rollback_type111(
+            adapter->transaction_owner.context, adapter->media_transaction,
+            adapter->media_candidate_entry);
+        adapter->media_withdrawn = 1;
+    } else if (adapter->media_prepared && !adapter->media_withdrawn) {
+        adapter->media_withdrawn =
+            adapter->transaction_owner.withdraw_type111(
+            adapter->transaction_owner.context,
+            adapter->candidate.parent_generation,
+            adapter->candidate.stream_generation) == 0;
+    }
+    adapter->retired_parent_generation = adapter->candidate.parent_generation;
+    adapter->retired_stream_generation = adapter->candidate.stream_generation;
+    if (transport_result == CL_HONDA_SETUP_TRANSPORT_OK &&
+        adapter->transport.state == CL_HONDA_SETUP_TRANSPORT_EMPTY)
+        setup_adapter_clear_transaction(adapter);
+    else
+        adapter->cleanup_failed = 1;
 }
 
 static int32_t setup_adapter_withdraw_type111(void *context,
@@ -448,32 +585,65 @@ static int32_t setup_adapter_withdraw_parent_type111(
     void *context, uint64_t parent_generation) {
     CLHondaSetupTransportSetupAdapter *adapter =
         (CLHondaSetupTransportSetupAdapter *)context;
-    CLHondaSetupTransportResult result;
+    CLHondaSetupTransportResult transport_result = CL_HONDA_SETUP_TRANSPORT_OK;
+    int32_t media_result;
     if (!setup_adapter_valid(adapter) || !parent_generation) return -1;
-    if (!adapter->transaction_pending &&
+    if (adapter->parent_revoked &&
+        adapter->revoked_parent_generation == parent_generation &&
+        !adapter->transaction_pending &&
         adapter->transport.state == CL_HONDA_SETUP_TRANSPORT_EMPTY)
         return 0;
-    if (adapter->candidate.parent_generation != parent_generation)
+    if (adapter->transaction_pending &&
+        adapter->candidate.parent_generation != parent_generation)
         return -1;
-    result = cl_honda_setup_transport_withdraw_parent(
-        &adapter->transport, parent_generation);
-    if (result == CL_HONDA_SETUP_TRANSPORT_OK ||
-        adapter->transport.state == CL_HONDA_SETUP_TRANSPORT_EMPTY)
+    if (!adapter->transaction_pending &&
+        adapter->last_parent_generation != parent_generation)
+        return -1;
+    /* Revocation is terminal even if cleanup reports a failure. */
+    adapter->parent_revoked = 1;
+    adapter->revoked_parent_generation = parent_generation;
+    media_result = 0;
+    if (!adapter->media_parent_withdrawn) {
+        media_result = adapter->transaction_owner.withdraw_parent_type111(
+            adapter->transaction_owner.context, parent_generation);
+        if (media_result == 0) adapter->media_parent_withdrawn = 1;
+    }
+    if (adapter->transport.state != CL_HONDA_SETUP_TRANSPORT_EMPTY)
+        transport_result = cl_honda_setup_transport_withdraw_parent(
+            &adapter->transport, parent_generation);
+    if (media_result == 0 && transport_result == CL_HONDA_SETUP_TRANSPORT_OK) {
+        if (adapter->transaction_pending) {
+            adapter->retired_parent_generation = parent_generation;
+            adapter->retired_stream_generation =
+                adapter->candidate.stream_generation;
+        }
         setup_adapter_clear_transaction(adapter);
-    return result == CL_HONDA_SETUP_TRANSPORT_OK ? 0 : -1;
+        return 0;
+    }
+    adapter->cleanup_failed = 1;
+    return -1;
 }
 
 CLHondaSetupTransportResult cl_honda_setup_transport_setup_adapter_init(
     CLHondaSetupTransportSetupAdapter *adapter,
-    const CLNativeSetupOps *authority_delegate, const char *bind_ipv4,
+    const CLNativeSetupOps *transaction_owner, const char *bind_ipv4,
     CLHondaSetupTransportAuthorizePeerFn authorize_peer,
-    void *authorization_context, CLNativeSetupOps *out_ops) {
+    void *authorization_context,
+    CLHondaSetupTransportPeerAdmittedFn peer_admitted,
+    void *peer_admission_context, CLNativeSetupOps *out_ops) {
     struct in_addr address;
     size_t bind_length;
-    if (!adapter || !authority_delegate || !out_ops || !bind_ipv4)
+    if (!adapter || !transaction_owner || !out_ops || !bind_ipv4)
         return CL_HONDA_SETUP_TRANSPORT_INVALID_ARGUMENT;
-    if (!authority_delegate->factory_setup ||
-        !authority_delegate->validate_type111 || !authorize_peer)
+    if (!transaction_owner->factory_setup ||
+        !transaction_owner->validate_type111 ||
+        !transaction_owner->prepare_type111 ||
+        !transaction_owner->commit_type111 ||
+        !transaction_owner->enable_type111 ||
+        !transaction_owner->rollback_type111 ||
+        !transaction_owner->withdraw_type111 ||
+        !transaction_owner->withdraw_parent_type111 || !authorize_peer ||
+        !peer_admitted)
         return CL_HONDA_SETUP_TRANSPORT_AUTHORITY_UNAVAILABLE;
     bind_length = strlen(bind_ipv4);
     if (bind_length == 0 ||
@@ -485,13 +655,11 @@ CLHondaSetupTransportResult cl_honda_setup_transport_setup_adapter_init(
     memset(adapter, 0, sizeof(*adapter));
     cl_honda_setup_transport_init(&adapter->transport);
     memcpy(adapter->bind_ipv4, bind_ipv4, bind_length + 1);
-    adapter->authority_delegate.context = authority_delegate->context;
-    adapter->authority_delegate.factory_setup =
-        authority_delegate->factory_setup;
-    adapter->authority_delegate.validate_type111 =
-        authority_delegate->validate_type111;
+    adapter->transaction_owner = *transaction_owner;
     adapter->authorize_peer = authorize_peer;
     adapter->authorization_context = authorization_context;
+    adapter->peer_admitted = peer_admitted;
+    adapter->peer_admission_context = peer_admission_context;
     adapter->magic = CL_HONDA_SETUP_TRANSPORT_SETUP_MAGIC;
 
     memset(out_ops, 0, sizeof(*out_ops));
@@ -527,6 +695,24 @@ CLHondaSetupTransportResult cl_honda_setup_transport_candidate_data_port(
     return CL_HONDA_SETUP_TRANSPORT_OK;
 }
 
+CLHondaSetupTransportResult cl_honda_setup_transport_candidate_media_entry(
+    const void *candidate_entry, uint64_t parent_generation,
+    uint64_t stream_generation, const void **out_media_entry) {
+    const CLHondaSetupTransportCandidate *candidate =
+        (const CLHondaSetupTransportCandidate *)candidate_entry;
+    if (!candidate || !out_media_entry || !parent_generation ||
+        !stream_generation)
+        return CL_HONDA_SETUP_TRANSPORT_INVALID_ARGUMENT;
+    *out_media_entry = NULL;
+    if (candidate->magic != CL_HONDA_SETUP_TRANSPORT_CANDIDATE_MAGIC)
+        return CL_HONDA_SETUP_TRANSPORT_INVALID_ARGUMENT;
+    if (candidate->parent_generation != parent_generation ||
+        candidate->stream_generation != stream_generation)
+        return CL_HONDA_SETUP_TRANSPORT_STALE_GENERATION;
+    *out_media_entry = candidate->media_candidate_entry;
+    return CL_HONDA_SETUP_TRANSPORT_OK;
+}
+
 CLHondaSetupTransportResult cl_honda_setup_transport_setup_accept(
     CLHondaSetupTransportSetupAdapter *adapter, uint64_t parent_generation,
     uint64_t stream_generation, uint32_t timeout_ms) {
@@ -534,7 +720,31 @@ CLHondaSetupTransportResult cl_honda_setup_transport_setup_accept(
         adapter->candidate.parent_generation != parent_generation ||
         adapter->candidate.stream_generation != stream_generation)
         return CL_HONDA_SETUP_TRANSPORT_INVALID_STATE;
-    return cl_honda_setup_transport_accept(
+    if (adapter->parent_revoked &&
+        adapter->revoked_parent_generation == parent_generation)
+        return CL_HONDA_SETUP_TRANSPORT_STALE_GENERATION;
+    {
+        CLHondaSetupTransportResult result = cl_honda_setup_transport_accept(
         &adapter->transport, parent_generation, stream_generation, timeout_ms,
         adapter->authorize_peer, adapter->authorization_context);
+        if (result != CL_HONDA_SETUP_TRANSPORT_OK) return result;
+        if (adapter->peer_admitted(adapter->peer_admission_context,
+                parent_generation, stream_generation) != 1) {
+            const int32_t cleanup = setup_adapter_withdraw_identity(
+                adapter, parent_generation, stream_generation);
+            return cleanup == 0 ? CL_HONDA_SETUP_TRANSPORT_PEER_REJECTED
+                                : CL_HONDA_SETUP_TRANSPORT_CLOSE_FAILED;
+        }
+        if (!adapter->transaction_pending ||
+            (adapter->parent_revoked &&
+             adapter->revoked_parent_generation == parent_generation) ||
+            adapter->candidate.parent_generation != parent_generation ||
+            adapter->candidate.stream_generation != stream_generation) {
+            (void)setup_adapter_withdraw_identity(
+                adapter, parent_generation, stream_generation);
+            return CL_HONDA_SETUP_TRANSPORT_STALE_GENERATION;
+        }
+        adapter->peer_admission_complete = 1;
+        return CL_HONDA_SETUP_TRANSPORT_OK;
+    }
 }

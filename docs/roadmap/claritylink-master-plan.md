@@ -41,9 +41,12 @@ retained below for provenance and is not an active task list.
    after the preceding receiver milestones meet their acceptance criteria.
 5. **Complete receiver-to-renderer integration — In Review.**
    PR [#210](https://github.com/bmreyes25/ClarityLink/pull/210) is open and
-   awaits independent review; PR #213 carries the continuing integration
-   work. Read each PR for exact-head checks. Synthetic media is not genuine
-   end-to-end delivery.
+   awaits independent review; PR [#213](https://github.com/bmreyes25/ClarityLink/pull/213)
+   carries the continuing integration work, including CL-T111-INTEGRATION-61B's
+   project-owned Type111 provider/transport transaction coordination. Its
+   connected lab coverage uses synthetic authority and loopback sockets. Read
+   each PR for exact-head checks. Synthetic media is not genuine end-to-end
+   delivery.
 6. **Physical Honda integration, warning preservation, and restoration — Deferred and gated.**
    No vehicle operation is authorized. Revisit only after technical and
    qualified safety review, exact owner approval, warning-priority evidence,

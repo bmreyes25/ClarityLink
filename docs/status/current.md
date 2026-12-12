@@ -2,6 +2,18 @@
 
 This is the authoritative current project status. The [master roadmap](../roadmap/claritylink-master-plan.md) holds project milestones; [next action](next-action.md) holds the receiver work order.
 
+## CL-T111-INTEGRATION-61B — Type111 transaction coordination (ECC recheck passed)
+
+**QUESTION →** Can the existing JMCS SETUP transaction and `AuthorizedMediaProvider` own one coherent Type111 child lifecycle, including response delivery, peer admission, parent revocation, rollback, and stale generations?
+
+**METHOD →** A project-owned setup adapter delegates the existing provider prepare/commit/enable/withdraw callbacks and owns the matching generation-bound transport transaction. A connected synthetic lab test exercises secondary-only and Type110-plus-Type111 cases, replacement and stale generations, delivery rollback, peer rejection/admission, terminal parent revocation, decoder-factory reentrancy, and bind during blocked teardown. It uses modeled authority and loopback sockets only.
+
+**OBSERVATION →** `tools/build_r7b_host.sh`, `authorized_media_provider_test`, the strict bridge harness, the strict transport harness, public-safety, repository-health, source-discovery, and `git diff --check` pass. A failed stage leaves a preexisting receiver-owned Type111 stream intact. A bind attempted during receiver teardown returns before the decoder close completes. Parent revocation from the peer-authorizer callback leaves the transport empty and closes the accepted descriptor. Decoder creation can call back into provider state without holding the provider mutex. The full `tools/run_tests.sh` runner could not start locally because `pytest` is not installed.
+
+**CONCLUSION →** The offline adapter coordinates provider and transport lifecycle under one project-owned transaction context. Its peer-authorizer is an authority boundary contract; the lab uses synthetic modeled authority. This does not establish JMCS integration, production peer authentication, genuine iPhone media, Honda compatibility, or physical display output.
+
+**NEXT ACTION →** After guarded publication on PR #213, verify exact-head Offline CI and CodeQL, then record the remote result on issue #62. `safeForHonda() == false`; no vehicle session or Honda-specific evidence is part of this milestone.
+
 ## Campaign 60 — source integration direction
 
 The reviewed JMCS binary has a single primary-screen callback, constructs one primary display descriptor in the examined `/info` path, and skips Type111 in the examined SETUP path. That establishes missing implementation in this build; it does not establish that a legitimately rebuilt JMCS cannot add it. The selected direction is a small source-level JMCS adapter that keeps the receiver as sole owner of authentication, Type110, session lifetime, and protocol security, then calls the existing ClarityLink companion at `/info`, accepted Type111 SETUP, media handoff, and parent teardown.

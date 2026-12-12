@@ -37,15 +37,42 @@ AuthorizedMediaProvider::Binding& AuthorizedMediaProvider::binding(StreamType ty
 bool AuthorizedMediaProvider::stage_type111(uint64_t parent, uint64_t child,
                                              uint16_t id, uint32_t width,
                                              uint32_t height) {
-  std::lock_guard<std::mutex> lock(mutex_);
+  std::unique_lock<std::mutex> lock(mutex_);
   if (closed_ || !authorized_ || parent_ended_ || parent != generation_ ||
-      secondary_.id || child <= secondary_.generation || !id || id == primary_.id ||
+      stage_in_progress_ || secondary_teardown_in_progress_ || secondary_.id ||
+      child <= secondary_.generation ||
+      !id || id == primary_.id ||
       !width || !height || width > 4096 || height > 4096) return false;
-  // No separate Type110 admission or synthetic primary is required here.
-  if (!receiver_.setup(parent, {{StreamType::Type111, id, false, width, height}}))
-    return false;
-  secondary_ = {id, child, width, height, false, false, {}};
-  return true;
+  stage_in_progress_ = true;
+  stage_cancelled_ = false;
+  pending_stage_parent_generation_ = parent;
+  pending_stage_stream_generation_ = child;
+  pending_stage_connection_id_ = id;
+  lock.unlock();
+
+  // Receiver setup may create a platform decoder and call back into the
+  // provider. Do not hold mutex_ across that external callback boundary.
+  const bool setup_succeeded = receiver_.setup(
+      parent, {{StreamType::Type111, id, false, width, height}});
+
+  lock.lock();
+  const bool still_current = stage_in_progress_ &&
+      pending_stage_parent_generation_ == parent &&
+      pending_stage_stream_generation_ == child &&
+      pending_stage_connection_id_ == id && !stage_cancelled_ &&
+      !closed_ && authorized_ && !parent_ended_ && setup_succeeded;
+  if (still_current)
+    secondary_ = {id, child, width, height, false, false, false, false, {}};
+  stage_in_progress_ = false;
+  stage_cancelled_ = false;
+  pending_stage_parent_generation_ = 0;
+  pending_stage_stream_generation_ = 0;
+  pending_stage_connection_id_ = 0;
+  lock.unlock();
+
+  if (setup_succeeded && !still_current)
+    receiver_.close_stream(StreamType::Type111);
+  return still_current;
 }
 
 bool AuthorizedMediaProvider::bind(StreamType type, uint16_t id, uint64_t stream_generation,
@@ -54,6 +81,10 @@ bool AuthorizedMediaProvider::bind(StreamType type, uint16_t id, uint64_t stream
   if ((parent_ended_ && type == StreamType::Type111) ||
       closed_ || !authorized_ || !id || !stream_generation || !width || !height || width > 4096 || height > 4096 ||
       (type != StreamType::Type110 && type != StreamType::Type111)) return false;
+  if ((type == StreamType::Type110 && primary_teardown_in_progress_) ||
+      (type == StreamType::Type111 &&
+       (secondary_teardown_in_progress_ || stage_in_progress_)))
+    return false;
   Binding& b = binding(type);
   uint32_t negotiated_width = 0, negotiated_height = 0;
   if (!receiver_.admitted_stream_format(type, id, generation_, negotiated_width,
@@ -70,8 +101,9 @@ bool AuthorizedMediaProvider::bind(StreamType type, uint16_t id, uint64_t stream
       } else ++it;
     }
   }
-  b = {id, stream_generation, width, height, false,
-       type == StreamType::Type110, {}};
+  const bool primary = type == StreamType::Type110;
+  b = {id, stream_generation, width, height, false, primary, primary,
+       primary, {}};
   return true;
 }
 
@@ -86,6 +118,22 @@ bool AuthorizedMediaProvider::enable_stream(StreamType type,
   if (!b.id || b.ended || b.generation != stream_generation ||
       !receiver_.admitted_stream(type, b.id, generation_))
     return false;
+  b.response_delivered = true;
+  b.media_enabled = b.peer_authorized;
+  return true;
+}
+
+bool AuthorizedMediaProvider::confirm_peer_authorized(
+    uint64_t parent_generation, uint64_t stream_generation) {
+  std::lock_guard<std::mutex> lock(mutex_);
+  Binding& b = secondary_;
+  if (closed_ || !authorized_ || parent_ended_ ||
+      parent_generation != generation_ || !stream_generation || !b.id ||
+      b.ended || !b.response_delivered ||
+      b.generation != stream_generation ||
+      !receiver_.admitted_stream(StreamType::Type111, b.id, generation_))
+    return false;
+  b.peer_authorized = true;
   b.media_enabled = true;
   return true;
 }
@@ -204,18 +252,54 @@ bool AuthorizedMediaProvider::end_stream(StreamType type, uint64_t stream_genera
 }
 
 bool AuthorizedMediaProvider::close_stream(StreamType type, uint64_t stream_generation) {
-  std::lock_guard<std::mutex> lock(mutex_);
+  std::unique_lock<std::mutex> lock(mutex_);
   if (closed_ || !authorized_ ||
       (type != StreamType::Type110 && type != StreamType::Type111)) return false;
-  return close_stream_locked(type, stream_generation, false);
+  if (type == StreamType::Type111 && stage_in_progress_ &&
+      pending_stage_stream_generation_ == stream_generation) {
+    stage_cancelled_ = true;
+    lock.unlock();
+    receiver_.request_close_stream(StreamType::Type111);
+    return true;
+  }
+  Binding& b = binding(type);
+  const bool had_stream = b.id != 0 && b.generation == stream_generation;
+  const bool closed = close_stream_locked(type, stream_generation, false);
+  bool& teardown_in_progress = type == StreamType::Type110
+      ? primary_teardown_in_progress_ : secondary_teardown_in_progress_;
+  if (closed && had_stream) teardown_in_progress = true;
+  lock.unlock();
+  if (closed && had_stream) {
+    receiver_.close_stream(type);
+    lock.lock();
+    teardown_in_progress = false;
+  }
+  return closed;
 }
 
 bool AuthorizedMediaProvider::withdraw_parent_type111(uint64_t parent_generation) {
-  std::lock_guard<std::mutex> lock(mutex_);
+  std::unique_lock<std::mutex> lock(mutex_);
   if (parent_generation == 0 || parent_generation != generation_) return false;
   if (closed_ || !authorized_) return false;
   parent_ended_ = true;
-  return close_stream_locked(StreamType::Type111, secondary_.generation, true);
+  if (stage_in_progress_ &&
+      pending_stage_parent_generation_ == parent_generation) {
+    stage_cancelled_ = true;
+    lock.unlock();
+    receiver_.request_close_stream(StreamType::Type111);
+    return true;
+  }
+  const bool had_stream = secondary_.id != 0;
+  const bool withdrawn = close_stream_locked(
+      StreamType::Type111, secondary_.generation, true);
+  if (withdrawn && had_stream) secondary_teardown_in_progress_ = true;
+  lock.unlock();
+  if (withdrawn && had_stream) {
+    receiver_.close_stream(StreamType::Type111);
+    lock.lock();
+    secondary_teardown_in_progress_ = false;
+  }
+  return withdrawn;
 }
 
 bool AuthorizedMediaProvider::close_stream_locked(StreamType type,
@@ -224,9 +308,7 @@ bool AuthorizedMediaProvider::close_stream_locked(StreamType type,
   if (b.generation != stream_generation) return false;
   if (!b.id) return idempotent && (b.generation == 0 || b.ended);
 
-  // Stop queue ownership before asking ReceiverGeneration to destroy the
-  // decoder. This call is synchronous: the caller may release its borrowed
-  // Surface only after close_stream returns.
+  // Stop queue ownership before the caller destroys the receiver decoder.
   for (auto it = queue_.begin(); it != queue_.end();) {
     if (it->type == type) {
       retained_bytes_ -= it->access_unit.size() + it->codec_configuration.size();
@@ -235,19 +317,22 @@ bool AuthorizedMediaProvider::close_stream_locked(StreamType type,
       ++it;
     }
   }
-  receiver_.close_stream(type);
   b.id = 0;
   b.width = 0;
   b.height = 0;
   b.codec_configuration.clear();
   b.ended = true;
   b.media_enabled = false;
+  b.response_delivered = false;
+  b.peer_authorized = false;
   return true;
 }
 
 void AuthorizedMediaProvider::close() noexcept {
   std::lock_guard<std::mutex> lock(mutex_);
-  closed_ = true; queue_.clear(); retained_bytes_ = 0;
+  closed_ = true;
+  if (stage_in_progress_) stage_cancelled_ = true;
+  queue_.clear(); retained_bytes_ = 0;
   primary_ = {}; secondary_ = {};
 }
 size_t AuthorizedMediaProvider::pending() const noexcept {

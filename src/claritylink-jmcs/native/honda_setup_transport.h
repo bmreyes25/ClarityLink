@@ -56,34 +56,63 @@ typedef struct CLHondaSetupTransportCandidate {
     uint16_t reserved;
     uint64_t parent_generation;
     uint64_t stream_generation;
+    /* Opaque candidate owned by the delegated media provider. It is carried
+     * with this adapter token so one response builder can coordinate both
+     * candidates without assigning either a Honda wire representation. */
+    const void *media_candidate_entry;
 } CLHondaSetupTransportCandidate;
 
 /* The owner must consult an already established, stream-specific authority
  * boundary. This callback receives no Honda private data and must return
- * promptly without reentering the transport: 1 authorizes this accepted
- * socket, 0 rejects it, and any other value fails closed. Address-only checks
- * are not authentication unless the owning contract establishes them as
+ * promptly. It must not recursively accept on this transport; parent
+ * revocation may synchronously withdraw it, and accept revalidates the
+ * transport before retaining the accepted descriptor. Return 1 to authorize,
+ * 0 to reject, and any other value to fail closed. Address-only checks are
+ * not authentication unless the owning contract establishes them as
  * sufficient. */
 typedef int32_t (*CLHondaSetupTransportAuthorizePeerFn)(
     void *context, int32_t accepted_fd, uint64_t parent_generation,
     uint64_t stream_generation);
 
+/* Runs only after the peer authorizer accepts and the transport owns the
+ * accepted descriptor. It must enable media for the exact same generations.
+ * A failed callback causes the adapter to withdraw both media and transport. */
+typedef int32_t (*CLHondaSetupTransportPeerAdmittedFn)(
+    void *context, uint64_t parent_generation, uint64_t stream_generation);
+
 /* One adapter context owns one Type111 child. Call initialization once before
  * use; do not reinitialize while descriptors are live. The caller supplies
- * the existing project-owned SETUP authority validator and factory delegate.
- * Initialization requires a peer authorizer; tests may use modeled inputs,
- * but production use requires an evidenced stream-specific security owner. */
+ * the existing project-owned factory, authority, and provider lifecycle
+ * callbacks as one transaction owner. Initialization requires both a peer
+ * authorizer and a post-authorization media admission callback; tests may use
+ * modeled inputs, but production use requires an evidenced stream-specific
+ * security owner. */
 typedef struct CLHondaSetupTransportSetupAdapter {
     uint32_t magic;
     CLHondaSetupTransport transport;
     char bind_ipv4[CL_HONDA_SETUP_TRANSPORT_IPV4_TEXT_MAX];
-    CLNativeSetupOps authority_delegate;
+    CLNativeSetupOps transaction_owner;
     CLHondaSetupTransportAuthorizePeerFn authorize_peer;
     void *authorization_context;
+    CLHondaSetupTransportPeerAdmittedFn peer_admitted;
+    void *peer_admission_context;
     CLHondaSetupTransportCandidate candidate;
+    void *media_transaction;
+    const void *media_candidate_entry;
     int32_t transaction_pending;
+    int32_t media_prepared;
+    int32_t media_committed;
+    int32_t media_withdrawn;
+    int32_t media_parent_withdrawn;
     int32_t response_serialized;
     int32_t response_delivered;
+    int32_t peer_admission_complete;
+    int32_t parent_revoked;
+    uint64_t revoked_parent_generation;
+    uint64_t last_parent_generation;
+    uint64_t retired_parent_generation;
+    uint64_t retired_stream_generation;
+    int32_t cleanup_failed;
 } CLHondaSetupTransportSetupAdapter;
 
 /* Call from a project-owned CLNativeSetupOps prepare callback only after the
@@ -127,20 +156,27 @@ CLHondaSetupTransportResult cl_honda_setup_transport_withdraw_parent(
     CLHondaSetupTransport *transport, uint64_t parent_generation);
 
 /* Populate callbacks for the existing CLNativeSetupOps transaction. The
- * factory and validation callbacks remain delegated to their original
- * project owners. prepare stages an internal port token; commit records
- * successful private serialization without enabling acceptance; enable,
- * called only after confirmed response delivery, opens acceptance for this
- * generation. The token must be converted by the caller's response builder;
- * this adapter invents no CFLite keys or wire fields. */
+ * factory, validation, and media lifecycle callbacks remain delegated to the
+ * original owner. prepare stages both provider media and an internal port
+ * token; commit records successful private serialization without enabling
+ * acceptance; enable runs only after confirmed response delivery. The media
+ * remains closed until setup_accept completes both peer authorization and
+ * peer_admitted for the same generation. The response candidate is an opaque
+ * composite for the caller's builder; this adapter invents no CFLite keys or
+ * wire fields. */
 CLHondaSetupTransportResult cl_honda_setup_transport_setup_adapter_init(
     CLHondaSetupTransportSetupAdapter *adapter,
-    const CLNativeSetupOps *authority_delegate, const char *bind_ipv4,
+    const CLNativeSetupOps *transaction_owner, const char *bind_ipv4,
     CLHondaSetupTransportAuthorizePeerFn authorize_peer,
-    void *authorization_context, CLNativeSetupOps *out_ops);
+    void *authorization_context,
+    CLHondaSetupTransportPeerAdmittedFn peer_admitted,
+    void *peer_admission_context, CLNativeSetupOps *out_ops);
 CLHondaSetupTransportResult cl_honda_setup_transport_candidate_data_port(
     const void *candidate_entry, uint64_t parent_generation,
     uint64_t stream_generation, uint16_t *out_port);
+CLHondaSetupTransportResult cl_honda_setup_transport_candidate_media_entry(
+    const void *candidate_entry, uint64_t parent_generation,
+    uint64_t stream_generation, const void **out_media_entry);
 CLHondaSetupTransportResult cl_honda_setup_transport_setup_accept(
     CLHondaSetupTransportSetupAdapter *adapter, uint64_t parent_generation,
     uint64_t stream_generation, uint32_t timeout_ms);

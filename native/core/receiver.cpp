@@ -210,6 +210,8 @@ bool ReceiverGeneration::setup(uint64_t generation, const std::vector<StreamConf
           (config.type == StreamType::Type111 && cancel_secondary_setup_.load())) {
         events_.push_back(config.type == StreamType::Type111
             ? "TYPE111_SETUP_CANCELLED_BEFORE_COMMIT" : "TYPE110_SETUP_CANCELLED_BEFORE_COMMIT");
+        if (config.type == StreamType::Type111)
+          cancel_secondary_setup_.store(false);
         sync_state();
         return false;
       }

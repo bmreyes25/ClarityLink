@@ -41,6 +41,13 @@ typedef struct MockFactory {
     int32_t type110_calls;
     const void *type110_response;
     int32_t authority_ready;
+    int32_t media_prepare_calls;
+    int32_t media_commit_calls;
+    int32_t media_enable_calls;
+    int32_t media_rollback_calls;
+    int32_t media_withdraw_calls;
+    int32_t media_parent_withdraw_calls;
+    int32_t media_candidate_token;
 } MockFactory;
 
 typedef struct MockBridgeContext {
@@ -87,6 +94,66 @@ static CLNativeReadiness mock_validate_type111(
         !request->accepted_auxiliary_capability)
         return CL_NATIVE_READINESS_AUTHORITY_UNAVAILABLE;
     return CL_NATIVE_READINESS_READY;
+}
+
+static CLNativePrepareStatus mock_prepare_type111(
+    void *context, const CLNativeSetupRequest *request, void **transaction,
+    const void **candidate_entry) {
+    MockFactory *factory = (MockFactory *)context;
+    assert(factory != NULL && request != NULL && request->stream_type == 111);
+    assert(transaction != NULL && candidate_entry != NULL);
+    ++factory->media_prepare_calls;
+    *transaction = factory;
+    *candidate_entry = &factory->media_candidate_token;
+    return CL_NATIVE_PREPARE_READY;
+}
+
+static int32_t mock_commit_type111(void *context, void *transaction) {
+    MockFactory *factory = (MockFactory *)context;
+    assert(factory != NULL && transaction == factory);
+    ++factory->media_commit_calls;
+    return 0;
+}
+
+static int32_t mock_enable_type111(void *context, uint64_t parent_generation,
+                                   uint64_t stream_generation) {
+    MockFactory *factory = (MockFactory *)context;
+    assert(factory != NULL && parent_generation != 0 && stream_generation != 0);
+    ++factory->media_enable_calls;
+    return 0;
+}
+
+static void mock_rollback_type111(void *context, void *transaction,
+                                  const void *candidate_entry) {
+    MockFactory *factory = (MockFactory *)context;
+    assert(factory != NULL && transaction == factory);
+    assert(candidate_entry == &factory->media_candidate_token);
+    ++factory->media_rollback_calls;
+}
+
+static int32_t mock_withdraw_type111(void *context,
+                                     uint64_t parent_generation,
+                                     uint64_t stream_generation) {
+    MockFactory *factory = (MockFactory *)context;
+    assert(factory != NULL && parent_generation != 0 && stream_generation != 0);
+    ++factory->media_withdraw_calls;
+    return 0;
+}
+
+static int32_t mock_withdraw_parent_type111(void *context,
+                                           uint64_t parent_generation) {
+    MockFactory *factory = (MockFactory *)context;
+    assert(factory != NULL && parent_generation != 0);
+    ++factory->media_parent_withdraw_calls;
+    return 0;
+}
+
+static int32_t admit_mock_peer(void *context, uint64_t parent_generation,
+                               uint64_t stream_generation) {
+    int32_t *calls = (int32_t *)context;
+    assert(calls != NULL && parent_generation != 0 && stream_generation != 0);
+    ++*calls;
+    return 1;
 }
 
 static int32_t mock_bridge_original_setup(
@@ -144,7 +211,7 @@ int main(void) {
     int accepted_fd;
     MockPeerAuthority authority = {7, 11, 0, 0};
     MockPeerAuthority setup_authority = {77, 71, 1, 0};
-    MockFactory factory = {0, NULL, 1};
+    MockFactory factory = {.authority_ready = 1};
     CLHondaSetupTransportSetupAdapter setup_adapter;
     CLHondaSetupTransportSetupAdapter bridge_adapter;
     CLNativeSetupOps authority_delegate;
@@ -157,6 +224,7 @@ int main(void) {
     uint16_t candidate_port;
     int type110_response_token = 110;
     int factory_fallback_token = -1;
+    int32_t peer_admission_calls = 0;
 
     cl_honda_setup_transport_init(&transport);
     assert(cl_honda_setup_transport_prepare(&transport, 1, 1, NULL) ==
@@ -286,9 +354,17 @@ int main(void) {
     authority_delegate.context = &factory;
     authority_delegate.factory_setup = mock_factory_setup;
     authority_delegate.validate_type111 = mock_validate_type111;
+    authority_delegate.prepare_type111 = mock_prepare_type111;
+    authority_delegate.commit_type111 = mock_commit_type111;
+    authority_delegate.enable_type111 = mock_enable_type111;
+    authority_delegate.rollback_type111 = mock_rollback_type111;
+    authority_delegate.withdraw_type111 = mock_withdraw_type111;
+    authority_delegate.withdraw_parent_type111 =
+        mock_withdraw_parent_type111;
     assert(cl_honda_setup_transport_setup_adapter_init(
                &setup_adapter, &authority_delegate, "127.0.0.1",
-               authorize_mock_peer, &setup_authority, &setup_ops) ==
+               authorize_mock_peer, &setup_authority, admit_mock_peer,
+               &peer_admission_calls, &setup_ops) ==
            CL_HONDA_SETUP_TRANSPORT_OK);
 
     memset(requests, 0, sizeof(requests));
@@ -316,6 +392,14 @@ int main(void) {
                results[1].candidate_entry, 77, 71, &candidate_port) ==
            CL_HONDA_SETUP_TRANSPORT_OK);
     assert(candidate_port != 0);
+    {
+        const void *media_candidate = NULL;
+        assert(cl_honda_setup_transport_candidate_media_entry(
+                   results[1].candidate_entry, 77, 71, &media_candidate) ==
+               CL_HONDA_SETUP_TRANSPORT_OK);
+        assert(media_candidate == &factory.media_candidate_token);
+    }
+    assert(factory.media_prepare_calls == 1);
     assert(setup_adapter.transport.state == CL_HONDA_SETUP_TRANSPORT_PREPARED);
     assert(cl_honda_setup_transport_setup_accept(
                &setup_adapter, 77, 71, 0) ==
@@ -323,12 +407,14 @@ int main(void) {
     assert(cl_native_setup_finalize_type111(&results[1], 1) ==
            CL_NATIVE_SETUP_TYPE111_COMMITTED);
     assert(setup_adapter.response_serialized == 1);
+    assert(factory.media_commit_calls == 1);
     assert(setup_adapter.transport.state == CL_HONDA_SETUP_TRANSPORT_PREPARED);
     assert(cl_honda_setup_transport_setup_accept(
                &setup_adapter, 77, 71, 0) ==
            CL_HONDA_SETUP_TRANSPORT_INVALID_STATE);
     assert(setup_ops.enable_type111(setup_ops.context, 77, 71) == 0);
     assert(setup_adapter.response_delivered == 1);
+    assert(factory.media_enable_calls == 1);
     peer_fd = connect_loopback(candidate_port);
     assert(cl_honda_setup_transport_setup_accept(
                &setup_adapter, 77, 71, 1000) ==
@@ -336,10 +422,13 @@ int main(void) {
     accepted_fd = cl_honda_setup_transport_borrow_fd(
         &setup_adapter.transport, 77, 71);
     assert(accepted_fd >= 0 && setup_authority.calls == 1);
+    assert(peer_admission_calls == 1 &&
+           setup_adapter.peer_admission_complete == 1);
     assert(cl_native_setup_withdraw_type111(&setup_ops, 77, 71) == 0);
     assert_closed(accepted_fd);
     close(peer_fd);
     assert(setup_adapter.transport.state == CL_HONDA_SETUP_TRANSPORT_EMPTY);
+    assert(factory.media_withdraw_calls == 1);
     assert(results[0].response_entry == &type110_response_token);
 
     /* A serialized candidate whose delivery fails remains prepared until the
@@ -374,7 +463,8 @@ int main(void) {
     setup_authority.calls = 0;
     assert(cl_honda_setup_transport_setup_adapter_init(
                &bridge_adapter, &authority_delegate, "127.0.0.1",
-               authorize_mock_peer, &setup_authority, &setup_ops) ==
+               authorize_mock_peer, &setup_authority, admit_mock_peer,
+               &peer_admission_calls, &setup_ops) ==
            CL_HONDA_SETUP_TRANSPORT_OK);
     memset(&bridge_bindings, 0, sizeof(bridge_bindings));
     bridge_bindings.context = &bridge;
@@ -416,6 +506,7 @@ int main(void) {
     assert(accepted_fd >= 0 && setup_authority.calls == 1);
     assert(cl_honda_setup_bridge_parent_ended(&bridge_result) ==
            CL_HONDA_BRIDGE_PARENT_ENDED);
+    assert(factory.media_parent_withdraw_calls == 1);
     assert_closed(accepted_fd);
     close(peer_fd);
     assert(bridge_adapter.transport.state == CL_HONDA_SETUP_TRANSPORT_EMPTY);

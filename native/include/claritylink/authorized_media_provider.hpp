@@ -32,9 +32,9 @@ class AuthorizedMediaProvider final {
                           bool synthetic_lab_mode);
   bool bind(StreamType type, uint16_t connection_id, uint64_t stream_generation,
             uint32_t width, uint32_t height);
-  // Serialized SETUP prepare for a receiver-owned primary. The caller owns
-  // exclusive secondary lifecycle control and must not reenter from decoder
-  // creation. Roll back via close_stream, enable only on confirmed delivery.
+  // Serialized SETUP prepare for a receiver-owned primary. Decoder creation
+  // runs without the provider mutex; cancellation or parent revocation during
+  // creation is terminal and rolls the staged Type111 stream back.
   // The connection ID is a local handle, never a truncated wire identity.
   bool stage_type111(uint64_t parent_generation, uint64_t stream_generation,
                      uint16_t connection_id, uint32_t width, uint32_t height);
@@ -42,6 +42,12 @@ class AuthorizedMediaProvider final {
   // confirmed delivered to the same parent and stream generation.
   bool enable_stream(StreamType type, uint64_t parent_generation,
                      uint64_t stream_generation);
+  // Completes Type111 admission after an already authorized peer has been
+  // accepted on the matching transport generation. The provider does not
+  // authenticate peers; a production caller still requires a separately
+  // reviewed capability. Synthetic lab tests may model this transition.
+  bool confirm_peer_authorized(uint64_t parent_generation,
+                               uint64_t stream_generation);
   Result enqueue(Unit unit);
   Result drain_one();
   bool end_stream(StreamType type, uint64_t stream_generation, uint64_t timestamp);
@@ -68,6 +74,8 @@ class AuthorizedMediaProvider final {
     uint32_t width = 0, height = 0;
     bool ended = false;
     bool media_enabled = false;
+    bool response_delivered = false;
+    bool peer_authorized = false;
     // The first admitted unit pins the stream's codec configuration. Later
     // units must carry the same configuration until this binding is retired.
     std::vector<uint8_t> codec_configuration;
@@ -85,6 +93,13 @@ class AuthorizedMediaProvider final {
   bool authorized_;
   bool closed_ = false;
   bool parent_ended_ = false;
+  bool stage_in_progress_ = false;
+  bool stage_cancelled_ = false;
+  bool primary_teardown_in_progress_ = false;
+  bool secondary_teardown_in_progress_ = false;
+  uint64_t pending_stage_parent_generation_ = 0;
+  uint64_t pending_stage_stream_generation_ = 0;
+  uint16_t pending_stage_connection_id_ = 0;
   Binding primary_, secondary_;
   std::deque<Unit> queue_;
   size_t retained_bytes_ = 0;
