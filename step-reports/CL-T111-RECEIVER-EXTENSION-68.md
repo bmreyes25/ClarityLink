@@ -61,5 +61,8 @@ production acceptance and Steps 3–4 remain open.
 The first exact-head Offline CI run found two repository-health omissions in
 this documentation change: the mutable current-status SHA-256 had not been
 refreshed, and the new report had not yet been added to `step-reports/README.md`.
-Both are being corrected without changing historical CL-R0 review scope. This
-campaign does not claim CI success until the corrected exact head completes.
+Both were corrected without changing historical CL-R0 review scope. The
+corrected exact head `0c458a9bf339f69b147ff088161ee8d6794546b8` passed local
+repository health and hosted [Offline CI](https://github.com/bmreyes25/ClarityLink/actions/runs/49026494433),
+[API 17 runtime recovery](https://github.com/bmreyes25/ClarityLink/actions/runs/49026494432),
+and [CodeQL](https://github.com/bmreyes25/ClarityLink/actions/runs/49026494420).
