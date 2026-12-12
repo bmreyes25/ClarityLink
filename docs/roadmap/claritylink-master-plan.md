@@ -40,9 +40,12 @@ retained below for provenance and is not an active task list.
    transport, security, and ingress work remain partial or deferred.
    Campaign 64's host and API17 build results do not establish a receiver
    callsite, Honda descriptor schema, accepted capability, or production
-   compatibility. The hosted API17 workflow referenced an emulator-runner SHA
-   excluded by current selected-action policy; a policy-allowed SHA is pinned,
-   but scheduling causality awaits a new hosted run. Protected-baseline
+   compatibility. The policy-allowed API17 emulator-runner revision scheduled
+   a real hosted job, which stopped before emulator execution because the
+   workflow installed build-tools 35.0.0 while test APK builders selected
+   36.1.0. The workflow now selects 35.0.0. Offline CI exposed stale CL-R0
+   hashes for updated authoritative docs; the existing integrity record is
+   refreshed. Verify both fixes in the next hosted run. Protected-baseline
    public-safety zero-job failures remain unexplained.
    **Integration order:** merge PR #210 into `main` after its normal review and
    protected checks; then retarget PR #213 to the resulting `main` and resolve

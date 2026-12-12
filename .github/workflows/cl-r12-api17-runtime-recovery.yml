@@ -48,6 +48,7 @@ jobs:
       ANDROID_HOME: ${{ github.workspace }}/.ci-android-sdk
       ANDROID_SDK_ROOT: ${{ github.workspace }}/.ci-android-sdk
       CL_IMP_03_SDK_ROOT: ${{ github.workspace }}/.ci-android-sdk
+      CL_IMP_03_BUILD_TOOLS_VERSION: '35.0.0'
       CL_IMP_03_BUILD_DIR: ${{ github.workspace }}/build/cl-r12-api17-ci
       CL_R12_RECEIPT_DIR: ${{ github.workspace }}/build/cl-r12-api17-ci/receipt
       CL_R12_AB_REPEATS: '3'

@@ -20,7 +20,7 @@
       },
       {
         "path": "README.md",
-        "sha256": "cbd67022afa990085e3fb2f99c6d54ffd7ccfe4f67d19753301ca6586ecd30b5"
+        "sha256": "45c88179c1853af148820019f8b8fa62fd3aa54202e37c8089a1cbd4eb102529"
       },
       {
         "path": "android/cl-imp-03-app/java/org/claritylink/android/ClarityLinkDisplayActivity.java",
@@ -84,7 +84,7 @@
       },
       {
         "path": "docs/status/current.md",
-        "sha256": "247f090f8f26321063cfe93265777813117874da183289dd8c1cb7d13ef4e0a8"
+        "sha256": "573718256fedb9bf179351e917398abbf474e2b773c1fb653500a0f847053448"
       },
       {
         "path": "docs/status/milestones.json",
@@ -484,5 +484,6 @@
   "cl_t111_jmcs_transport_54_integrity_note": "CL-T111-JMCS-TRANSPORT-54 (2026-12-09): refreshed only the current_content_integrity SHA-256 for docs/status/current.md after recording the project-owned generation-keyed transport adapter and its synthetic HondaSetupBridge verification. The historical CL-R0 review hashes, ranges, review status, and approval claim remain unchanged; this integrity refresh is not an independent CL-R0 approval.",
   "cl_t111_jmcs_transport_54_02_integrity_note": "CL-T111-JMCS-TRANSPORT-54-02: refreshed the current status digest for the transport portability correction and future decoder verification requirements. Historical review and approval records remain unchanged.",
   "cl_t111_jmcs_advertise_54_02_integrity_note": "Refreshed the mutable status digest for the receiver-built server-info and stock HTTP control experiments and the sequential Campaign 54 work order. Historical review records are unchanged.",
-  "campaign60_checkpoint_integrity_note": "CL-T111-DECISIVE-INTEGRATION-60 (2026-12-11): refreshed exact-content hashes for current status, active blockers, and dependency map after recording the authorized source-level JMCS integration direction and bounded API17 ARMv7 process result. Integrity only; historical review ranges, review_status, and approval_claimed remain unchanged."
+  "campaign60_checkpoint_integrity_note": "CL-T111-DECISIVE-INTEGRATION-60 (2026-12-11): refreshed exact-content hashes for current status, active blockers, and dependency map after recording the authorized source-level JMCS integration direction and bounded API17 ARMv7 process result. Integrity only; historical review ranges, review_status, and approval_claimed remain unchanged.",
+  "cl_t111_upstream_implementation_64_integrity_note": "CL-T111-UPSTREAM-IMPLEMENTATION-64 follow-up (2026-12-12): refreshed exact-content hashes for README.md and docs/status/current.md after recording the receiver display lifecycle, reproducible setup, and hosted workflow diagnosis. Integrity refresh only; historical CL-R0 review ranges, review_status, and approval_claimed are unchanged."
 }

@@ -15,15 +15,18 @@ existing `CLInfoSessionView` and `CLDisplayProfile` layouts. Until that input is
 available, production descriptor construction stays disabled and no Honda
 compatibility claim is made.
 
-The legacy API17 workflows reference an emulator-runner SHA outside the
-repository's current selected-action allow-list; the allow-listed v2.34.0
-revision is pinned in the changed workflows. Earlier hosted v2.38.0 runs
-succeeded, so this policy mismatch is a candidate cause and scheduling
-causality remains unverified until a new hosted run creates a job. The
-protected-baseline safety workflow also has repeated zero-job failures even
-though its checkout alias is currently allowed; that failure remains
-unexplained. The API17 workflow retains the Android 4.2.2/API 17 x86 runtime
-scenario and evidence receipt.
+The API17 workflow's allow-listed v2.34.0 emulator-runner pin has now scheduled
+a real hosted job. Run 48945172021 stopped before emulator execution because the
+workflow installed build-tools 35.0.0 while two helper scripts defaulted to
+36.1.0; the workflow now sets the helper version to 35.0.0. Offline CI run
+48945171985 stopped because the existing CL-R0 integrity record still held old
+hashes for README.md and this status page; those digests are being refreshed
+without changing historical review fields. The prior v2.38.0 selected-action
+mismatch remains a candidate for the older zero-job failures, not a proven
+cause. The protected-baseline safety workflow's checkout alias is allowed, but
+its repeated zero-job failures remain unexplained. Verify the next hosted run
+reaches the authentic Android 4.2.2/API 17 x86 emulator scenario and executes
+the tests.
 
 **Acceptance remains open:** compile and lab tests are not authorized receiver
 integration. Do not mark v0.0.1.x complete until an initialized authorized
