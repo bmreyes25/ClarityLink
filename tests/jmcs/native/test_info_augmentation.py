@@ -12,6 +12,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[3]
 SOURCE = ROOT / "src/claritylink-jmcs/native/info_augmentation.c"
+STATE_SOURCE = ROOT / "src/claritylink-jmcs/native/receiver_display_state.c"
 HARNESS = ROOT / "tests/jmcs/native/test_info_augmentation.c"
 REQUIRED = os.environ.get("CL_NATIVE_REQUIRE_TARGET") == "1"
 
@@ -41,11 +42,14 @@ def test_native_augmentation_host_corefoundation(tmp_path):
         skip_or_fail("clang unavailable for native C harness")
     # Exercise the callback boundary across a real shared-library boundary.
     library = tmp_path / "libinfo_lab.dylib"
-    checked([clang, "-Wall", "-Wextra", "-Werror", "-std=c11", "-dynamiclib",
-             str(SOURCE), "-o", str(library)])
+    sanitizer_flags = ["-fsanitize=address,undefined", "-fno-omit-frame-pointer"]
+    checked([clang, "-Wall", "-Wextra", "-Werror", "-std=c11",
+             *sanitizer_flags, "-dynamiclib",
+             str(SOURCE), str(STATE_SOURCE), "-o", str(library)])
     binary = tmp_path / "test_info_augmentation"
     checked(
         [clang, "-Wall", "-Wextra", "-Werror", "-UNDEBUG", "-std=c11",
+         *sanitizer_flags,
          str(HARNESS), str(library), "-framework", "CoreFoundation", "-o",
          str(binary)]
     )
@@ -114,7 +118,8 @@ def test_api17_lab_companion_has_one_entry_and_no_runtime_imports(tmp_path):
     checked([str(tools / f"clang{suffix}"), "--target=armv7a-linux-androideabi17",
              "-mthumb", "-Os", "-std=c11", "-Wall", "-Wextra", "-Werror",
              "-nostdlib", "-shared", "-fPIC", "-Wl,--no-undefined",
-             "-Wl,--version-script=" + str(exports), str(SOURCE), "-o", str(shared)])
+             "-Wl,--version-script=" + str(exports), str(SOURCE),
+             str(STATE_SOURCE), "-o", str(shared)])
     report = checked([str(tools / f"llvm-readelf{suffix}"), "-h", "-d", "--dyn-syms",
                       "-W", str(shared)]).stdout
     assert "(NEEDED)" not in report and "(TEXTREL)" not in report

@@ -52,7 +52,10 @@ typedef struct CLCFAPI {
 
 typedef enum CLInfoAugmentPolicy {
     CL_INFO_AUGMENT_POLICY_DISABLED = 0,
-    CL_INFO_AUGMENT_POLICY_SYNTHETIC_TYPE111 = 1
+    CL_INFO_AUGMENT_POLICY_SYNTHETIC_TYPE111 = 1,
+    /* Enables only the explicit receiver-owner factory interface. It does not
+     * assert that a Honda production descriptor schema or callback exists. */
+    CL_INFO_AUGMENT_POLICY_OWNER_DESCRIPTOR_FACTORY = 2
 } CLInfoAugmentPolicy;
 
 typedef enum CLInfoCapabilityState {
@@ -60,13 +63,25 @@ typedef enum CLInfoCapabilityState {
     CL_INFO_CAPABILITY_ALT_SCREEN_ACCEPTED = 1
 } CLInfoCapabilityState;
 
+typedef struct CLReceiverDisplayGeometry {
+    int32_t physical_width_mm;
+    int32_t physical_height_mm;
+    int32_t logical_width_px;
+    int32_t logical_height_px;
+    int32_t presentation_x_px;
+    int32_t presentation_y_px;
+    int32_t presentation_width_px;
+    int32_t presentation_height_px;
+} CLReceiverDisplayGeometry;
+
 typedef struct CLDisplayProfile {
     const char *uuid;
     const void *dictionary_key_callbacks;
     const void *dictionary_value_callbacks;
     const void *array_callbacks;
-    /* Zero-initialized profiles are disabled. Synthetic Type111 work requires
-     * an explicit policy value; no runtime-enabled policy is defined. */
+    /* Zero-initialized profiles are disabled. Synthetic candidate creation
+     * and owner-factory handoff use separate explicit policies. Neither
+     * policy defines a production runtime adapter. */
     CLInfoAugmentPolicy augmentation_policy;
     /* Server-info mutation is withheld unless the caller supplies accepted
      * altScreen state. This is a testable input contract, not session proof. */
@@ -129,12 +144,14 @@ typedef struct CLInfoSessionView {
     const CLDisplayProfile *profile;
 } CLInfoSessionView;
 
+struct CLReceiverDisplayOwnerContext;
+
 /* Owner-created descriptor path. The owner factory returns one owned immutable
  * descriptor for this exact live generation. The validator is first called
  * with a NULL descriptor as an eligibility check, then with the produced
  * descriptor to verify role, distinct identity/geometry, live configuration
- * and session generation. This remains an offline contract, not receiver
- * authority. */
+ * and session generation. The explicit owner-factory policy enables this
+ * boundary only; the supplier schema and production authority remain external. */
 typedef CLInfoAugmentResult (*CLInfoOwnedDescriptorFactory)(
     const CLInfoSessionView *owner, uint64_t generation,
     CLCFTypeRef primary_displays, CLCFTypeRef *out_owned_descriptor);
@@ -156,6 +173,18 @@ CLInfoAugmentResult cl_info_copy_session_displays(
  * it before ending that serialization boundary. */
 CLInfoAugmentResult cl_info_copy_session_displays_with_owner_descriptor(
     const CLCFAPI *api, const CLInfoSessionView *owner,
+    uint64_t generation, CLCFTypeRef request_displays,
+    CLInfoOwnedDescriptorFactory create_owner_descriptor,
+    CLInfoOwnedDescriptorValidator validate_owner_descriptor,
+    void **out_displays);
+
+/* Context-aware evolution of the Campaign 63 symbol. The old symbol above
+ * remains ABI-compatible and fails closed because it cannot safely recover a
+ * receiver-state pointer from a bare profile. New source callers pass the
+ * explicit context here. */
+CLInfoAugmentResult cl_info_copy_session_displays_with_owner_context(
+    const CLCFAPI *api, const CLInfoSessionView *owner,
+    const struct CLReceiverDisplayOwnerContext *owner_context,
     uint64_t generation, CLCFTypeRef request_displays,
     CLInfoOwnedDescriptorFactory create_owner_descriptor,
     CLInfoOwnedDescriptorValidator validate_owner_descriptor,

@@ -47,6 +47,7 @@ def test_api17_preload_process_loader(tmp_path: Path) -> None:
         str(clang), "--target=i686-linux-android17", "-m32", "-std=c11",
         "-O1", "-fPIC", "-fvisibility=hidden", "-Wall", "-Wextra", "-Werror",
         "-shared", str(native / "info_augmentation.c"),
+        str(native / "receiver_display_state.c"),
         str(script_dir / "arm_info_harness.c"),
         str(script_dir / "api17_preload_probe.c"), "-o", str(library),
     ]

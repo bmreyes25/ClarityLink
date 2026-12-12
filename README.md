@@ -26,12 +26,12 @@ flowchart LR
     jni --> codec[NVIDIA MediaCodec]
     codec --> texture[TextureView]
   end
-  texture -.->|Independent window host not yet integrated| displayHost[Clusters-inspired Android window]
+  texture -.->|Project-owned lab host integrated| displayHost[Clusters-inspired Android window]
   displayHost -.->|Honda Display 1 ownership and restoration not established| display1[Display 1]
   display1 --> cluster[Instrument cluster]
 ```
 
-The provider-through-TextureView lab path has been exercised with synthetic fixtures. Campaign 47 used Android Presentation as a laboratory host; Presentation is not a required final display architecture. The Clusters-inspired independent window remains to be integrated. TextureView readback does not prove display composition or physical scanout.
+The provider-through-TextureView lab path has been exercised with synthetic fixtures. Campaign 47 used Android Presentation as a laboratory host; Presentation is not a required final display architecture. PR #213 integrates the Clusters-inspired `IndependentDisplayWindowHost` in the project-owned lab path. Honda Display 1 admission, factory composition ownership, warning priority, and physical output remain unverified. TextureView readback does not prove display composition or physical scanout.
 
 ## Engineering progress
 
@@ -59,7 +59,7 @@ Historical Honda observations and offline artifact analysis exist in the project
 
 The main blockers are a supported original-JMCS secondary-display path, legitimate same-session Type111 media delivery, and an authorized standalone Display 1 ownership and restoration contract. Campaign 48 also needs a targeted API 17 failure-path run with event ordering and resource counts.
 
-The next task is **CL-T111-DIRECT-INTEGRATION-53**: modernize original-JMCS secondary-display capability and build an independent Android window around the existing media pipeline while preserving Type110. Alex Potter has permitted adaptation of relevant [alexpotv/Clusters](https://github.com/alexpotv/Clusters/tree/2b9844e4c174df281de99e8e084ae7ee52ad1f61) display-host code with attribution. He reports that the Civic instrument cluster independently renders factory warnings over the head-unit video feed. This is developer-reported Civic evidence; Clarity-specific behavior and compatibility remain unverified. See the [current work order](docs/status/next-action.md) and [master roadmap](docs/roadmap/claritylink-master-plan.md).
+Campaign 64 adds a project-owned receiver display-state and advertisement lifecycle behind the existing info-augmentation factory. Its host and ARMv7/API 17 checks use synthetic, authorized lab inputs; they do not establish a JMCS callback or Honda Type111 advertisement. The next dependency is a version-matched authorized receiver development interface that supplies the initialized session, accepted capability state, descriptor schema/constructor, and withdrawal point. Genuine receiver-generated advertisement with original Type110 preserved remains the v0.0.1.x acceptance gate. See the [current work order](docs/status/next-action.md) and [master roadmap](docs/roadmap/claritylink-master-plan.md).
 
 1. Establish the missing original-JMCS secondary-display functionality offline while proving stock Type110 stays unchanged.
 2. Establish legitimate independent Type111 media delivery tied to the authenticated JMCS session.
@@ -89,8 +89,7 @@ For the configured offline regression suite:
 
 ```sh
 python3 -m venv .venv
-. .venv/bin/activate
-python -m pip install -r requirements-test.txt
+.venv/bin/python -m pip install --disable-pip-version-check -r requirements-test.txt
 PYTHON=.venv/bin/python ./tools/run_tests.sh
 ```
 

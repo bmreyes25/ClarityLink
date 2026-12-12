@@ -2,7 +2,34 @@
 
 This is the one authoritative active roadmap. The project goal remains the original Honda JMCS architecture with factory Type110 preserved. No vehicle work is authorized, and `safeForHonda() == false`.
 
-## Next engineering task
+## Active dependency — authorized receiver development interface
+
+Campaign 64's offline implementation and reproduction checkpoint is complete
+in the current branch. The remaining v0.0.1.x acceptance dependency is a
+version-matched, authorized receiver development interface that supplies the
+initialized session's primary descriptor and generation, accepted capability
+state, authoritative descriptor schema/constructor and validator, synchronous
+contribution point before response serialization, and withdrawal tied to that
+same session. The Campaign 64 owner context is explicit and preserves the
+existing `CLInfoSessionView` and `CLDisplayProfile` layouts. Until that input is
+available, production descriptor construction stays disabled and no Honda
+compatibility claim is made.
+
+The legacy API17 workflows reference an emulator-runner SHA outside the
+repository's current selected-action allow-list; the allow-listed v2.34.0
+revision is pinned in the changed workflows. Earlier hosted v2.38.0 runs
+succeeded, so this policy mismatch is a candidate cause and scheduling
+causality remains unverified until a new hosted run creates a job. The
+protected-baseline safety workflow also has repeated zero-job failures even
+though its checkout alias is currently allowed; that failure remains
+unexplained. The API17 workflow retains the Android 4.2.2/API 17 x86 runtime
+scenario and evidence receipt.
+
+**Acceptance remains open:** compile and lab tests are not authorized receiver
+integration. Do not mark v0.0.1.x complete until an initialized authorized
+receiver emits its secondary advertisement with original Type110 preserved.
+
+## Historical next action — Campaign 58 (superseded)
 
 **Campaign 58 keeps 0.0.1.x open.** Obtain a version-matched supplier contract or authorized source build for the initialized display producer. The [recovered init declaration](../../step-reports/41c-jmcs-init-service.md) and Android 4.2 loader support show that an authorized service build can load a separate library through LD_PRELOAD. This establishes a platform loading seam, not the receiver callback or session-data access. After startup, reviewed Binder interfaces expose application and display controls, while the receiver session, main screen registration, and server-info construction remain internal to JMCS. The checked SETUP path handles Type110 and skips Type111, which establishes behavior in that binary path without establishing intent or a universal product limitation. Static analysis places setup and serialization in the original process but does not prove secondary behavior. The [startup review](../../research/runtime/r6c-carplay-startup-chain.md) places session handling in the native receiver. The [display review](../../research/carplay/honda-altscreen-gap-analysis.md) traces one main screen statically. These observations do not establish an external registration point or deliberate suppression. The missing sessionless property is specific to that state.
 

@@ -3,9 +3,24 @@
 ClarityLink combines Python analysis and tests, a JavaScript offline simulator, and Android/API 17 source and build tools. Not every toolchain is needed for documentation or host-only work.
 
 1. Clone the repository and read [current status](../status/current.md) and [contribution guidance](../../CONTRIBUTING.md).
-2. For the configured host suite, install `requirements-test.txt` in a local Python environment and use Node.js as described in the [test guide](../development/testing.md).
+2. For the configured host suite, create an isolated `.venv` and install the exact test dependency set with the commands below. No global Python packages are changed.
 3. For API 17 builds, use the pinned toolchain below or follow the relevant milestone report and [tools guide](../../tools/README.md). Record tool versions and artifact hashes.
 4. Keep generated outputs, private captures, credentials, firmware, and personal data out of Git.
+
+## Reproducible Python test environment
+
+From the repository root (including when the checkout path contains spaces):
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install --disable-pip-version-check -r requirements-test.txt
+PYTHON=.venv/bin/python ./tools/run_tests.sh
+```
+
+`requirements-test.txt` pins direct and transitive Python test dependencies.
+The environment and runner outputs are ignored by Git; remove `.venv` to
+recreate it. Python 3.12 or newer is supported. Node.js and FFmpeg remain
+separate system prerequisites described in the [test guide](../development/testing.md).
 
 ## Maintainer USB API 17 / ARMv7 toolchain
 

@@ -11,8 +11,8 @@
 
 ```sh
 python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements-test.txt
+.venv/bin/python -m pip install --disable-pip-version-check -r requirements-test.txt
+PYTHON=.venv/bin/python ./tools/run_tests.sh
 ```
 
 On macOS, install FFmpeg separately with Homebrew if needed (`brew install ffmpeg`). On Ubuntu, install the distribution FFmpeg package. Capability checks are used instead of assuming a specific FFmpeg version.
@@ -20,7 +20,7 @@ On macOS, install FFmpeg separately with Homebrew if needed (`brew install ffmpe
 ## Canonical test command
 
 ```sh
-./tools/run_tests.sh
+PYTHON=.venv/bin/python ./tools/run_tests.sh
 ```
 
 The script runs Python tests, the host H.264/ScreenStream synthetic path, contract-only JavaScript simulator checks, hook-locator smoke checks, interposer tests, and `git diff --check`. It deliberately excludes replay scripts backed by observation/capture datasets (including scripts that expect ignored screenshot assets); those data are not CI inputs. Tests that require a local ignored forensic binary skip with a reason if that artifact is not present. CI must never download or require Honda artifacts or private captures.

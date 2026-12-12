@@ -18,7 +18,11 @@ retained below for provenance and is not an active task list.
    integration branch. Its current safety policy still rejects Honda
    admission; Presentation remains a lab option, not the required final host.
 3. **Original JMCS secondary-display modernization — In Progress.**
-   Campaign 58 continues **0.0.1.x secondary-display advertisement**.
+   Campaign 64 implements a project-owned receiver display state/lifecycle and
+   reuses Campaign 63's owner-factory interface for **0.0.1.x
+   secondary-display advertisement**. The 0.0.1.x gate remains open until an
+   authorized initialized receiver generates the advertisement while
+   preserving original Type110.
    The lab uses canonical UUIDs to distinguish primary and secondary displays
    across identity loading and capability serialization. The offline
    [observer](../status/current.md#campaign-55--offline-receiver-diagnostics)
@@ -34,6 +38,17 @@ retained below for provenance and is not an active task list.
    [#60](https://github.com/bmreyes25/ClarityLink/issues/60)). The published
    0.0.4.2 transport portability checkpoint remains verified. Capability, SETUP,
    transport, security, and ingress work remain partial or deferred.
+   Campaign 64's host and API17 build results do not establish a receiver
+   callsite, Honda descriptor schema, accepted capability, or production
+   compatibility. The hosted API17 workflow referenced an emulator-runner SHA
+   excluded by current selected-action policy; a policy-allowed SHA is pinned,
+   but scheduling causality awaits a new hosted run. Protected-baseline
+   public-safety zero-job failures remain unexplained.
+   **Integration order:** merge PR #210 into `main` after its normal review and
+   protected checks; then retarget PR #213 to the resulting `main` and resolve
+   any conflicts with a new reviewed commit. Run exact-head checks on #213 before
+   considering its merge. Do not merge #213 into the still-unmerged stack base
+   as a substitute for consolidating #210 first.
 4. **Genuine Type111 media delivery — Blocked.**
    The original JMCS same-session admission, authentication, and media contract
    remain unverified (issue

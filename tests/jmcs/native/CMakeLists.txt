@@ -31,15 +31,28 @@ add_test(NAME honda_cflite_adapter_synthetic
 if(APPLE)
   add_executable(test_info_augmentation
     test_info_augmentation.c
-    ../../../src/claritylink-jmcs/native/info_augmentation.c)
+    ../../../src/claritylink-jmcs/native/info_augmentation.c
+    ../../../src/claritylink-jmcs/native/receiver_display_state.c)
   target_compile_options(test_info_augmentation PRIVATE
     -Wall -Wextra -Werror -UNDEBUG -std=c11)
   target_link_libraries(test_info_augmentation PRIVATE
     "-framework CoreFoundation")
   add_test(NAME native_info_augmentation COMMAND test_info_augmentation)
+  add_executable(test_receiver_display_state
+    test_receiver_display_state.c
+    ../../../src/claritylink-jmcs/native/receiver_display_state.c)
+  target_compile_options(test_receiver_display_state PRIVATE
+    -Wall -Wextra -Werror -UNDEBUG -std=c11)
+  target_link_libraries(test_receiver_display_state PRIVATE
+    "-framework CoreFoundation")
+  add_test(NAME native_receiver_display_state COMMAND test_receiver_display_state)
 else()
   add_test(NAME native_info_augmentation_requires_host_cf
     COMMAND ${CMAKE_COMMAND} -E echo "SKIP: host CoreFoundation harness requires macOS")
   set_tests_properties(native_info_augmentation_requires_host_cf PROPERTIES
+    SKIP_REGULAR_EXPRESSION "SKIP: host CoreFoundation")
+  add_test(NAME native_receiver_display_state_requires_host_cf
+    COMMAND ${CMAKE_COMMAND} -E echo "SKIP: host CoreFoundation harness requires macOS")
+  set_tests_properties(native_receiver_display_state_requires_host_cf PROPERTIES
     SKIP_REGULAR_EXPRESSION "SKIP: host CoreFoundation")
 endif()
