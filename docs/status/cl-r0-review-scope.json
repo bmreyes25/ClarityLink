@@ -56,7 +56,7 @@
       },
       {
         "path": "docs/roadmap/dependency-map.md",
-        "sha256": "ecb0b40360ff167f7ac8436e56b0f434c08db436def87674d8985b8d6734986a"
+        "sha256": "09bcf151f9c94e96b44a58601c79d01607f283ad3ed46c7549bae321c63cf742"
       },
       {
         "path": "docs/roadmap/final-development-plan.md",
@@ -68,7 +68,7 @@
       },
       {
         "path": "docs/status/blockers.md",
-        "sha256": "70bffea2eb291bab527109ab6cde1ee38e2861ab1b8ae1fef1aefea143106c95"
+        "sha256": "f212840fbc49764a482b9675fd2de0cb25b0a9292d86215e3b2aee797923ff82"
       },
       {
         "path": "docs/status/capabilities.md",
@@ -84,7 +84,7 @@
       },
       {
         "path": "docs/status/current.md",
-        "sha256": "e4b5d4d78a3327813cefd8b7cf900163c6504caffe412d51d3c7f18e12ab730f"
+        "sha256": "7aa2838e4cb1758fc61e96cc77086a7ea2c7351dd7ce672f44db458524baccbe"
       },
       {
         "path": "docs/status/milestones.json",
@@ -483,5 +483,6 @@
   "cl_t111_jmcs_setup_54_integrity_note": "CL-T111-JMCS-SETUP-54 (2026-12-09): refreshed only the current_content_integrity SHA-256 for docs/status/current.md after recording the SETUP dispatcher harness correction and its Unicorn initialization limitation. The historical review pin remains unchanged. This does not extend historical review or claim independent CL-R0 approval.",
   "cl_t111_jmcs_transport_54_integrity_note": "CL-T111-JMCS-TRANSPORT-54 (2026-12-09): refreshed only the current_content_integrity SHA-256 for docs/status/current.md after recording the project-owned generation-keyed transport adapter and its synthetic HondaSetupBridge verification. The historical CL-R0 review hashes, ranges, review status, and approval claim remain unchanged; this integrity refresh is not an independent CL-R0 approval.",
   "cl_t111_jmcs_transport_54_02_integrity_note": "CL-T111-JMCS-TRANSPORT-54-02: refreshed the current status digest for the transport portability correction and future decoder verification requirements. Historical review and approval records remain unchanged.",
-  "cl_t111_jmcs_advertise_54_02_integrity_note": "Refreshed the mutable status digest for the receiver-built server-info and stock HTTP control experiments and the sequential Campaign 54 work order. Historical review records are unchanged."
+  "cl_t111_jmcs_advertise_54_02_integrity_note": "Refreshed the mutable status digest for the receiver-built server-info and stock HTTP control experiments and the sequential Campaign 54 work order. Historical review records are unchanged.",
+  "campaign60_checkpoint_integrity_note": "CL-T111-DECISIVE-INTEGRATION-60 (2026-12-11): refreshed exact-content hashes for current status, active blockers, and dependency map after recording the authorized source-level JMCS integration direction and bounded API17 ARMv7 process result. Integrity only; historical review ranges, review_status, and approval_claimed remain unchanged."
 }
