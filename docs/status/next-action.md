@@ -15,20 +15,26 @@ existing `CLInfoSessionView` and `CLDisplayProfile` layouts. Until that input is
 available, production descriptor construction stays disabled and no Honda
 compatibility claim is made.
 
-The API17 workflow pin now schedules a hosted job, and run
-48945557289 completed the authentic API 17 x86 runtime scenario with
-`CL_R12_API17_RUNTIME_PASS`; its bounded artifact is attached to the run.
-The earlier build-tools 35.0.0/36.1.0 mismatch was corrected. Offline CI run
-48945557309 exposed an ARM harness source-list omission (`receiver_display_state.c`).
-After that correction, 48946990927 found NDK 27 emits a freestanding
-`__aeabi_memclr8` dependency; the test harness now includes a minimal helper
-following the existing SETUP harness pattern. Focused NDK r23c execution passes.
-Publish the helper and verify another hosted Offline CI run.
-CodeQL runs 48945557291 and 48946990911 passed. The earlier stale CL-R0 hashes
-for README and current status were refreshed. The older selected-action policy mismatch is a
-candidate explanation, not a proven cause, for zero-job R12 runs. The
-protected-baseline public-safety workflow's repeated zero-job failures remain
-unexplained. The API17 runtime scenario is already verified; the remaining hosted check is the corrected Offline CI regression job.
+The full local suite passes **2,930 tests, 29 skipped, 68 subtests**, with
+strict API17 ARM/Unicorn execution. On published commit `9a2d240`, hosted
+[Offline CI 48947907297](https://github.com/bmreyes25/ClarityLink/actions/runs/48947907297),
+[CodeQL 48947907235](https://github.com/bmreyes25/ClarityLink/actions/runs/48947907235),
+and [API17 runtime recovery 48947907226](https://github.com/bmreyes25/ClarityLink/actions/runs/48947907226)
+all passed. The API17 run's bounded evidence receipt is available
+[here](https://github.com/bmreyes25/ClarityLink/actions/runs/48947907226/artifacts/16605359007).
+The runtime test is CL-R12 laboratory evidence only; it says nothing about an
+initialized Honda receiver or vehicle display output. Two previously failing
+Offline CI steps were corrected: the ARM source list now links the receiver
+state source, and the freestanding test harness supplies NDK 27's generated
+`__aeabi_memclr8` helper using the established SETUP-test pattern.
+
+A separate protected-baseline public-safety workflow continues to report
+`startup_failure` with zero jobs (latest run
+[47905945906](https://github.com/bmreyes25/ClarityLink/actions/runs/47905945906)).
+Its checkout action is allowed by current policy, and repository-controlled
+causes have not been identified. Repository owner follow-up: inspect organization
+and repository Actions policy plus startup logs for this run. Do not rely on
+those failed checks as a safety approval.
 
 **Acceptance remains open:** compile and lab tests are not authorized receiver
 integration. Do not mark v0.0.1.x complete until an initialized authorized
