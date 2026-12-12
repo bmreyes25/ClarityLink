@@ -34,10 +34,25 @@ AuthorizedMediaProvider::Binding& AuthorizedMediaProvider::binding(StreamType ty
   return type == StreamType::Type110 ? primary_ : secondary_;
 }
 
+bool AuthorizedMediaProvider::stage_type111(uint64_t parent, uint64_t child,
+                                             uint16_t id, uint32_t width,
+                                             uint32_t height) {
+  std::lock_guard<std::mutex> lock(mutex_);
+  if (closed_ || !authorized_ || parent_ended_ || parent != generation_ ||
+      secondary_.id || child <= secondary_.generation || !id || id == primary_.id ||
+      !width || !height || width > 4096 || height > 4096) return false;
+  // No separate Type110 admission or synthetic primary is required here.
+  if (!receiver_.setup(parent, {{StreamType::Type111, id, false, width, height}}))
+    return false;
+  secondary_ = {id, child, width, height, false, false, {}};
+  return true;
+}
+
 bool AuthorizedMediaProvider::bind(StreamType type, uint16_t id, uint64_t stream_generation,
                                    uint32_t width, uint32_t height) {
   std::lock_guard<std::mutex> lock(mutex_);
-  if (closed_ || !authorized_ || !id || !stream_generation || !width || !height || width > 4096 || height > 4096 ||
+  if ((parent_ended_ && type == StreamType::Type111) ||
+      closed_ || !authorized_ || !id || !stream_generation || !width || !height || width > 4096 || height > 4096 ||
       (type != StreamType::Type110 && type != StreamType::Type111)) return false;
   Binding& b = binding(type);
   uint32_t negotiated_width = 0, negotiated_height = 0;
@@ -198,7 +213,8 @@ bool AuthorizedMediaProvider::close_stream(StreamType type, uint64_t stream_gene
 bool AuthorizedMediaProvider::withdraw_parent_type111(uint64_t parent_generation) {
   std::lock_guard<std::mutex> lock(mutex_);
   if (parent_generation == 0 || parent_generation != generation_) return false;
-  if (closed_) return false;
+  if (closed_ || !authorized_) return false;
+  parent_ended_ = true;
   return close_stream_locked(StreamType::Type111, secondary_.generation, true);
 }
 

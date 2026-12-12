@@ -32,6 +32,12 @@ class AuthorizedMediaProvider final {
                           bool synthetic_lab_mode);
   bool bind(StreamType type, uint16_t connection_id, uint64_t stream_generation,
             uint32_t width, uint32_t height);
+  // Serialized SETUP prepare for a receiver-owned primary. The caller owns
+  // exclusive secondary lifecycle control and must not reenter from decoder
+  // creation. Roll back via close_stream, enable only on confirmed delivery.
+  // The connection ID is a local handle, never a truncated wire identity.
+  bool stage_type111(uint64_t parent_generation, uint64_t stream_generation,
+                     uint16_t connection_id, uint32_t width, uint32_t height);
   // Enables a staged Type111 binding only after its SETUP response has been
   // confirmed delivered to the same parent and stream generation.
   bool enable_stream(StreamType type, uint64_t parent_generation,
@@ -78,6 +84,7 @@ class AuthorizedMediaProvider final {
 #endif
   bool authorized_;
   bool closed_ = false;
+  bool parent_ended_ = false;
   Binding primary_, secondary_;
   std::deque<Unit> queue_;
   size_t retained_bytes_ = 0;

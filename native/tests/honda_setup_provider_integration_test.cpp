@@ -186,8 +186,8 @@ struct BridgeFixture {
         reinterpret_cast<uintptr_t>(request->stream_connection) !=
             self->connection_id)
       return CL_NATIVE_PREPARE_ERROR;
-    if (!self->receiver.setup(self->parent_generation,
-            {{StreamType::Type111, self->connection_id, false, 64, 64}}))
+    if (!self->provider.stage_type111(request->parent_generation,
+            request->stream_generation, self->connection_id, 64, 64))
       return CL_NATIVE_PREPARE_NOT_READY;
     *transaction_out = &self->transaction;
     *candidate_out = &self->child_entry;
@@ -197,9 +197,7 @@ struct BridgeFixture {
   static int32_t commit_type111(void* context, void* transaction) {
     auto* self = static_cast<BridgeFixture*>(context);
     if (!self || transaction != &self->transaction || self->child_bound ||
-        self->fail_commit ||
-        !self->provider.bind(StreamType::Type111, self->connection_id,
-                             self->stream_generation, 64, 64))
+        self->fail_commit)
       return -1;
     self->child_bound = true;
     if (self->reenter_parent_end_from_commit && self->reentrant_result) {
@@ -232,13 +230,8 @@ struct BridgeFixture {
   static void rollback_type111(void* context, void*, const void*) {
     auto* self = static_cast<BridgeFixture*>(context);
     if (!self) return;
-    if (self->child_bound) {
-      self->provider.close_stream(StreamType::Type111,
-                                  self->stream_generation);
-      self->child_bound = false;
-    } else {
-      self->receiver.close_stream(StreamType::Type111);
-    }
+    self->provider.close_stream(StreamType::Type111, self->stream_generation);
+    self->child_bound = false;
     if (self->reenter_parent_end_from_rollback && self->reentrant_result) {
       CLHondaSetupBridgeResult* result = self->reentrant_result;
       self->reentrant_result = nullptr;
@@ -294,6 +287,32 @@ CLHondaBridgeCode prepare_and_commit(BridgeFixture& fixture,
       CL_HONDA_BRIDGE_PENDING_DELIVERY)
     return result.code;
   return cl_honda_setup_bridge_delivery(&result, CL_HONDA_DELIVERY_SENT);
+}
+
+void run_external_primary() {
+  auto authority = std::make_shared<SyntheticTestAuthenticationAuthority>();
+  auto primary = std::make_shared<DecoderProbe>();
+  auto child = std::make_shared<DecoderProbe>();
+  ReceiverGeneration receiver(42, std::make_shared<MemoryFrameSink>(),
+      std::make_shared<MemoryFrameSink>(), authority,
+      std::make_shared<TestDecoderFactory>(primary, child));
+  CHECK(receiver.exchange_info(42));
+  AuthorizedMediaProvider provider(receiver, 7, 42, *authority, true);
+  BridgeFixture fixture(receiver, provider, *authority);
+  CLHondaSetupBridgeResult result{};
+  CHECK(!provider.stage_type111(41, 2, 11, 64, 64));
+  CHECK(prepare_and_commit(fixture, result) == CL_HONDA_BRIDGE_TYPE111_COMMITTED);
+  CHECK(receiver.resources().streams == 1);
+  CHECK(provider.enqueue(media_unit(StreamType::Type111, 11, 2)) ==
+        AuthorizedMediaProvider::Result::Accepted);
+  CHECK(provider.drain_one() == AuthorizedMediaProvider::Result::Accepted);
+  CHECK(child->decode_count == 1);
+  CHECK(cl_honda_setup_bridge_parent_ended(&result) == CL_HONDA_BRIDGE_PARENT_ENDED);
+  CHECK(!provider.stage_type111(42, 3, 12, 64, 64));
+  CHECK(receiver.resources().streams == 0);
+  CHECK(child->close_count == 1 && primary->close_count == 0);
+  provider.close();
+  receiver.close();
 }
 
 void run_composed_lifecycle() {
@@ -623,6 +642,7 @@ void run_reentrant_enable_parent_end() {
 int main() {
   try {
     run_composed_lifecycle();
+    run_external_primary();
     run_reentrant_commit_parent_end();
     run_reentrant_rollback_parent_end();
     run_reentrant_withdraw_parent_end();
