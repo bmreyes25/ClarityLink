@@ -14,6 +14,18 @@ This is the authoritative current project status. The [master roadmap](../roadma
 
 **NEXT ACTION →** After guarded publication on PR #213, verify exact-head Offline CI and CodeQL, then record the remote result on issue #62. `safeForHonda() == false`; no vehicle session or Honda-specific evidence is part of this milestone.
 
+## Campaign 63 — receiver-owned `/info` descriptor handoff (offline interface candidate)
+
+**QUESTION →** Can the existing session-copy boundary preserve a supplier-owned secondary descriptor without rebuilding its fields from a synthetic UUID or guessed geometry?
+
+**METHOD →** Add a separate owner-factory copy entry point. It calls a mandatory owner validator to establish eligibility before asking the owner to construct an owned descriptor for the exact live generation. It then checks the live session and accepted capability around construction and final validation, appends the descriptor unchanged after the original primary entries, and releases the factory's owned reference on every outcome. Existing synthetic candidate behavior remains behind its existing explicit synthetic policy.
+
+**OBSERVATION →** The host CoreFoundation harness verifies the factory is gated on eligibility, primary reference preservation, descriptor identity and field-count preservation, direct alias rejection, invalid descriptor/config rejection, capability rejection, stale generation during construction, withdrawal during final validation, and a subsequent fresh generation. `pytest` is unavailable in this workspace; the harness was compiled and run directly with Clang. No JMCS source/API contract or Honda secondary descriptor acceptance is established. Phone-side `altScreen`/`viewAreas` proposal evidence is not Honda capability acceptance; descriptor geometry and the physical navigation aperture remain unresolved.
+
+**CONCLUSION →** This is a project-owned upstream interface candidate only. The receiver owner must establish eligibility before construction and validate role, distinct identity and geometry, current configuration/session generation, and accepted capability. The reviewed binary does not call it, and it grants no production authority.
+
+**NEXT ACTION →** Review the exact change and focused harness, then publish through the existing guarded PR workflow if accepted. `safeForHonda() == false`; no vehicle, receiver binary, connected iPhone, or private evidence was used.
+
 ## Campaign 60 — source integration direction
 
 The reviewed JMCS binary has a single primary-screen callback, constructs one primary display descriptor in the examined `/info` path, and skips Type111 in the examined SETUP path. That establishes missing implementation in this build; it does not establish that a legitimately rebuilt JMCS cannot add it. The selected direction is a small source-level JMCS adapter that keeps the receiver as sole owner of authentication, Type110, session lifetime, and protocol security, then calls the existing ClarityLink companion at `/info`, accepted Type111 SETUP, media handoff, and parent teardown.

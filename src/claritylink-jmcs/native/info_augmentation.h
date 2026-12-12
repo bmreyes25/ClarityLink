@@ -129,6 +129,19 @@ typedef struct CLInfoSessionView {
     const CLDisplayProfile *profile;
 } CLInfoSessionView;
 
+/* Owner-created descriptor path. The owner factory returns one owned immutable
+ * descriptor for this exact live generation. The validator is first called
+ * with a NULL descriptor as an eligibility check, then with the produced
+ * descriptor to verify role, distinct identity/geometry, live configuration
+ * and session generation. This remains an offline contract, not receiver
+ * authority. */
+typedef CLInfoAugmentResult (*CLInfoOwnedDescriptorFactory)(
+    const CLInfoSessionView *owner, uint64_t generation,
+    CLCFTypeRef primary_displays, CLCFTypeRef *out_owned_descriptor);
+typedef CLInfoAugmentResult (*CLInfoOwnedDescriptorValidator)(
+    const CLInfoSessionView *owner, uint64_t generation,
+    CLCFTypeRef primary_displays, CLCFTypeRef secondary_descriptor);
+
 /* The request must name the exact owner array, not an equal copy. No
  * references escape on failure. On success the caller owns the independent
  * result and must discard it before releasing the session serialization
@@ -136,6 +149,17 @@ typedef struct CLInfoSessionView {
 CLInfoAugmentResult cl_info_copy_session_displays(
     const CLCFAPI *api, const CLInfoSessionView *owner,
     uint64_t generation, CLCFTypeRef request_displays, void **out_displays);
+
+/* The owner must serialize this call and keep the view, configuration, primary
+ * array and its descriptors immutable/alive through return, including any
+ * synchronous callback. On success the caller owns the result and must discard
+ * it before ending that serialization boundary. */
+CLInfoAugmentResult cl_info_copy_session_displays_with_owner_descriptor(
+    const CLCFAPI *api, const CLInfoSessionView *owner,
+    uint64_t generation, CLCFTypeRef request_displays,
+    CLInfoOwnedDescriptorFactory create_owner_descriptor,
+    CLInfoOwnedDescriptorValidator validate_owner_descriptor,
+    void **out_displays);
 
 /* Replaces the mutable server-info dictionary's "displays" value with a
  * separately owned array containing every original descriptor plus one

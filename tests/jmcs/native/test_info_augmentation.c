@@ -199,6 +199,67 @@ static void assert_api_balanced(int created_before, int released_before) {
 
 /* Model an owner ending the session synchronously during CF construction. */
 static CLInfoSessionView *ending_session;
+static int owner_descriptor_valid = 1;
+static int owner_validation_calls;
+static int owner_factory_calls;
+static CLInfoSessionView *validating_session;
+static int withdraw_on_final_validation;
+static CLCFTypeRef owner_factory_result;
+static int withdraw_during_factory;
+
+static CLInfoAugmentResult validate_owner_secondary(
+    const CLInfoSessionView *owner, uint64_t generation,
+    CLCFTypeRef primary_displays, CLCFTypeRef secondary_descriptor) {
+    CFStringRef type_key = CFSTR("type");
+    CFStringRef uuid_key = CFSTR("uuid");
+    CFStringRef width_key = CFSTR("widthPixels");
+    CFStringRef height_key = CFSTR("heightPixels");
+    CLCFTypeRef type;
+    CLCFTypeRef uuid;
+    CLCFTypeRef width;
+    CLCFTypeRef height;
+    int64_t type_value = 0, width_value = 0, height_value = 0;
+    ++owner_validation_calls;
+    if (owner->generation != generation || owner->displays != primary_displays)
+        return CL_INFO_AUGMENT_STALE_SESSION;
+    if (!owner->profile || owner->profile->capability_state !=
+                               CL_INFO_CAPABILITY_ALT_SCREEN_ACCEPTED)
+        return CL_INFO_AUGMENT_CAPABILITY_NOT_ACCEPTED;
+    if (!secondary_descriptor) return CL_INFO_AUGMENT_OK;
+    type = CFDictionaryGetValue(secondary_descriptor, type_key);
+    uuid = CFDictionaryGetValue(secondary_descriptor, uuid_key);
+    width = CFDictionaryGetValue(secondary_descriptor, width_key);
+    height = CFDictionaryGetValue(secondary_descriptor, height_key);
+    if (!owner_descriptor_valid || !type ||
+        !CFNumberGetValue(type, kCFNumberSInt64Type, &type_value) ||
+        type_value != 111 || !uuid || CFGetTypeID(uuid) != CFStringGetTypeID() ||
+        !uuid || !width || !height ||
+        !CFNumberGetValue(width, kCFNumberSInt64Type, &width_value) ||
+        !CFNumberGetValue(height, kCFNumberSInt64Type, &height_value) ||
+        width_value <= 0 || height_value <= 0 ||
+        CFEqual(uuid, CFDictionaryGetValue(
+            CFArrayGetValueAtIndex(primary_displays, 0), uuid_key)))
+        return CL_INFO_AUGMENT_INVALID_ARGUMENT;
+    if (withdraw_on_final_validation && owner_validation_calls == 3) {
+        validating_session->generation = 0;
+        return CL_INFO_AUGMENT_OK;
+    }
+    return CL_INFO_AUGMENT_OK;
+}
+
+static CLInfoAugmentResult create_owner_secondary(
+    const CLInfoSessionView *owner, uint64_t generation,
+    CLCFTypeRef primary_displays, CLCFTypeRef *out_owned_descriptor) {
+    (void)primary_displays;
+    ++owner_factory_calls;
+    *out_owned_descriptor = NULL;
+    if (!owner_factory_result) return CL_INFO_AUGMENT_ALLOCATION_FAILED;
+    *out_owned_descriptor = CFRetain(owner_factory_result);
+    ++api_created; /* Track the factory's owned retain in the ledger. */
+    if (withdraw_during_factory)
+        ((CLInfoSessionView *)owner)->generation = generation + 1;
+    return CL_INFO_AUGMENT_OK;
+}
 
 static int append_and_end(void *array, CLCFTypeRef value) {
     ending_session->generation = 0;
@@ -246,9 +307,100 @@ static void test_session_handoff(CFArrayRef current, CFArrayRef foreign,
     assert_api_balanced(created, released);
 }
 
+static void test_owner_descriptor(CFArrayRef primary,
+                                  CFDictionaryRef secondary,
+                                  const CLDisplayProfile *accepted) {
+    const uint64_t generation = ((uint64_t)1 << 32) + 17;
+    CLDisplayProfile config = *accepted;
+    CLInfoSessionView owner = {generation, primary, &config};
+    void *out = NULL;
+    owner_validation_calls = 0;
+    owner_factory_calls = 0;
+    owner_factory_result = secondary;
+    owner_descriptor_valid = 0;
+    assert(cl_info_copy_session_displays_with_owner_descriptor(
+        &api, &owner, generation, primary, create_owner_secondary,
+        validate_owner_secondary,
+        &out) == CL_INFO_AUGMENT_INVALID_ARGUMENT && !out);
+    assert(owner_factory_calls == 1);
+    owner_descriptor_valid = 1;
+    owner_validation_calls = 0;
+    owner_factory_calls = 0;
+    assert(cl_info_copy_session_displays_with_owner_descriptor(
+        &api, &owner, generation, primary, create_owner_secondary,
+        validate_owner_secondary,
+        &out) == CL_INFO_AUGMENT_OK && out);
+    assert(CFArrayGetCount(out) == CFArrayGetCount(primary) + 1);
+    assert(CFArrayGetValueAtIndex(out, 0) == CFArrayGetValueAtIndex(primary, 0));
+    assert(CFArrayGetValueAtIndex(out, CFArrayGetCount(out) - 1) == secondary);
+    assert(CFDictionaryGetCount(CFArrayGetValueAtIndex(out,
+        CFArrayGetCount(out) - 1)) == CFDictionaryGetCount(secondary));
+    assert(owner_validation_calls == 3 && owner_factory_calls == 1);
+    api.release(out);
+
+    owner_factory_result = CFArrayGetValueAtIndex(primary, 0);
+    assert(cl_info_copy_session_displays_with_owner_descriptor(
+        &api, &owner, generation, primary, create_owner_secondary,
+        validate_owner_secondary, &out) == CL_INFO_AUGMENT_DUPLICATE_AUXILIARY &&
+        !out);
+    owner_factory_result = secondary;
+
+    owner_validation_calls = 0;
+    config.augmentation_policy = CL_INFO_AUGMENT_POLICY_DISABLED;
+    owner_factory_calls = 0;
+    assert(cl_info_copy_session_displays_with_owner_descriptor(
+        &api, &owner, generation, primary, create_owner_secondary,
+        validate_owner_secondary, &out) == CL_INFO_AUGMENT_DISABLED && !out);
+    assert(owner_factory_calls == 0);
+    config.augmentation_policy = CL_INFO_AUGMENT_POLICY_SYNTHETIC_TYPE111;
+    config.capability_state = CL_INFO_CAPABILITY_UNNEGOTIATED;
+    owner_factory_calls = 0;
+    assert(cl_info_copy_session_displays_with_owner_descriptor(
+        &api, &owner, generation, primary, create_owner_secondary,
+        validate_owner_secondary,
+        &out) == CL_INFO_AUGMENT_CAPABILITY_NOT_ACCEPTED && !out);
+    assert(owner_factory_calls == 0);
+    config.capability_state = CL_INFO_CAPABILITY_ALT_SCREEN_ACCEPTED;
+    owner.generation = generation + 2;
+    owner_factory_calls = 0;
+    assert(cl_info_copy_session_displays_with_owner_descriptor(
+        &api, &owner, generation, primary, create_owner_secondary,
+        validate_owner_secondary, &out) == CL_INFO_AUGMENT_STALE_SESSION && !out);
+    assert(owner_factory_calls == 0);
+    owner.generation = generation;
+    owner_validation_calls = 0;
+    owner_factory_calls = 0;
+    withdraw_during_factory = 1;
+    assert(cl_info_copy_session_displays_with_owner_descriptor(
+        &api, &owner, generation, primary, create_owner_secondary,
+        validate_owner_secondary,
+        &out) == CL_INFO_AUGMENT_STALE_SESSION && !out);
+    assert(owner_factory_calls == 1);
+    validating_session = &owner;
+    owner.generation = generation;
+    withdraw_during_factory = 0;
+    withdraw_on_final_validation = 1;
+    assert(cl_info_copy_session_displays_with_owner_descriptor(
+        &api, &owner, generation, primary, create_owner_secondary,
+        validate_owner_secondary,
+        &out) == CL_INFO_AUGMENT_STALE_SESSION && !out);
+    validating_session = NULL;
+    withdraw_on_final_validation = 0;
+    owner.generation = generation + 1;
+    owner_validation_calls = 0;
+    owner_factory_calls = 0;
+    assert(cl_info_copy_session_displays_with_owner_descriptor(
+        &api, &owner, generation + 1, primary, create_owner_secondary,
+        validate_owner_secondary, &out) == CL_INFO_AUGMENT_OK && out);
+    api.release(out);
+}
+
 int main(void) {
     const char *candidate_uuid = "abcdefab-cdef-4abc-8def-abcdefabcdef";
     CFMutableDictionaryRef primary = CFDictionaryCreateMutable(
+        kCFAllocatorDefault, 0, &kCFTypeDictionaryKeyCallBacks,
+        &kCFTypeDictionaryValueCallBacks);
+    CFMutableDictionaryRef owner_secondary = CFDictionaryCreateMutable(
         kCFAllocatorDefault, 0, &kCFTypeDictionaryKeyCallBacks,
         &kCFTypeDictionaryValueCallBacks);
     CFMutableArrayRef displays = CFArrayCreateMutable(
@@ -271,6 +423,11 @@ int main(void) {
         kCFAllocatorDefault, kCFNumberSInt64Type, &(int64_t){0x5eed});
     CFNumberRef width = CFNumberCreate(
         kCFAllocatorDefault, kCFNumberSInt64Type, &(int64_t){1280});
+    CFNumberRef height = CFNumberCreate(
+        kCFAllocatorDefault, kCFNumberSInt64Type, &(int64_t){720});
+    CFNumberRef secondary_type = CFNumberCreate(
+        kCFAllocatorDefault, kCFNumberSInt64Type, &(int64_t){111});
+    CFStringRef secondary_uuid = CFSTR("01234567-89ab-4cde-8fab-0123456789ab");
     CFDataRef factory_before, augmented_data, factory_after;
     CFErrorRef error = NULL;
     CFPropertyListRef roundtrip;
@@ -292,13 +449,18 @@ int main(void) {
 
     assert(primary && displays && receiver_displays && failed_server_info &&
            failed_displays && server_info && factory_only &&
-           primary_identifier && width);
+           primary_identifier && width && height && secondary_type &&
+           owner_secondary);
     CFDictionarySetValue(primary, uuid_key, primary_identifier);
     CFDictionarySetValue(primary, pixels_key, width);
     CFArrayAppendValue(displays, primary);
     CFArrayAppendValue(receiver_displays, primary);
     CFArrayAppendValue(failed_displays, primary);
     CFArrayAppendValue(factory_only, primary);
+    CFDictionarySetValue(owner_secondary, CFSTR("type"), secondary_type);
+    CFDictionarySetValue(owner_secondary, uuid_key, secondary_uuid);
+    CFDictionarySetValue(owner_secondary, pixels_key, width);
+    CFDictionarySetValue(owner_secondary, CFSTR("heightPixels"), height);
     CFDictionarySetValue(server_info, CFSTR("displays"), receiver_displays);
     CFDictionarySetValue(failed_server_info, CFSTR("displays"), failed_displays);
     factory_before = serialize(displays);
@@ -347,6 +509,7 @@ int main(void) {
            receiver_displays);
     profile.capability_state = CL_INFO_CAPABILITY_ALT_SCREEN_ACCEPTED;
     test_session_handoff(receiver_displays, displays, &profile);
+    test_owner_descriptor(receiver_displays, owner_secondary, &profile);
 
     {
         CFMutableDictionaryRef no_primary = CFDictionaryCreateMutable(
@@ -787,6 +950,8 @@ int main(void) {
            array_retention_observed);
     printf("NATIVE_INFO_AUGMENT_HOST_CF_PASS primary_preserved=PASS capability_gate=PASS server_info_replacement=PASS binary_plist=PASS duplicate_casefold=PASS ownership_ledger=PASS failure_rollback=PASS target_runtime=NOT_RUN\n");
     CFRelease(width);
+    CFRelease(height);
+    CFRelease(secondary_type);
     CFRelease(primary_identifier);
     CFRelease(factory_only);
     CFRelease(failed_server_info);
@@ -795,5 +960,6 @@ int main(void) {
     CFRelease(receiver_displays);
     CFRelease(displays);
     CFRelease(primary);
+    CFRelease(owner_secondary);
     return 0;
 }

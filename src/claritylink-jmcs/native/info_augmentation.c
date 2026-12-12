@@ -44,6 +44,24 @@ static CLInfoAugmentResult require_accepted_alt_screen(
     return CL_INFO_AUGMENT_OK;
 }
 
+static int owner_copy_state_is_current(const CLInfoSessionView *owner,
+                                       uint64_t generation,
+                                       CLCFTypeRef primary_displays,
+                                       const CLDisplayProfile *profile) {
+    return owner && profile && owner->generation == generation &&
+           owner->displays == primary_displays && owner->profile == profile &&
+           profile->augmentation_policy ==
+               CL_INFO_AUGMENT_POLICY_SYNTHETIC_TYPE111 &&
+           profile->capability_state == CL_INFO_CAPABILITY_ALT_SCREEN_ACCEPTED;
+}
+
+static int api_supports_owner_copy(const CLCFAPI *api) {
+    return api && api->is_array && api->is_dictionary &&
+           api->array_get_count && api->array_get_value_at_index &&
+           api->array_create_mutable && api->array_append_value &&
+           api->array_callbacks_are_verified_retaining && api->release;
+}
+
 static void release_if(const CLCFAPI *api, CLCFTypeRef value) {
     if (value) api->release(value);
 }
@@ -221,6 +239,122 @@ CLInfoAugmentResult cl_info_copy_session_displays(
     /* A callback may have withdrawn the offer during construction. */
     if (owner->generation != generation || owner->displays != request_displays ||
         owner->profile != profile) {
+        api->release(candidate);
+        return CL_INFO_AUGMENT_STALE_SESSION;
+    }
+    *out_displays = candidate;
+    return CL_INFO_AUGMENT_OK;
+}
+
+CLInfoAugmentResult cl_info_copy_session_displays_with_owner_descriptor(
+    const CLCFAPI *api, const CLInfoSessionView *owner,
+    uint64_t generation, CLCFTypeRef request_displays,
+    CLInfoOwnedDescriptorFactory create_owner_descriptor,
+    CLInfoOwnedDescriptorValidator validate_owner_descriptor,
+    void **out_displays) {
+    const CLDisplayProfile *profile;
+    CLCFIndex i, count;
+    CLCFTypeRef primary_descriptor;
+    CLCFTypeRef secondary_descriptor = 0;
+    void *candidate = 0;
+    CLInfoAugmentResult result;
+    if (!out_displays) return CL_INFO_AUGMENT_INVALID_ARGUMENT;
+    *out_displays = 0;
+    if (!owner || !request_displays || !create_owner_descriptor ||
+        !validate_owner_descriptor)
+        return CL_INFO_AUGMENT_INVALID_ARGUMENT;
+    if (!generation || owner->generation != generation ||
+        owner->displays != request_displays)
+        return CL_INFO_AUGMENT_STALE_SESSION;
+    profile = owner->profile;
+    if (!profile) return CL_INFO_AUGMENT_INVALID_ARGUMENT;
+    if (profile->augmentation_policy == CL_INFO_AUGMENT_POLICY_DISABLED)
+        return CL_INFO_AUGMENT_DISABLED;
+    if (profile->augmentation_policy != CL_INFO_AUGMENT_POLICY_SYNTHETIC_TYPE111)
+        return CL_INFO_AUGMENT_INVALID_ARGUMENT;
+    result = require_accepted_alt_screen(profile);
+    if (result != CL_INFO_AUGMENT_OK) return result;
+    if (!api_supports_owner_copy(api) || !api->is_array(request_displays) ||
+        !profile->array_callbacks ||
+        !api->array_callbacks_are_verified_retaining(profile->array_callbacks))
+        return CL_INFO_AUGMENT_INVALID_ARGUMENT;
+    count = api->array_get_count(request_displays);
+    if (count < 1 || count > CL_INFO_MAX_EXISTING_DISPLAYS)
+        return CL_INFO_AUGMENT_INVALID_ARGUMENT;
+    for (i = 0; i < count; ++i) {
+        primary_descriptor = api->array_get_value_at_index(request_displays, i);
+        if (!primary_descriptor || !api->is_dictionary(primary_descriptor))
+            return CL_INFO_AUGMENT_INVALID_ARGUMENT;
+    }
+    /* The owner must establish that this exact generation is still eligible
+     * before the factory is allowed to construct its descriptor. */
+    result = validate_owner_descriptor(owner, generation, request_displays,
+                                       0);
+    if (result != CL_INFO_AUGMENT_OK) return result;
+    if (!owner_copy_state_is_current(owner, generation, request_displays, profile))
+        return CL_INFO_AUGMENT_STALE_SESSION;
+    result = create_owner_descriptor(owner, generation, request_displays,
+                                     &secondary_descriptor);
+    if (result != CL_INFO_AUGMENT_OK) {
+        if (secondary_descriptor) api->release(secondary_descriptor);
+        return result;
+    }
+    if (!secondary_descriptor) return CL_INFO_AUGMENT_INVALID_ARGUMENT;
+    if (!owner_copy_state_is_current(owner, generation, request_displays, profile)) {
+        api->release(secondary_descriptor);
+        return CL_INFO_AUGMENT_STALE_SESSION;
+    }
+    if (!api->is_dictionary(secondary_descriptor)) {
+        api->release(secondary_descriptor);
+        return CL_INFO_AUGMENT_INVALID_ARGUMENT;
+    }
+    for (i = 0; i < count; ++i) {
+        primary_descriptor = api->array_get_value_at_index(request_displays, i);
+        if (primary_descriptor == secondary_descriptor) {
+            api->release(secondary_descriptor);
+            return CL_INFO_AUGMENT_DUPLICATE_AUXILIARY;
+        }
+    }
+    result = validate_owner_descriptor(owner, generation, request_displays,
+                                       secondary_descriptor);
+    if (result != CL_INFO_AUGMENT_OK) {
+        api->release(secondary_descriptor);
+        return result;
+    }
+    if (!owner_copy_state_is_current(owner, generation, request_displays, profile)) {
+        api->release(secondary_descriptor);
+        return CL_INFO_AUGMENT_STALE_SESSION;
+    }
+    candidate = api->array_create_mutable(count + 1, profile->array_callbacks);
+    if (!candidate) {
+        api->release(secondary_descriptor);
+        return CL_INFO_AUGMENT_ALLOCATION_FAILED;
+    }
+    for (i = 0; i < count; ++i) {
+        primary_descriptor = api->array_get_value_at_index(request_displays, i);
+        if (!api->array_append_value(candidate, primary_descriptor)) {
+            api->release(candidate);
+            api->release(secondary_descriptor);
+            return CL_INFO_AUGMENT_APPEND_FAILED;
+        }
+    }
+    if (!api->array_append_value(candidate, secondary_descriptor)) {
+        api->release(candidate);
+        api->release(secondary_descriptor);
+        return CL_INFO_AUGMENT_APPEND_FAILED;
+    }
+    api->release(secondary_descriptor);
+    if (!owner_copy_state_is_current(owner, generation, request_displays, profile)) {
+        api->release(candidate);
+        return CL_INFO_AUGMENT_STALE_SESSION;
+    }
+    result = validate_owner_descriptor(owner, generation, request_displays,
+                                       secondary_descriptor);
+    if (result != CL_INFO_AUGMENT_OK) {
+        api->release(candidate);
+        return result;
+    }
+    if (!owner_copy_state_is_current(owner, generation, request_displays, profile)) {
         api->release(candidate);
         return CL_INFO_AUGMENT_STALE_SESSION;
     }
