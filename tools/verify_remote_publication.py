@@ -16,13 +16,21 @@ def git(root: Path, *args: str, timeout: float = 5) -> subprocess.CompletedProce
     return subprocess.run(["git", "-C", str(root), *args], text=True, capture_output=True, timeout=timeout)
 
 
-def verify_merged_pr_base(root: Path, base: str, data: dict, timeout: float) -> dict:
+def verify_merged_pr_base(root: Path, base: str, data: dict, timeout: float,
+                          expected_base_sha: str | None = None) -> dict:
     merge_commit = data.get("mergeCommit")
     merge_sha = merge_commit.get("oid") if isinstance(merge_commit, dict) else None
     if not isinstance(merge_sha, str) or len(merge_sha) != 40 or any(
             char not in "0123456789abcdefABCDEF" for char in merge_sha):
         return {"result": "REMOTE_SHA_MISMATCH",
                 "reason": "merged PR has no valid merge commit SHA"}
+
+    if expected_base_sha is not None:
+        base_ancestor = git(root, "merge-base", "--is-ancestor", expected_base_sha,
+                            merge_sha, timeout=timeout)
+        if base_ancestor.returncode:
+            return {"result": "REMOTE_SHA_MISMATCH",
+                    "reason": "the task's recorded integration base is not an ancestor of the PR merge commit"}
 
     base_ref = f"refs/heads/{base}"
     live_base = git(root, "ls-remote", "--heads", "origin", base_ref, timeout=timeout)
@@ -52,7 +60,8 @@ def verify_merged_pr_base(root: Path, base: str, data: dict, timeout: float) -> 
 
 
 def run(root: Path, branch: str | None = None, pr: int | None = None,
-        timeout: float = 5, base: str = "main") -> dict:
+        timeout: float = 5, base: str = "main",
+        expected_base_sha: str | None = None) -> dict:
     root = Path(git(root, "rev-parse", "--show-toplevel", timeout=timeout).stdout.strip() or root)
     if git(root, "rev-parse", "--git-dir", timeout=timeout).returncode != 0:
         return {"result": "NO_REMOTE_BRANCH", "reason": "not a Git repository"}
@@ -101,7 +110,7 @@ def run(root: Path, branch: str | None = None, pr: int | None = None,
               "unpushed_commit_count": 0, "uncommitted_source_count": 0, "pr": None}
     if pr:
         gh = subprocess.run(["gh", "pr", "view", str(pr), "-R", REPO, "--json",
-                             "url,headRefName,headRefOid,baseRefName,state,isCrossRepository,mergedAt,mergeCommit"],
+                             "url,headRefName,headRefOid,baseRefName,baseRefOid,state,isCrossRepository,mergedAt,mergeCommit"],
                             text=True, capture_output=True, timeout=timeout)
         if gh.returncode:
             output["result"] = "NO_REMOTE_BRANCH"
@@ -116,11 +125,14 @@ def run(root: Path, branch: str | None = None, pr: int | None = None,
             output["pr"] = data
             if (data.get("headRefName") != branch or data.get("headRefOid") != remote_sha
                     or data.get("baseRefName") != base
+                    or (expected_base_sha is not None and data.get("state") != "MERGED"
+                        and data.get("baseRefOid") != expected_base_sha)
                     or data.get("isCrossRepository") is not False):
                 output["result"] = "REMOTE_SHA_MISMATCH"
-                output["reason"] = f"PR must target {base} and match the verified branch name and SHA"
+                output["reason"] = (f"PR must target {base} and match the verified branch name and SHA"
+                                    + (f" and base SHA {expected_base_sha}" if expected_base_sha else ""))
             elif data.get("state") == "MERGED":
-                merged = verify_merged_pr_base(root, base, data, timeout)
+                merged = verify_merged_pr_base(root, base, data, timeout, expected_base_sha)
                 if merged["result"] != "REMOTE_VERIFIED":
                     output["result"] = merged["result"]
                     output["reason"] = merged["reason"]
@@ -138,6 +150,7 @@ def main() -> int:
     p.add_argument("--branch")
     p.add_argument("--pr", type=int)
     p.add_argument("--base", default="main", help="expected PR base branch; defaults to main")
+    p.add_argument("--expected-base-sha", help="require the PR to retain this exact integration-base SHA")
     p.add_argument("--timeout", type=float, default=5)
     p.add_argument("--push-rejected", action="store_true", help="report a failed push attempt")
     p.add_argument("--unsafe-content-blocked", action="store_true", help="report a content safety rejection")
@@ -151,7 +164,8 @@ def main() -> int:
         print(json.dumps(result, sort_keys=True))
         return 1
     try:
-        result = run(args.repo, args.branch, args.pr, args.timeout, args.base)
+        result = run(args.repo, args.branch, args.pr, args.timeout, args.base,
+                     args.expected_base_sha)
     except subprocess.TimeoutExpired:
         result = {"result": "NO_REMOTE_BRANCH", "reason": "remote inspection timed out"}
     except OSError as e:

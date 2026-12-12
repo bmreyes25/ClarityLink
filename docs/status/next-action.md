@@ -2,26 +2,104 @@
 
 This is the one authoritative active roadmap. The project goal remains the original Honda JMCS architecture with factory Type110 preserved. No vehicle work is authorized, and `safeForHonda() == false`.
 
-## Next engineering task
+## Active dependency — authorized receiver development interface
 
-**CL-T111-DIRECT-INTEGRATION-53 — complete an offline, stock-preserving original JMCS secondary-display prototype.** Use the exact version-matched JMCS evidence already preserved in the repository and the existing Type110 response path. Establish the callback inputs, return contract, ownership, and rollback behavior before adding an independent display descriptor. Prove the Type110 response and listener remain byte-for-byte and behaviorally unchanged in the synthetic/offline regression.
+Campaign 64's offline implementation and reproduction checkpoint is complete
+in the current branch. The remaining v0.0.1.x acceptance dependency is a
+version-matched, authorized receiver development interface that supplies the
+initialized session's primary descriptor and generation, accepted capability
+state, authoritative descriptor schema/constructor and validator, synchronous
+contribution point before response serialization, and withdrawal tied to that
+same session. The Campaign 64 owner context is explicit and preserves the
+existing `CLInfoSessionView` and `CLDisplayProfile` layouts. Until that input is
+available, production descriptor construction stays disabled and no Honda
+compatibility claim is made.
 
-Do not fabricate an initialized JMCS session or infer an ABI from another receiver. If the preserved offline runtime cannot create a genuine JMCS session, record that exact boundary and continue only with source-backed offline analysis. Do not install or exercise the prototype in a vehicle.
+The full local suite passes **2,930 tests, 29 skipped, 68 subtests**, with
+strict API17 ARM/Unicorn execution. On published commit `9a2d240`, hosted
+[Offline CI 48947907297](https://github.com/bmreyes25/ClarityLink/actions/runs/48947907297),
+[CodeQL 48947907235](https://github.com/bmreyes25/ClarityLink/actions/runs/48947907235),
+and [API17 runtime recovery 48947907226](https://github.com/bmreyes25/ClarityLink/actions/runs/48947907226)
+all passed. The API17 run's bounded evidence receipt is available
+[here](https://github.com/bmreyes25/ClarityLink/actions/runs/48947907226/artifacts/16605359007).
+The runtime test is CL-R12 laboratory evidence only; it says nothing about an
+initialized Honda receiver or vehicle display output. Two previously failing
+Offline CI steps were corrected: the ARM source list now links the receiver
+state source, and the freestanding test harness supplies NDK 27's generated
+`__aeabi_memclr8` helper using the established SETUP-test pattern.
+
+A separate protected-baseline public-safety workflow continues to report
+`startup_failure` with zero jobs (latest run
+[47905945906](https://github.com/bmreyes25/ClarityLink/actions/runs/47905945906)).
+Its checkout action is allowed by current policy, and repository-controlled
+causes have not been identified. Repository owner follow-up: inspect organization
+and repository Actions policy plus startup logs for this run. Do not rely on
+those failed checks as a safety approval.
+
+**Acceptance remains open:** compile and lab tests are not authorized receiver
+integration. Do not mark v0.0.1.x complete until an initialized authorized
+receiver emits its secondary advertisement with original Type110 preserved.
+
+## Historical next action — Campaign 58 (superseded)
+
+**Campaign 58 keeps 0.0.1.x open.** Obtain a version-matched supplier contract or authorized source build for the initialized display producer. The [recovered init declaration](../../step-reports/41c-jmcs-init-service.md) and Android 4.2 loader support show that an authorized service build can load a separate library through LD_PRELOAD. This establishes a platform loading seam, not the receiver callback or session-data access. After startup, reviewed Binder interfaces expose application and display controls, while the receiver session, main screen registration, and server-info construction remain internal to JMCS. The checked SETUP path handles Type110 and skips Type111, which establishes behavior in that binary path without establishing intent or a universal product limitation. Static analysis places setup and serialization in the original process but does not prove secondary behavior. The [startup review](../../research/runtime/r6c-carplay-startup-chain.md) places session handling in the native receiver. The [display review](../../research/carplay/honda-altscreen-gap-analysis.md) traces one main screen statically. These observations do not establish an external registration point or deliberate suppression. The missing sessionless property is specific to that state.
+
+Use one initialized, authorized bench session to compare a stock response, a contribution from that same owner and withdrawal. Verify the receiver supplies the primary, preserves its fields, adds exactly one independent descriptor when enabled and restores stock on rejection or withdrawal. Record the receiver's serialized result with same-session provenance. Keep later peer acceptance, media and physical presentation separate. Do not repeat sessionless requests or normal lifecycle logging.
+
+**Campaign 59 result:** Reused the API17 ARM test harness with generation and array ownership cases. NDK compilation and Unicorn execution passed. Host ASan/UBSan transport and dual-output media tests passed. The existing API17 ARM and x86 AVDs could not boot under the installed Apple Silicon Emulator 37.2.12. PR and manual GitHub workflow runs produced zero jobs. The hosting failure is suspected infrastructure. A local Android runtime lifecycle result remains unavailable.
+
+The decisive supplier interface must provide the initialized session's primary descriptor, accepted-feature state, a supported synchronous contribution point before response serialization, and withdrawal tied to that same session generation. No additional factory files or another sessionless request resolve this dependency.
+
+### Historical Campaign 54 experiment
+
+`QUESTION → METHOD → OBSERVATION → CONCLUSION → NEXT ACTION`
+
+- **Question:** Can the existing candidate be installed and serialized in the stock server-info object while preserving the original primary?
+- **Method:** In the preserved API17 ARMv7 guest, start only the original receiver run loop and server constructor, with guest loopback and no external NIC. Call the original builder with no session, then separately test replacing the displays array in its output after supplying the actual original primary descriptor as laboratory input.
+- **Observation:** The genuine no-session builder omits `displays`. When the probe supplies the primary array, target CFLite round-trips both descriptors and preserves the primary. Disabled behavior, replacement rollback, empty-array rejection, and cleanup passed. The probe exited cleanly. The follow-up guest used the standard device filesystem to satisfy stock server startup. One ordinary loopback `GET /info` received HTTP 200 and a stock binary plist without `displays`. Stock stop and cleanup succeeded. The 0.0.1.6 advertisement and 0.0.4.2 transport checkpoints passed hosted Offline CI and CodeQL.
+- **Conclusion:** The outer object now comes from original JMCS. The display array in the augmentation case is supplied by the laboratory. The original HTTP response is verified in a sessionless control. Session-backed `displays` construction and delivery through authenticated `/info` remain open.
+- **Historical follow-up:** Campaign 54 continued from the corrected full JMCS startup guest. Its archived vendor configuration is already present, and enabling guest loopback resolves the earlier CF initialization stall. The original application now starts its listener and answers a sessionless HTTP `/info` request. The November raw artifact root and Stage C analysis are recovered and preserved privately with hashes. Comparing its 57 mapped paths found ten absent libraries; the 0.0.1.12 overlay removes an ordinary loader error and enables stock Bluetooth transport loading, but the subsequent 0.0.1.13 parsed comparison now verifies equal 19-field dictionaries, including field types and normalized values, with no `displays` property. Actual original HTTP serialization is distinguished from host-side plist parsing. Static review places session creation in the validated SETUP-method path, which `/info` bypasses. A four-slot hardware-breakpoint tracer now calibrates on the ordinary GET control; its initial ENOSPC was debug-register exhaustion, with 135 GiB storage free. The control reaches HTTP 200/binary plist and records no session-constructor entry hit in the traced process; it does not establish session state or global absence. Static evidence says an incomplete SETUP can attach a session before missing security data is rejected, so that is not an acceptable acceptance experiment. The recovered 162-operation November 2 lifecycle capture and 82-artifact November 7 Stage B already include normal session startup, operation, disconnection, cleanup, ordinary ADB, filtered logs and root metadata. Targeted token-count review finds no ScreenCopyMain/CopyDisplaysInfo/server-info/displays property values in those raw logs; repeating ADB logging cannot reveal the internal receiver-owned objects. Do not request another normal lifecycle session. The precise unresolved dependency is an independently authorized supported diagnostic path exposing the session-associated Screen properties and the receiver-produced /info dictionary/serialization without receiver modification or security-data access. Until such a path is established, keep 0.0.1.x incomplete; preserve the accepted-feature gate and all later milestones. Keep the native accepted-feature gate while Honda ordering remains unverified. A comparative Step 43P trace records feature acceptance before `/info`.
+
+
+The responsibility status is:
+
+| Responsibility | ClarityLink coverage | Remaining gap |
+|---|---|---|
+| Secondary advertisement | Iteration 0.0.1.6 verifies augmentation and target CFLite serialization in the real stock server-info dictionary using a lab-supplied array containing the stock primary. | `AirPlayCopyServerInfo` with legitimate session context and genuine iPhone acceptance remain unverified; 0.0.1 is incomplete. |
+| Secondary capability | Iteration 0.0.2.0 requires accepted `altScreen` before array or server-info mutation; the existing Python model still owns proposal filtering. | The accepted state has no version-matched Honda producer/session binding; receiver acceptance and phone behavior remain unverified. |
+| Accepted stream identity | Existing `CLNativeSetupOps`/`HondaSetupBridge` and provider validate synthetic parent/stream generations and connection identity; the dispatcher harness now builds for API17/ARMv7. | The modeled callbacks are not wired into original JMCS. No version-matched Type111 hook or legitimate Type111 identity is established. |
+| Independent transport ownership | Version 0.0.4.1 adds a generation-keyed listener/accepted-socket owner and connects it to `CLNativeSetupOps`/`HondaSetupBridge` delivery and withdrawal callbacks in an offline harness. | No actual JMCS call site, Honda response-field contract, authorized peer-security inputs, or transport-to-provider media handoff is established. |
+| Receiver-owned configuration | Provider configuration is pinned to the matching stream generation and delivered to its decoder before access units. | JNI supplies fixture configuration; no original JMCS configuration event reaches it. |
+| Authorized media delivery | Response delivery gating and synthetic provider ingress are implemented. | No genuine same-session authority or JMCS-to-provider media edge exists. |
+| Child and parent teardown | SETUP bridge models rollback, delivery, child withdrawal, and parent end. Provider parent withdrawal now checks generation and preserves Type110. | No supported hook/event connects original JMCS teardown to the project-owned child. |
+
+The version-matched Type110 `streamConnectionID` KDF and per-screen AES-CTR state must not be treated as a Type111 security contract. The HTTP control-session finalizer is a real parent teardown path, but attaching a project child there is not established. See the bounded [screen-stream trace](../../research/carplay/screenstream-callback-boundary.md), [accepted descriptor trace](../../research/carplay/accepted-fd-dataflow.md), [Type110 crypto trace](../../research/carplay/honda-screen-crypto.md), and [HTTP/session cleanup trace](../../research/carplay/honda-http-failure-session-cleanup.md).
+
+Do not fabricate an initialized JMCS session or infer an ABI from another receiver. Do not install or exercise the prototype in a vehicle.
 
 ### Primary Honda display reference
 
-Use [`alexpotv/Clusters`](https://github.com/alexpotv/Clusters/tree/2b9844e4c174df281de99e8e084ae7ee52ad1f61) as the primary comparative Honda external-display reference for this campaign. Pin the reviewed source to commit `2b9844e4c174df281de99e8e084ae7ee52ad1f61`; the relevant entrypoints are [`ClusterDisplayService.java`](https://github.com/alexpotv/Clusters/blob/2b9844e4c174df281de99e8e084ae7ee52ad1f61/app/src/main/java/com/example/clusterapp/ClusterDisplayService.java) and [`INSTALL.md`](https://github.com/alexpotv/Clusters/blob/2b9844e4c174df281de99e8e084ae7ee52ad1f61/INSTALL.md). The project describes a 2016–2021 10th-generation Civic Android 4.2.2 head unit and shows an external-display service, display-context/window handling, and Mitsubishi service bindings. It is a comparative implementation, not proof of 2018 Clarity compatibility, a supported JMCS callback, factory-display restoration, or safe vehicle behavior. Extract lifecycle and ownership questions from it; do not copy its code or installation procedure, reuse its undocumented Binder transaction values, or perform vehicle operations.
+Use [`alexpotv/Clusters`](https://github.com/alexpotv/Clusters/tree/2b9844e4c174df281de99e8e084ae7ee52ad1f61) as the primary comparative Honda external-display reference for this campaign. Pin the reviewed source to commit `2b9844e4c174df281de99e8e084ae7ee52ad1f61`; the relevant entrypoints are [`ClusterDisplayService.java`](https://github.com/alexpotv/Clusters/blob/2b9844e4c174df281de99e8e084ae7ee52ad1f61/app/src/main/java/com/example/clusterapp/ClusterDisplayService.java) and [`INSTALL.md`](https://github.com/alexpotv/Clusters/blob/2b9844e4c174df281de99e8e084ae7ee52ad1f61/INSTALL.md). The project describes a 2016–2021 10th-generation Civic Android 4.2.2 head unit and shows an external-display service, display-context/window handling, and Mitsubishi service bindings. The owner reports that alexpotv explicitly permitted adaptation of relevant display-host code with attribution. Adapt only the relevant display/window-host behavior; do not reuse undocumented Binder transaction values, telemetry access, or installation procedures. This permission and reference are not proof of 2018 Clarity compatibility, a supported JMCS callback, factory-display restoration, warning preservation, or safe vehicle behavior.
 
-The project owner reports that the Civic developer said root was needed for vehicle telemetry, not cluster rendering, and that factory rendering remains underneath the application's independent window. Treat this as developer-reported Civic behavior, not independently verified Clusters evidence and not a Clarity compatibility result. Campaign 53 should inspect the source's rendering and window-ownership path separately from its telemetry access; it must not infer that Clarity rendering needs root or that the same display handoff exists on the Clarity.
+The project owner reports that alexpotv said root was needed for CAN telemetry, not cluster rendering, and that the instrument cluster independently renders factory warnings over the head unit's video feed. Treat both statements as developer-reported evidence, not independently verified behavior or a Clarity compatibility result. Campaign 54 should inspect rendering and window ownership separately from telemetry; it must not infer root-free Clarity admission, warning preservation, or the same display handoff on the Clarity.
+
+### Installation and independent restoration feasibility
+
+The pinned Clusters implementation selects the last enumerated display, creates a display context, adds a `TYPE_SYSTEM_OVERLAY` window, and calls `removeView` from service `onDestroy`; its install guide says API 17 installs declared overlay permission automatically and describes USB device-mode setup. These are Civic-specific implementation and owner-reported recovery steps, not Clarity authorization or proof that force-stop, process death, and ordinary service shutdown restore Display 1 identically. ClarityLink's host already binds a specific `Display` object, checks `SYSTEM_ALERT_WINDOW`, keeps `safeForHonda()` false, and synchronously requests `removeViewImmediate` on close. A minimal app still needs a lifecycle owner and the manifest permission for any later approved runtime evaluation. Independent restoration under normal stop, force-stop, and process death remains unverified; no vehicle installation procedure is authorized here.
 
 ## Roadmap
 
 1. Implement the missing original JMCS secondary-display functionality through an evidence-backed, version-matched boundary while preserving stock Type110.
 2. Establish legitimate independent Type111 media delivery tied to the authenticated JMCS session, with receiver-owned format, stream identity, and teardown.
 3. Connect genuine authorized video through the existing media provider, ReceiverGeneration, JNI, and MediaCodec path.
-4. Establish standalone Android Presentation ownership on Mitsubishi Display 1, including normal factory-host release, warning precedence, withdrawal, process-death recovery, and restoration.
+4. Establish Clusters-inspired independent Android window ownership on Mitsubishi Display 1, including normal factory-host release, warning precedence, withdrawal, process-death recovery, and restoration.
 5. Complete physical integration only after technical review, qualified vehicle-safety review, exact owner authorization, and independently evidenced restoration prerequisites.
 6. Refine display sizing and image quality after the integration contract is established.
+
+### Later decoder and display gates
+
+- **0.0.8.x offline verification:** verify API17 `DisplayManager`/`Presentation` behavior, existing `TextureView` and decoder `Surface` lifecycle, and simultaneous Type110/Type111 NVIDIA hardware decoder ownership on the preserved Tegra-compatible path. Exercise resource exhaustion and Type111 failure while measuring Type110 continuity. These tests must establish whether the device supports the required concurrent contexts; do not assume a one-context limit.
+- **0.0.9.x stabilization:** repeat dual-stream start/stop and long-duration runs; inject decoder creation/decode failure and Surface loss/recreation; verify independent Type111 teardown and Type110 continuity. Evaluate an API17-compatible software H.264 decoder only if a reproduced hardware limitation warrants it, and measure whether it meets playback requirements before designing a fallback. No software fallback or competing renderer is currently justified.
 
 ## Existing work to reuse
 

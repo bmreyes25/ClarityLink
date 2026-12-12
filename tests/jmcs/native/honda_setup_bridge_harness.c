@@ -21,12 +21,14 @@ struct MockState {
     int validate_calls;
     int prepare_calls;
     int commit_calls;
+    int enable_calls;
     int rollback_calls;
     int withdraw_calls;
     int withdraw_parent_calls;
     int wrong_context_calls;
     int stock_status;
     int extract_count;
+    int foreign_parent;
     int extract_result;
     int build_status;
     int validate_ready;
@@ -77,7 +79,7 @@ static CLHondaExtractStatus extract_type111(
         return (CLHondaExtractStatus)mock->extract_result;
     memset(out_request, 0, sizeof(*out_request));
     out_request->stream_type = 111;
-    out_request->parent_session = mock->session;
+    out_request->parent_session = mock->foreign_parent ? (void *)mock : mock->session;
     out_request->parent_generation = 3;
     out_request->stream_connection = (const void *)(uintptr_t)0x5550;
     out_request->stream_generation = 8;
@@ -152,6 +154,16 @@ static int32_t commit_child(void *context, void *transaction) {
     return mock->commit_status;
 }
 
+static int32_t enable_child(void *context, uint64_t parent_generation,
+                            uint64_t stream_generation) {
+    Type111MockContext *typed = (Type111MockContext *)context;
+    MockState *mock = typed->owner;
+    if (context != &mock->type111_context) ++mock->wrong_context_calls;
+    if (parent_generation != 3 || stream_generation != 8) return -1;
+    ++mock->enable_calls;
+    return 0;
+}
+
 static void rollback_child(void *context, void *transaction,
                            const void *entry) {
     Type111MockContext *typed = (Type111MockContext *)context;
@@ -203,6 +215,7 @@ static void configure(MockState *mock, CLHondaSetupBridgeBindings *bindings) {
     bindings->type111_ops.validate_type111 = validate_child;
     bindings->type111_ops.prepare_type111 = prepare_child;
     bindings->type111_ops.commit_type111 = commit_child;
+    bindings->type111_ops.enable_type111 = enable_child;
     bindings->type111_ops.rollback_type111 = rollback_child;
     bindings->type111_ops.withdraw_type111 = withdraw_child;
     bindings->type111_ops.withdraw_parent_type111 = withdraw_parent;
@@ -355,12 +368,84 @@ static int test_commit_failure_and_duplicate_reject(void) {
             CL_HONDA_BRIDGE_PARENT_ENDED || mock.stock_release_calls != 0)
         return 4;
     configure(&mock, &bindings);
+    /* Matching generation and capability must not redirect stock SETUP
+     * into another parent's child validator. */
+    mock.foreign_parent = 1;
+    if (cl_honda_setup_bridge_call(&bindings, 1, mock.session, mock.request,
+                                   &result) != CL_HONDA_BRIDGE_EXTRACT_FAILED ||
+        mock.stock_calls != 1 || mock.extract_calls != 1 ||
+        mock.validate_calls || mock.prepare_calls || mock.build_calls ||
+        result.selected_response != &mock.stock_response)
+        return 5;
+    configure(&mock, &bindings);
     mock.extract_count = 2;
     if (cl_honda_setup_bridge_call(&bindings, 1, mock.session, mock.request,
                                    &result) != CL_HONDA_BRIDGE_EXTRACT_FAILED ||
         mock.stock_calls != 1 || mock.prepare_calls != 0 ||
         result.selected_response != &mock.stock_response)
         return 3;
+    return 0;
+}
+
+static int test_socket_writer_completion_status_adapter(void) {
+    MockState mock;
+    CLHondaSetupBridgeBindings bindings;
+    CLHondaSetupBridgeResult result;
+    configure(&mock, &bindings);
+    if (cl_honda_setup_bridge_call(&bindings, 1, mock.session, mock.request,
+                                   &result) != CL_HONDA_BRIDGE_TYPE111_PENDING ||
+        cl_honda_setup_bridge_complete(&result, 1) !=
+            CL_HONDA_BRIDGE_PENDING_DELIVERY)
+        return 1;
+
+    /* JMCS status 11 is a retry/yield after partial progress or EAGAIN. It
+       must retain the pending transaction and cannot activate Type111. */
+    if (cl_honda_setup_bridge_socket_write_status(
+            &result, CL_HONDA_SOCKET_WRITE_RETRY) !=
+            CL_HONDA_BRIDGE_PENDING_DELIVERY ||
+        !result.awaiting_delivery || mock.enable_calls != 0 ||
+        mock.withdraw_calls != 0 || mock.release_calls != 0)
+        return 2;
+
+    /* Zero is reported only after the writer consumed every response iovec. */
+    if (cl_honda_setup_bridge_socket_write_status(
+            &result, CL_HONDA_SOCKET_WRITE_COMPLETE) !=
+            CL_HONDA_BRIDGE_TYPE111_COMMITTED ||
+        !result.delivery_confirmed || mock.enable_calls != 1 ||
+        mock.withdraw_calls != 0 || mock.stock_release_calls != 1 ||
+        mock.release_calls != 1)
+        return 3;
+
+    configure(&mock, &bindings);
+    if (cl_honda_setup_bridge_call(&bindings, 1, mock.session, mock.request,
+                                   &result) != CL_HONDA_BRIDGE_TYPE111_PENDING ||
+        cl_honda_setup_bridge_complete(&result, 1) !=
+            CL_HONDA_BRIDGE_PENDING_DELIVERY)
+        return 4;
+    /* A terminal writer error may follow an already-written prefix. Treat it
+       as uncertain delivery and retire the child instead of retrying it. */
+    if (cl_honda_setup_bridge_socket_write_status(&result, -32) !=
+            CL_HONDA_BRIDGE_DELIVERY_FAILED ||
+        result.delivery_confirmed || mock.enable_calls != 0 ||
+        mock.withdraw_calls != 1 || mock.release_calls != 1 ||
+        mock.stock_release_calls != 1 || result.selected_response != 0)
+        return 5;
+
+    configure(&mock, &bindings);
+    if (cl_honda_setup_bridge_call(&bindings, 1, mock.session, mock.request,
+                                   &result) != CL_HONDA_BRIDGE_TYPE111_PENDING ||
+        cl_honda_setup_bridge_complete(&result, 1) !=
+            CL_HONDA_BRIDGE_PENDING_DELIVERY ||
+        cl_honda_setup_bridge_socket_write_status(
+            &result, CL_HONDA_SOCKET_WRITE_RETRY) !=
+            CL_HONDA_BRIDGE_PENDING_DELIVERY)
+        return 6;
+    mock.session = 0;
+    if (cl_honda_setup_bridge_parent_ended(&result) !=
+            CL_HONDA_BRIDGE_PARENT_ENDED || mock.enable_calls != 0 ||
+        mock.withdraw_parent_calls != 1 || mock.release_calls != 1 ||
+        mock.stock_release_calls != 1 || result.awaiting_delivery)
+        return 7;
     return 0;
 }
 
@@ -456,6 +541,8 @@ int main(void) {
     if (result) return 20 + result;
     result = test_missing_binding_and_no_capability_fall_back();
     if (result) return 30 + result;
+    result = test_socket_writer_completion_status_adapter();
+    if (result) return 35 + result;
     result = test_invalid_readiness_build_and_serialize_rollback();
     if (result) return 40 + result;
     result = test_commit_failure_and_duplicate_reject();

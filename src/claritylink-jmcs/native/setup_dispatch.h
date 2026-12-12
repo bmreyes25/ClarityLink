@@ -90,6 +90,11 @@ typedef struct CLNativeSetupOps {
      * atomic: leave transaction/candidate rollback-able. Transfer/pin its
      * lifetime in project-owned state through response completion/withdrawal. */
     int32_t (*commit_type111)(void *context, void *transaction);
+    /* After the serialized SETUP response is confirmed sent, enable media for
+     * exactly this committed parent/stream generation. Until then the child
+     * remains reserved but must not publish media. */
+    int32_t (*enable_type111)(void *context, uint64_t parent_generation,
+                              uint64_t stream_generation);
     /* Releases every partial output, including a candidate returned without a
      * transaction cookie after a faulty or partial prepare. The prepare
      * callback must make transaction/candidate sufficient to release every

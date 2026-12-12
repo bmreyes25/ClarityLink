@@ -1,8 +1,9 @@
 #!/bin/sh
 set -eu
 
-# Build the existing independently authored SETUP bridge as an API17 ARM
-# shared object. This proves compiler/ELF compatibility only; the callback
+# Build the existing independently authored SETUP bridge and project-owned
+# transport lifecycle as an API17 ARM shared object. This proves compiler/ELF
+# compatibility only; the callback
 # table is deliberately not a recovered Honda ABI and this output is not an
 # installable JMCS extension.
 
@@ -62,6 +63,7 @@ native="$repo/src/claritylink-jmcs/native"
   -Wl,-soname,libcl_jmcs_native_41_proof.so \
   -I"$native" "$native/setup_dispatch.c" \
   "$native/honda_setup_bridge.c" "$native/honda_cflite_adapter.c" \
+  "$native/honda_setup_transport.c" \
   -o "$out/libcl_jmcs_native_41_proof.so"
 
 "$readelf" -h -A -d --dyn-syms -V -r \

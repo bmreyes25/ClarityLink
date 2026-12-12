@@ -15,12 +15,23 @@ std::shared_ptr<AuthenticationAuthority> synthetic_authority() {
 }
 struct DecoderProbe {
   size_t created = 0, inputs = 0, outputs = 0, eos = 0, closed = 0;
+  size_t configurations = 0;
+  uint64_t configured_stream_generation = 0;
+  std::vector<uint8_t> codec_configuration;
   bool fail_next = false;
 };
 class ProbeDecoder final : public EncodedVideoDecoder {
  public:
   ProbeDecoder(uint64_t generation, std::shared_ptr<DecoderProbe> probe)
       : generation_(generation), probe_(std::move(probe)) {}
+  bool configure_stream(const std::vector<uint8_t>& config, uint32_t width,
+                        uint32_t height, uint64_t stream_generation) noexcept override {
+    if (config.empty() || !width || !height || !stream_generation) return false;
+    ++probe_->configurations;
+    probe_->codec_configuration = config;
+    probe_->configured_stream_generation = stream_generation;
+    return true;
+  }
   int decode(const std::vector<uint8_t>& data, uint64_t generation, uint64_t) noexcept override {
     if (closed_ || generation != generation_ || data.empty()) return -1;
     ++probe_->inputs;

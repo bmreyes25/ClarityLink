@@ -197,6 +197,18 @@ class PublishScopeTests(unittest.TestCase):
                 publisher.verify_pr_checkpoint(["gh", "pr", "view", "7"], "feature/stage-a",
                                                 "abc123", label="test PR")
 
+    def test_pr_checkpoint_rejects_a_moved_integration_base(self):
+        payload = {"url": "https://github.com/bmreyes25/ClarityLink/pull/7",
+                   "headRefName": "feature/stage-a", "headRefOid": "abc123",
+                   "baseRefName": "main", "baseRefOid": "d" * 40,
+                   "state": "OPEN", "isCrossRepository": False}
+        response = subprocess.CompletedProcess([], 0, json.dumps(payload), "")
+        run = self._run_with_valid_base(lambda *args, **kwargs: response)
+        with patch.object(publisher.subprocess, "run", side_effect=run):
+            with self.assertRaisesRegex(publisher.Failure, "integration base moved"):
+                publisher.verify_pr_checkpoint(["gh", "pr", "view", "7"], "feature/stage-a",
+                                                "abc123", label="test PR", expected_base_sha="b" * 40)
+
     def test_live_remote_lookup_failure_fails_closed(self):
         root = Path("/synthetic/repo")
         failed = subprocess.CompletedProcess([], 128, "", "fatal: Authentication failed")
@@ -217,6 +229,59 @@ class PublishScopeTests(unittest.TestCase):
             with self.assertRaisesRegex(publisher.Failure, "unsafe history"):
                 publisher.publish(args)
             preflight.assert_called_once_with(root.resolve(), "feature/synthetic", "main")
+
+    def test_publish_refuses_a_moved_base_before_staging(self):
+        root = Path("/synthetic/repo")
+        args = publisher.argparse.Namespace(
+            repo=root, task="synthetic", branch="feature/synthetic", file=["note.md"],
+            message="docs: smoke", verification="VERIFIED", verify_command="true",
+            wip_notes=None, pr=7, public_safe_reviewed=True, maintenance_owner=False,
+            base="main", expected_base_sha="b" * 40,
+        )
+        with patch.object(publisher, "git", side_effect=[str(root), publisher.REMOTE, "d" * 40]), \
+             patch.object(publisher, "ensure_branch", return_value="feature/synthetic"), \
+             patch.object(publisher, "ensure_no_unpublished_history") as preflight, \
+             patch.object(publisher, "safe_scope", return_value=["note.md"]), \
+             patch.object(publisher, "active_task_reservation", return_value=None):
+            with self.assertRaisesRegex(publisher.Failure, "integration base moved"):
+                publisher.publish(args)
+            preflight.assert_called_once_with(root.resolve(), "feature/synthetic", "main")
+
+    def test_active_reservation_supplies_checkpoint_and_scope_identity(self):
+        state = {"result": "TASK_STATUS", "task_id": "synthetic", "branch": "feature/synthetic",
+                 "base": "codex/base", "base_sha": "b" * 40,
+                 "starting_sha": "c" * 40, "scope": ["note.md"], "outside_scope": []}
+        response = subprocess.CompletedProcess([], 1, json.dumps(state), "")
+        with patch.object(publisher.subprocess, "run", return_value=response):
+            self.assertEqual(publisher.active_task_reservation(Path("/synthetic/repo")), state)
+
+    def test_published_descendant_is_allowed_when_commits_stay_in_reserved_scope(self):
+        root = Path("/synthetic/repo")
+        reservation = {"starting_sha": "a" * 40}
+        ancestor = subprocess.CompletedProcess([], 0, "", "")
+        with patch.object(publisher, "git", side_effect=["b" * 40, "commit-a\ncommit-b\n",
+                                                            "tools/a.py\n", "tools/a.py\n"]), \
+             patch.object(publisher.subprocess, "run", return_value=ancestor):
+            publisher.verify_task_start_checkpoint(root, reservation, ["tools/a.py"])
+
+    def test_published_descendant_rejects_commits_outside_reserved_scope(self):
+        root = Path("/synthetic/repo")
+        reservation = {"starting_sha": "a" * 40}
+        ancestor = subprocess.CompletedProcess([], 0, "", "")
+        with patch.object(publisher, "git", side_effect=["b" * 40, "commit-a\n", "other.py\n"]), \
+             patch.object(publisher.subprocess, "run", return_value=ancestor):
+            with self.assertRaisesRegex(publisher.Failure, "outside the reserved scope"):
+                publisher.verify_task_start_checkpoint(root, reservation, ["tools/a.py"])
+
+    def test_published_descendant_rejects_out_of_scope_change_later_reverted(self):
+        root = Path("/synthetic/repo")
+        reservation = {"starting_sha": "a" * 40}
+        ancestor = subprocess.CompletedProcess([], 0, "", "")
+        with patch.object(publisher, "git", side_effect=["b" * 40, "commit-a\ncommit-b\n",
+                                                            "other.py\n", "other.py\n"]), \
+             patch.object(publisher.subprocess, "run", return_value=ancestor):
+            with self.assertRaisesRegex(publisher.Failure, "outside the reserved scope"):
+                publisher.verify_task_start_checkpoint(root, reservation, ["tools/a.py"])
 
     def test_pr_checkpoint_retries_stale_head_after_push(self):
         import json
@@ -403,6 +468,7 @@ class VerifyResultTests(unittest.TestCase):
         self.upstream_output = "origin/feature/synthetic"
         self.ancestor_result = 0
         self.merged_ancestor_result = 0
+        self.expected_base_ancestor_result = 0
         self.fetched_base_sha = "b" * 40
 
     def git_result(self, root, *args, **kwargs):
@@ -485,6 +551,31 @@ class VerifyResultTests(unittest.TestCase):
             result = verifier.run(self.root, branch="feature/synthetic", pr=7, base="codex/cycle12")
         self.assertEqual(result["result"], "REMOTE_VERIFIED")
 
+    def test_pr_verification_rejects_a_moved_expected_base_sha(self):
+        payload = {"url": "https://github.com/bmreyes25/ClarityLink/pull/7",
+                   "headRefName": "feature/synthetic", "headRefOid": "abc123",
+                   "baseRefName": "main", "baseRefOid": "d" * 40,
+                   "state": "OPEN", "isCrossRepository": False}
+        response = subprocess.CompletedProcess([], 0, json.dumps(payload), "")
+        with patch.object(verifier, "git", side_effect=self.git_result), \
+             patch.object(verifier.subprocess, "run", return_value=response):
+            result = verifier.run(self.root, pr=7, expected_base_sha="b" * 40)
+        self.assertEqual(result["result"], "REMOTE_SHA_MISMATCH")
+        self.assertIn("base SHA", result["reason"])
+
+    def test_pr_verifier_requests_the_base_ref_oid(self):
+        payload = {"url": "https://github.com/bmreyes25/ClarityLink/pull/7",
+                   "headRefName": "feature/synthetic", "headRefOid": "abc123",
+                   "baseRefName": "main", "baseRefOid": "b" * 40,
+                   "state": "OPEN", "isCrossRepository": False}
+        response = subprocess.CompletedProcess([], 0, json.dumps(payload), "")
+        with patch.object(verifier, "git", side_effect=self.git_result), \
+             patch.object(verifier.subprocess, "run", return_value=response) as run:
+            result = verifier.run(self.root, pr=7, expected_base_sha="b" * 40)
+        self.assertEqual(result["result"], "REMOTE_VERIFIED")
+        args = run.call_args.args[0]
+        self.assertIn("baseRefOid", args[args.index("--json") + 1])
+
     def merged_git_result(self, root, *args, **kwargs):
         if args and args[0] == "ls-remote" and args[-1] == "refs/heads/main":
             return subprocess.CompletedProcess(args, 0, "b" * 40 + "\trefs/heads/main\n", "")
@@ -492,23 +583,46 @@ class VerifyResultTests(unittest.TestCase):
             return subprocess.CompletedProcess(args, 0, "", "")
         if args == ("rev-parse", "refs/remotes/origin/main"):
             return subprocess.CompletedProcess(args, 0, self.fetched_base_sha + "\n", "")
+        if (args[:3] == ("merge-base", "--is-ancestor", getattr(self, "expected_base_sha", None))
+                and self.expected_base_sha):
+            return subprocess.CompletedProcess(args, self.expected_base_ancestor_result, "", "not ancestor")
         if args and args[0] == "merge-base":
             return subprocess.CompletedProcess(args, self.merged_ancestor_result, "", "not ancestor")
         return self.git_result(root, *args, **kwargs)
 
     def test_merged_pr_is_verified_when_merge_commit_is_in_live_base(self):
         merge_sha = "c" * 40
+        expected_base_sha = "d" * 40
+        self.expected_base_sha = expected_base_sha
         payload = {"url": "https://github.com/bmreyes25/ClarityLink/pull/7",
                    "headRefName": "feature/synthetic", "headRefOid": "abc123",
-                   "baseRefName": "main", "state": "MERGED", "isCrossRepository": False,
+                   "baseRefName": "main", "baseRefOid": "e" * 40,
+                   "state": "MERGED", "isCrossRepository": False,
                    "mergedAt": "2026-12-06T20:00:00Z", "mergeCommit": {"oid": merge_sha}}
         response = subprocess.CompletedProcess([], 0, json.dumps(payload), "")
         with patch.object(verifier, "git", side_effect=self.merged_git_result), \
              patch.object(verifier.subprocess, "run", return_value=response):
-            actual = verifier.run(self.root, pr=7)
+            actual = verifier.run(self.root, pr=7, expected_base_sha=expected_base_sha)
         self.assertEqual(actual["result"], "REMOTE_VERIFIED")
         self.assertEqual(actual["merge_commit_sha"], merge_sha)
         self.assertEqual(actual["merged_base_sha"], "b" * 40)
+
+    def test_merged_pr_is_rejected_when_recorded_base_is_not_in_merge_ancestry(self):
+        merge_sha = "c" * 40
+        expected_base_sha = "d" * 40
+        self.expected_base_sha = expected_base_sha
+        self.expected_base_ancestor_result = 1
+        payload = {"url": "https://github.com/bmreyes25/ClarityLink/pull/7",
+                   "headRefName": "feature/synthetic", "headRefOid": "abc123",
+                   "baseRefName": "main", "baseRefOid": "e" * 40,
+                   "state": "MERGED", "isCrossRepository": False,
+                   "mergeCommit": {"oid": merge_sha}}
+        response = subprocess.CompletedProcess([], 0, json.dumps(payload), "")
+        with patch.object(verifier, "git", side_effect=self.merged_git_result), \
+             patch.object(verifier.subprocess, "run", return_value=response):
+            actual = verifier.run(self.root, pr=7, expected_base_sha=expected_base_sha)
+        self.assertEqual(actual["result"], "REMOTE_SHA_MISMATCH")
+        self.assertIn("recorded integration base", actual["reason"])
 
     def test_merged_pr_is_rejected_when_merge_commit_is_absent_from_live_base(self):
         payload = {"url": "https://github.com/bmreyes25/ClarityLink/pull/7",

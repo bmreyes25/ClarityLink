@@ -55,8 +55,12 @@ def _ndk_clang():
     ndk = os.environ.get("ANDROID_NDK_HOME")
     if not ndk:
         return None
-    candidate = Path(ndk) / "toolchains/llvm/prebuilt/darwin-x86_64/bin/armv7a-linux-androideabi17-clang"
-    return candidate if candidate.exists() else None
+    toolchains = Path(ndk) / "toolchains/llvm/prebuilt"
+    for host in ("darwin-arm64", "darwin-x86_64"):
+        candidate = toolchains / host / "bin/clang"
+        if candidate.is_file():
+            return candidate
+    return None
 
 
 def test_type111_child_compiles_for_armv7(tmp_path):
@@ -65,7 +69,9 @@ def test_type111_child_compiles_for_armv7(tmp_path):
     ndk_clang = _ndk_clang()
     obj = tmp_path / "cl_type111_child.o"
     if ndk_clang:
-        command = [str(ndk_clang)]
+        # NDK r23c's per-target wrapper uses an unquoted dirname expression,
+        # which breaks when the SDK is on a mounted path containing spaces.
+        command = [str(ndk_clang), "--target=armv7a-linux-androideabi17"]
     else:
         command = [_clang(), "--target=armv7a-none-eabi", "-ffreestanding"]
     command += [*WARNINGS, "-UCL_T111_TEST_HOOKS", "-Os", "-march=armv7-a", "-mfloat-abi=softfp", "-fPIC",

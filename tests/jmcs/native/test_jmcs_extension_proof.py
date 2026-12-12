@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import tempfile
 
 import pytest
 
@@ -35,7 +36,14 @@ def test_api17_armv7_extension_elf_and_export_contract(tmp_path: Path) -> None:
     root = Path(os.environ.get("CLARITYLINK_STUDIO_ALIAS", Path.home() / "ClarityLinkStudio"))
     if not root.is_dir():
         pytest.skip("guarded USB Studio alias is unavailable")
-    output = tmp_path / "native-proof"
+    # The builder intentionally rejects artifacts outside the guarded Studio.
+    # Keep this test's temporary output inside that same boundary.
+    build_root = root / "build"
+    build_root.mkdir(exist_ok=True)
+    output_parent = tempfile.TemporaryDirectory(
+        prefix="pytest-jmcs-extension-proof-", dir=build_root
+    )
+    output = Path(output_parent.name) / "native-proof"
     env = os.environ.copy()
     env["ANDROID_NDK_HOME"] = str(Path(ndk))
     env["TMPDIR"] = str(tmp_path)
@@ -74,7 +82,41 @@ def test_api17_armv7_extension_elf_and_export_contract(tmp_path: Path) -> None:
         for line in undefined
         if (fields := line.split()) and fields[-1] != "UND"
     }
-    assert names <= {"__cxa_atexit", "__cxa_finalize", "memset"}
+    assert names <= {
+        "__cxa_atexit", "__cxa_finalize", "memset", "memcpy", "strlen",
+        "__errno", "clock_gettime", "inet_pton", "socket", "fcntl", "close", "bind",
+        "listen", "getsockname", "poll", "accept",
+    }
+    transport_imports = {
+        "clock_gettime",
+        "inet_pton", "socket", "fcntl", "close", "bind", "listen",
+        "getsockname", "poll", "accept",
+    }
+    assert transport_imports <= names
+
+    # Confirm the native transport imports exist in the pinned API17 NDK's
+    # 32-bit Bionic symbol stubs. This is a toolchain contract check, not proof
+    # against the private Honda runtime library or an installed receiver.
+    prebuilt_root = Path(ndk) / "toolchains/llvm/prebuilt"
+    api17_libc = next(
+        (candidate for candidate in prebuilt_root.glob(
+            "*/sysroot/usr/lib/arm-linux-androideabi/17/libc.so")
+         if candidate.is_file()),
+        None,
+    )
+    readelf = next(
+        (candidate for candidate in prebuilt_root.glob("*/bin/llvm-readelf")
+         if candidate.is_file()),
+        None,
+    )
+    assert api17_libc is not None and readelf is not None
+    libc_symbols = checked([str(readelf), "--dyn-syms", str(api17_libc)], env)
+    api17_available = {
+        fields[-1].split("@")[0]
+        for line in libc_symbols.splitlines()
+        if (fields := line.split()) and "GLOBAL" in fields and "UND" not in fields
+    }
+    assert (transport_imports | {"__errno", "memcpy", "strlen"}) <= api17_available
     assert names
     assert {"__cxa_atexit", "__cxa_finalize"} <= names
     relocations = set(re.findall(r"\b(R_ARM_[A-Z0-9_]+)\b", report))
@@ -86,11 +128,11 @@ def test_api17_armv7_extension_elf_and_export_contract(tmp_path: Path) -> None:
     # libraries. Public CI does not receive proprietary files and therefore
     # checks only the explicit Android libc/libdl import surface above.
     system_lib_dir = os.environ.get("CL_JMCS_SYSTEM_LIB_DIR")
-    readelf = os.environ.get("CL_JMCS_LLVM_READELF")
-    if system_lib_dir and readelf:
+    target_readelf = os.environ.get("CL_JMCS_LLVM_READELF")
+    if system_lib_dir and target_readelf:
         available: set[str] = set()
         for library in ("libc.so", "libdl.so"):
-            symbols = checked([readelf, "--dyn-syms", str(Path(system_lib_dir) / library)], env)
+            symbols = checked([target_readelf, "--dyn-syms", str(Path(system_lib_dir) / library)], env)
             for line in symbols.splitlines():
                 fields = line.split()
                 if "GLOBAL" in fields and "UND" not in fields and fields:

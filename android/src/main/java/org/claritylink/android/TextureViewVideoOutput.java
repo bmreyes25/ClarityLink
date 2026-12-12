@@ -124,6 +124,14 @@ public final class TextureViewVideoOutput extends TextureView
             return;
         }
         releaseOutput(generation);
+        // The synchronous withdrawal callback may close this output, withdraw
+        // its generation, or activate a replacement generation reentrantly.
+        // Do not publish a wrapper created for a lifecycle that no longer owns
+        // this TextureView; it has not been handed to a listener yet.
+        if (closed || generation != activeGeneration || getSurfaceTexture() != texture) {
+            replacement.release();
+            return;
+        }
         codecSurface = replacement;
         notifySurface(generation, replacement, width, height);
     }

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import re
 import shlex
 import subprocess
@@ -161,7 +162,7 @@ def reject_staged_outside_scope(root: Path, scope: list[str]) -> None:
 
 
 def verify_pr_checkpoint(command: list[str], branch: str, local_sha: str, *, label: str,
-                         base: str = "main") -> dict:
+                         base: str = "main", expected_base_sha: str | None = None) -> dict:
     """Read back a just-pushed PR head, tolerating brief GitHub API propagation delay."""
     if (base.startswith("-") or "@{" in base or base == branch
             or subprocess.run(["git", "check-ref-format", f"refs/heads/{base}"],
@@ -191,6 +192,8 @@ def verify_pr_checkpoint(command: list[str], branch: str, local_sha: str, *, lab
                     elif (data.get("baseRefName") != base or data.get("state") != "OPEN"
                           or data.get("isCrossRepository") is not False):
                         raise Failure(f"{label}: pull request must be open and target {base}")
+                    elif expected_base_sha is not None and data.get("baseRefOid") != expected_base_sha:
+                        raise Failure(f"{label}: pull request integration base moved from {expected_base_sha}")
                     elif not isinstance(data.get("url"), str) or not re.fullmatch(
                             r"https://github\.com/bmreyes25/ClarityLink/pull/[1-9][0-9]*", data["url"]):
                         last_error = "GitHub CLI returned a missing or invalid canonical PR URL"
@@ -265,6 +268,52 @@ def find_open_pr(branch: str) -> tuple[int, str] | None:
     return number, url
 
 
+def active_task_reservation(root: Path) -> dict | None:
+    guard = root / "tools" / "task_worktree_guard.py"
+    try:
+        result = subprocess.run([sys.executable, str(guard), "postflight", "--repo", str(root), "--json"],
+                                text=True, capture_output=True, timeout=15)
+    except subprocess.TimeoutExpired as exc:
+        raise Failure("task reservation lookup timed out; refusing publication") from exc
+    try:
+        state = json.loads(result.stdout)
+    except (TypeError, ValueError) as exc:
+        raise Failure("task reservation lookup returned invalid data; refusing publication") from exc
+    if not isinstance(state, dict):
+        raise Failure("task reservation lookup returned a non-object; refusing publication")
+    if state.get("result") == "NO_ACTIVE_TASK":
+        return None
+    if state.get("result") != "TASK_STATUS":
+        raise Failure("task reservation lookup failed: " + str(state.get("reason", state)))
+    if state.get("outside_scope"):
+        raise Failure("active task contains changes outside its reserved publication scope")
+    return state
+
+
+def verify_task_start_checkpoint(root: Path, reservation: dict, scope: list[str]) -> None:
+    start = reservation.get("starting_sha")
+    head = git(root, "rev-parse", "HEAD")
+    if head == start:
+        return
+    if not isinstance(start, str) or not re.fullmatch(r"[0-9a-fA-F]{40}", start):
+        raise Failure("active task has an invalid starting checkpoint")
+    ancestor = subprocess.run(["git", "-C", str(root), "merge-base", "--is-ancestor", start, head],
+                              text=True, capture_output=True, timeout=10)
+    if ancestor.returncode:
+        raise Failure("active task starting checkpoint is not an ancestor of the published branch head")
+    commits = git(root, "rev-list", "--reverse", f"{start}..{head}").splitlines()
+    if not commits:
+        raise Failure("active task checkpoint range is empty despite a different HEAD")
+    changed: set[str] = set()
+    for commit in commits:
+        paths = git(root, "diff-tree", "--root", "--no-commit-id", "--name-only", "-r", "-m", commit)
+        changed.update(paths.splitlines())
+    outside = sorted(changed - set(scope))
+    if outside:
+        raise Failure("published commits since task start changed paths outside the reserved scope: "
+                       + ", ".join(outside))
+
+
 def publish(args: argparse.Namespace) -> dict:
     root = Path(git(args.repo, "rev-parse", "--show-toplevel")).resolve()
     if git(root, "remote", "get-url", "origin") not in (REMOTE, "git@github.com:bmreyes25/ClarityLink.git", "ssh://git@github.com/bmreyes25/ClarityLink.git"):
@@ -275,9 +324,48 @@ def publish(args: argparse.Namespace) -> dict:
     if branch == "main" or branch.startswith("main/"):
         raise Failure("direct publication to protected main is forbidden")
     ensure_no_unpublished_history(root, branch, base)
+    expected_base_sha = getattr(args, "expected_base_sha", None)
+    reservation = None
+    scope = safe_scope(root, args.file)
+    reservation = active_task_reservation(root)
+    if reservation is not None:
+        if (reservation.get("task_id") != args.task or reservation.get("branch") != branch
+                or reservation.get("base") != base):
+            raise Failure("active task reservation identity differs from this publication")
+        if set(scope) != set(reservation.get("scope", [])):
+            raise Failure("publication files must exactly match the active task reservation")
+        verify_task_start_checkpoint(root, reservation, scope)
+        recorded_base_sha = reservation.get("base_sha")
+        if recorded_base_sha:
+            if expected_base_sha is not None and expected_base_sha != recorded_base_sha:
+                raise Failure("provided integration-base SHA differs from the active task reservation")
+            expected_base_sha = recorded_base_sha
+    if expected_base_sha is not None:
+        if not re.fullmatch(r"[0-9a-fA-F]{40}", expected_base_sha):
+            raise Failure("expected integration-base SHA must be a full 40-character Git SHA")
+        fetched_base_sha = git(root, "rev-parse", f"refs/remotes/origin/{base}")
+        if fetched_base_sha != expected_base_sha:
+            raise Failure(f"integration base moved from {expected_base_sha} to {fetched_base_sha}; refusing publication")
+        if args.pr:
+            import json
+            result = subprocess.run(["gh", "pr", "view", str(args.pr), "-R", REPO,
+                                    "--json", "headRefName,headRefOid,baseRefName,baseRefOid,state,isCrossRepository"],
+                                   text=True, capture_output=True, timeout=15)
+            if result.returncode:
+                raise Failure("could not verify existing PR integration base before publication: "
+                               + (result.stderr or result.stdout).strip())
+            try:
+                current_pr = json.loads(result.stdout)
+            except (TypeError, ValueError) as exc:
+                raise Failure("GitHub returned invalid existing PR data before publication") from exc
+            if (not isinstance(current_pr, dict) or current_pr.get("headRefName") != branch
+                    or current_pr.get("baseRefName") != base
+                    or current_pr.get("baseRefOid") != expected_base_sha
+                    or current_pr.get("state") != "OPEN"
+                    or current_pr.get("isCrossRepository") is not False):
+                raise Failure("existing PR identity or integration-base SHA changed before publication")
     if args.verification == "VERIFIED" and not args.verify_command:
         raise Failure("VERIFIED requires an explicit --verify-command")
-    scope = safe_scope(root, args.file)
     shared = set(scope) & SHARED_STATUS_PATHS
     shared |= {path for path in scope if path.startswith("docs/status/")}
     if shared and not args.maintenance_owner:
@@ -337,8 +425,9 @@ def publish(args: argparse.Namespace) -> dict:
     if pr_number:
         data = verify_pr_checkpoint(
             ["gh", "pr", "view", str(pr_number), "-R", REPO, "--json",
-             "headRefName,headRefOid,baseRefName,state,url,isCrossRepository"],
+             "headRefName,headRefOid,baseRefName,baseRefOid,state,url,isCrossRepository"],
             branch, local_sha, label=f"existing PR #{pr_number}", base=base,
+            expected_base_sha=expected_base_sha,
         )
         pr_url = data["url"]
     elif args.verification == "VERIFIED":
@@ -352,14 +441,17 @@ def publish(args: argparse.Namespace) -> dict:
     if pr_url:
         pr_data = verify_pr_checkpoint(
             ["gh", "pr", "view", pr_url, "-R", REPO, "--json",
-             "headRefName,headRefOid,baseRefName,state,url,isCrossRepository"],
+             "headRefName,headRefOid,baseRefName,baseRefOid,state,url,isCrossRepository"],
             branch, local_sha, label="published PR", base=base,
+            expected_base_sha=expected_base_sha,
         )
         pr_url = pr_data["url"]
     verify_args = [sys.executable, str(root / "tools/verify_remote_publication.py"),
                    "--repo", str(root), "--branch", branch]
     if pr_url:
         verify_args.extend(("--pr", str(pr_number), "--base", base))
+        if expected_base_sha is not None:
+            verify_args.extend(("--expected-base-sha", expected_base_sha))
     result = subprocess.run(verify_args, text=True, capture_output=True)
     if result.returncode:
         raise Failure(f"post-publication verification failed: {result.stdout.strip()} {result.stderr.strip()}")
@@ -377,6 +469,7 @@ def main() -> int:
     p.add_argument("--branch", required=True)
     p.add_argument("--base", default="main",
                    help="exact origin branch to target; use a reviewed open PR branch for a stacked checkpoint")
+    p.add_argument("--expected-base-sha", help="pin publication to the exact integration-base SHA recorded at task start")
     p.add_argument("--file", action="append", default=[], help="explicit file path; repeat per file")
     p.add_argument("--message", required=True)
     p.add_argument("--verification", choices=("VERIFIED", "WIP_UNVERIFIED"), required=True)

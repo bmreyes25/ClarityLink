@@ -4,7 +4,7 @@
 
 ## Stream input and callback
 
-`ScreenStreamProcessData` (`jmcs`, VA `0x28e2c9`) forwards the generic stream pointer and process-data arguments via a global function pointer. Honda's registered callback family includes `ScreenStreamInitialize`, `Finalize`, `SetProperty`, `Start`, `Stop`, and `ProcessData`; `libcarplay_proxy.so` stores one global callback table. Honda's `mc_ScreenStreamProcessData` (`0xbee91`) parses/assembles input data and invokes callbacks in its implementation, but the bounded evidence does not establish a phone endpoint, stream ID, or a direct H.264-to-Android-surface consumer.
+`ScreenStreamProcessData` (`jmcs`, VA `0x28e2c9`) forwards a generic stream reference and process-data arguments through the proxy. The callback table is registered once globally, but its methods take a `ScreenStreamRef`; the single registration is not evidence that the callback family can service only one stream. See [ScreenStream callback boundary](screenstream-callback-boundary.md) for the exact recovered types and remaining limits. `mc_ScreenStreamProcessData` (`0xbee91`) parses/assembles input data and invokes the sink path, but the bounded evidence does not establish a phone endpoint, an accepted Type111 stream, or a direct H.264-to-Android-surface consumer.
 
 The native artifacts contain H.264 conversion/NAL helpers and `H264` strings, but no recovered decoder creation or Android `Surface`/window target in this CarPlay screen callback path. The independently measured Android/NVIDIA decoder probe is capability evidence only and is not the implementation consumer for this native stream.
 
@@ -31,4 +31,4 @@ The native artifacts contain H.264 conversion/NAL helpers and `H264` strings, bu
 | Independent start/stop | Generic stream lifecycle callbacks exist; independent per-display behavior UNKNOWN |
 | Second output surface structurally possible | UNKNOWN for this CarPlay consumer; the Android renderer canvas is a separate downstream capability |
 
-This evidence is insufficient to claim singleton or per-stream decoder cardinality. Do not infer the Android output destination from the generic `ScreenStream` API.
+This evidence is insufficient to claim singleton or per-stream decoder cardinality. The callback arguments expose a per-stream reference; the owning session identity, a Type111 creation path, and a decoder/surface destination remain unknown. Do not infer the Android output destination from the generic `ScreenStream` API.

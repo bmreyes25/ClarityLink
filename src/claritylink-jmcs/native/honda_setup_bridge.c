@@ -26,6 +26,9 @@ static void initialize_bridge_result(CLHondaSetupBridgeResult *result) {
     result->pending = 0;
     result->stock_response_retained = 0;
     result->awaiting_delivery = 0;
+    result->delivery_in_progress = 0;
+    result->callback_in_progress = 0;
+    result->parent_end_cleanup_complete = 0;
     result->delivery_confirmed = 0;
     result->parent_ended = 0;
     result->withdrawal_attempted = 0;
@@ -34,9 +37,12 @@ static void initialize_bridge_result(CLHondaSetupBridgeResult *result) {
 }
 
 static void rollback_child(CLHondaSetupBridgeResult *result) {
-    if (result->child.code == CL_NATIVE_SETUP_TYPE111_PREPARED)
-        (void)cl_native_setup_finalize_type111(&result->child, 0);
     result->pending = 0;
+    if (result->child.code == CL_NATIVE_SETUP_TYPE111_PREPARED) {
+        result->callback_in_progress = 1;
+        (void)cl_native_setup_finalize_type111(&result->child, 0);
+        result->callback_in_progress = 0;
+    }
 }
 
 static void release_response(CLHondaSetupBridgeResult *result, void *response) {
@@ -50,12 +56,16 @@ static void release_candidate(CLHondaSetupBridgeResult *result) {
 }
 
 static int32_t withdraw_child(CLHondaSetupBridgeResult *result) {
+    int32_t status;
     if (!result->captured_withdraw_type111 ||
         result->parent_generation == 0 || result->stream_generation == 0)
         return -1;
-    return result->captured_withdraw_type111(
+    result->callback_in_progress = 1;
+    status = result->captured_withdraw_type111(
         result->type111_callback_context, result->parent_generation,
         result->stream_generation);
+    result->callback_in_progress = 0;
+    return status;
 }
 
 CLHondaBridgeCode cl_honda_setup_bridge_call(
@@ -97,6 +107,7 @@ CLHondaBridgeCode cl_honda_setup_bridge_call(
         !bindings->type111_ops.prepare_type111 ||
         !bindings->type111_ops.commit_type111 ||
         !bindings->type111_ops.rollback_type111 ||
+        !bindings->type111_ops.enable_type111 ||
         !bindings->type111_ops.withdraw_type111 ||
         !bindings->type111_ops.withdraw_parent_type111) {
         out_result->code = CL_HONDA_BRIDGE_BINDING_UNAVAILABLE;
@@ -109,6 +120,8 @@ CLHondaBridgeCode cl_honda_setup_bridge_call(
         bindings->type111_ops.withdraw_type111;
     out_result->captured_withdraw_parent_type111 =
         bindings->type111_ops.withdraw_parent_type111;
+    out_result->captured_enable_type111 =
+        bindings->type111_ops.enable_type111;
 
     child_request.stream_type = 0;
     child_request.parent_session = 0;
@@ -130,7 +143,8 @@ CLHondaBridgeCode cl_honda_setup_bridge_call(
         return out_result->code;
     }
     if (extracted != CL_HONDA_EXTRACT_ONE_TYPE111 || type111_count != 1 ||
-        child_request.stream_type != 111 || !child_request.opaque_request) {
+        child_request.stream_type != 111 || !child_request.opaque_request ||
+        child_request.parent_session != receiver_session) {
         out_result->code = CL_HONDA_BRIDGE_EXTRACT_FAILED;
         return out_result->code;
     }
@@ -175,14 +189,23 @@ CLHondaBridgeCode cl_honda_setup_bridge_complete(
         return CL_HONDA_BRIDGE_INVALID_ARGUMENT;
     if (!serialization_succeeded) {
         rollback_child(result);
+        if (result->parent_ended)
+            return cl_honda_setup_bridge_parent_ended(result);
         release_candidate(result);
         result->selected_response = result->stock_response;
         result->stock_response_retained = 0; /* Transfer fallback to caller. */
         result->code = CL_HONDA_BRIDGE_SERIALIZATION_FAILED;
         return result->code;
     }
-    finalized = cl_native_setup_finalize_type111(&result->child, 1);
     result->pending = 0;
+    result->callback_in_progress = 1;
+    finalized = cl_native_setup_finalize_type111(&result->child, 1);
+    result->callback_in_progress = 0;
+    if (result->parent_ended) {
+        if (finalized == CL_NATIVE_SETUP_TYPE111_COMMITTED)
+            result->awaiting_delivery = 1;
+        return cl_honda_setup_bridge_parent_ended(result);
+    }
     if (finalized != CL_NATIVE_SETUP_TYPE111_COMMITTED) {
         release_candidate(result);
         result->selected_response = result->stock_response;
@@ -205,6 +228,36 @@ CLHondaBridgeCode cl_honda_setup_bridge_delivery(
         return CL_HONDA_BRIDGE_INVALID_ARGUMENT;
     result->awaiting_delivery = 0;
     if (outcome == CL_HONDA_DELIVERY_SENT) {
+        result->delivery_in_progress = 1;
+        const int32_t enable_status = result->captured_enable_type111
+            ? result->captured_enable_type111(
+                  result->type111_callback_context, result->parent_generation,
+                  result->stream_generation)
+            : -1;
+        /* The callback may synchronously end this parent. Teardown owns all
+         * cleanup and its terminal result must win over this continuation. */
+        if (result->parent_ended) {
+            result->delivery_in_progress = 0;
+            result->awaiting_delivery = 1;
+            return cl_honda_setup_bridge_parent_ended(result);
+        }
+        result->delivery_in_progress = 0;
+        if (enable_status != 0) {
+            result->withdrawal_attempted = 1;
+            result->withdrawal_status = withdraw_child(result);
+            result->resources_may_remain = result->withdrawal_status != 0;
+            if (result->parent_ended)
+                return cl_honda_setup_bridge_parent_ended(result);
+            release_response(result, result->stock_response);
+            result->stock_response = 0;
+            result->stock_response_retained = 0;
+            release_candidate(result);
+            result->selected_response = 0;
+            result->code = result->resources_may_remain
+                ? CL_HONDA_BRIDGE_CLEANUP_FAILED
+                : CL_HONDA_BRIDGE_ACTIVATION_FAILED;
+            return result->code;
+        }
         release_response(result, result->stock_response);
         result->stock_response = 0;
         result->stock_response_retained = 0;
@@ -218,6 +271,8 @@ CLHondaBridgeCode cl_honda_setup_bridge_delivery(
     result->withdrawal_attempted = 1;
     result->withdrawal_status = withdraw_child(result);
     result->resources_may_remain = result->withdrawal_status != 0;
+    if (result->parent_ended)
+        return cl_honda_setup_bridge_parent_ended(result);
     release_candidate(result);
     result->code = result->resources_may_remain
         ? CL_HONDA_BRIDGE_CLEANUP_FAILED
@@ -242,16 +297,36 @@ CLHondaBridgeCode cl_honda_setup_bridge_delivery(
     return result->code;
 }
 
+CLHondaBridgeCode cl_honda_setup_bridge_socket_write_status(
+    CLHondaSetupBridgeResult *result, int32_t socket_write_status) {
+    if (!result || !result->awaiting_delivery || result->parent_ended ||
+        result->code != CL_HONDA_BRIDGE_PENDING_DELIVERY)
+        return CL_HONDA_BRIDGE_INVALID_ARGUMENT;
+    if (socket_write_status == CL_HONDA_SOCKET_WRITE_RETRY)
+        return CL_HONDA_BRIDGE_PENDING_DELIVERY;
+    return cl_honda_setup_bridge_delivery(
+        result, socket_write_status == CL_HONDA_SOCKET_WRITE_COMPLETE
+            ? CL_HONDA_DELIVERY_SENT
+            : CL_HONDA_DELIVERY_PARTIAL_OR_UNKNOWN);
+}
+
 CLHondaBridgeCode cl_honda_setup_bridge_parent_ended(
     CLHondaSetupBridgeResult *result) {
     if (!result) return CL_HONDA_BRIDGE_INVALID_ARGUMENT;
-    if (result->parent_ended)
+    result->parent_ended = 1;
+    if (result->callback_in_progress || result->delivery_in_progress) {
+        result->code = CL_HONDA_BRIDGE_PARENT_ENDED;
+        return result->code;
+    }
+    if (result->parent_end_cleanup_complete)
         return result->resources_may_remain
             ? CL_HONDA_BRIDGE_CLEANUP_FAILED
             : CL_HONDA_BRIDGE_PARENT_ENDED;
     if (result->pending) rollback_child(result);
-    else if (result->awaiting_delivery || result->delivery_confirmed) {
+    else if ((result->awaiting_delivery || result->delivery_in_progress ||
+              result->delivery_confirmed) && !result->withdrawal_attempted) {
         result->withdrawal_attempted = 1;
+        result->callback_in_progress = 1;
         result->withdrawal_status =
             (result->captured_withdraw_parent_type111 &&
              result->parent_generation != 0)
@@ -259,9 +334,11 @@ CLHondaBridgeCode cl_honda_setup_bridge_parent_ended(
                       result->type111_callback_context,
                       result->parent_generation)
                 : -1;
+        result->callback_in_progress = 0;
         result->resources_may_remain = result->withdrawal_status != 0;
     }
     result->awaiting_delivery = 0;
+    result->delivery_in_progress = 0;
     result->delivery_confirmed = 0;
     release_candidate(result);
     if (result->stock_response && result->stock_response_retained) {
@@ -270,7 +347,7 @@ CLHondaBridgeCode cl_honda_setup_bridge_parent_ended(
     result->stock_response = 0;
     result->stock_response_retained = 0;
     result->selected_response = 0;
-    result->parent_ended = 1;
+    result->parent_end_cleanup_complete = 1;
     result->code = result->resources_may_remain
         ? CL_HONDA_BRIDGE_CLEANUP_FAILED
         : CL_HONDA_BRIDGE_PARENT_ENDED;

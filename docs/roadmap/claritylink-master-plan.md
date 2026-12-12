@@ -2,7 +2,7 @@
 
 This is the authoritative milestone sequence. Statuses reflect verified project
 state and existing GitHub issues; no dates or completion percentages are
-inferred. The immediate Campaign 53 work order remains in
+inferred. The active receiver work order remains in
 [next action](../status/next-action.md). Historical CL-MASTER-01 material is
 retained below for provenance and is not an active task list.
 
@@ -12,24 +12,59 @@ retained below for provenance and is not an active task list.
    The existing provider, ReceiverGeneration, JNI, MediaCodec, and TextureView
    path has been exercised with synthetic media (PR #204). Genuine JMCS
    Type111 admission is not established.
-2. **Clusters-inspired independent Android display host — Ready.**
-   Adapt relevant alexpotv/Clusters display-host code with attribution and
-   integrate it with the existing TextureView path (issue
-   [#62](https://github.com/bmreyes25/ClarityLink/issues/62)). Android
-   Presentation remains a lab option, not a required final host.
-3. **Original JMCS secondary-display modernization — Ready.**
-   Establish a source-backed capability extension while preserving factory
-   Type110 and its teardown path (issue
-   [#60](https://github.com/bmreyes25/ClarityLink/issues/60)).
+2. **Clusters-inspired independent Android display host — In Progress.**
+   The independent window host reuses the existing TextureView output path in
+   PR [#213](https://github.com/bmreyes25/ClarityLink/pull/213), stacked on the
+   integration branch. Its current safety policy still rejects Honda
+   admission; Presentation remains a lab option, not the required final host.
+3. **Original JMCS secondary-display modernization — In Progress.**
+   Campaign 64 implements a project-owned receiver display state/lifecycle and
+   reuses Campaign 63's owner-factory interface for **0.0.1.x
+   secondary-display advertisement**. The 0.0.1.x gate remains open until an
+   authorized initialized receiver generates the advertisement while
+   preserving original Type110.
+   The lab uses canonical UUIDs to distinguish primary and secondary displays
+   across identity loading and capability serialization. The offline
+   [observer](../status/current.md#campaign-55--offline-receiver-diagnostics)
+   tracks process and topology changes independently of receiver state.
+   The [integration decision](../status/current.md#campaign-56--receiver-integration-decision)
+   requires a supported receiver contract and an initialized bench comparison
+   of stock, augmented and restored receiver-owned display information.
+   The stock server-info builder now executes in the offline ARMv7 guest.
+   Augmentation and target CFLite serialization pass with the genuine primary
+   descriptor supplied by the lab. The stock sessionless `/info` endpoint
+   returns a binary plist without `displays`. The session-backed display producer
+   and authenticated `/info` path remain open (issue
+   [#60](https://github.com/bmreyes25/ClarityLink/issues/60)). The published
+   0.0.4.2 transport portability checkpoint remains verified. Capability, SETUP,
+   transport, security, and ingress work remain partial or deferred.
+   Campaign 64's host and API17 build results do not establish a receiver
+   callsite, Honda descriptor schema, accepted capability, or production
+   compatibility. The policy-allowed API17 emulator-runner revision scheduled
+   a real hosted job, which stopped before emulator execution because the
+   workflow installed build-tools 35.0.0 while test APK builders selected
+   36.1.0. The workflow now selects 35.0.0. Offline CI exposed stale CL-R0
+   hashes for updated authoritative docs; the existing integrity record is
+   refreshed. Verify both fixes in the next hosted run. Protected-baseline
+   public-safety zero-job failures remain unexplained.
+   **Integration order:** merge PR #210 into `main` after its normal review and
+   protected checks; then retarget PR #213 to the resulting `main` and resolve
+   any conflicts with a new reviewed commit. Run exact-head checks on #213 before
+   considering its merge. Do not merge #213 into the still-unmerged stack base
+   as a substitute for consolidating #210 first.
 4. **Genuine Type111 media delivery — Blocked.**
    The original JMCS same-session admission, authentication, and media contract
    remain unverified (issue
    [#59](https://github.com/bmreyes25/ClarityLink/issues/59)). Continue
-   independent offline implementation while that evidence is unavailable.
+   after the preceding receiver milestones meet their acceptance criteria.
 5. **Complete receiver-to-renderer integration — In Review.**
    PR [#210](https://github.com/bmreyes25/ClarityLink/pull/210) is open and
-   awaits independent review. Read the PR for exact-head checks. Synthetic
-   media is not genuine end-to-end delivery.
+   awaits independent review; PR [#213](https://github.com/bmreyes25/ClarityLink/pull/213)
+   carries the continuing integration work, including CL-T111-INTEGRATION-61B's
+   project-owned Type111 provider/transport transaction coordination. Its
+   connected lab coverage uses synthetic authority and loopback sockets. Read
+   each PR for exact-head checks. Synthetic media is not genuine end-to-end
+   delivery.
 6. **Physical Honda integration, warning preservation, and restoration — Deferred and gated.**
    No vehicle operation is authorized. Revisit only after technical and
    qualified safety review, exact owner approval, warning-priority evidence,
@@ -38,6 +73,19 @@ retained below for provenance and is not an active task list.
 7. **Final display sizing and optimization — Deferred.**
    Refine only after a compatible independent window and real media path are
    established.
+
+## Acceptance sequence
+
+Keep production gates in order. Run independent [laboratory work](dependency-map.md)
+on ownership, transport, decoding and recovery while the receiver contract is
+pending. A later lab result cannot close an earlier production gate.
+
+Sequence: **0.0.1.x** advertisement, **0.0.2.x** capability negotiation,
+**0.0.3.x** SETUP, **0.0.4.x** transport, **0.0.5.x** stream security, **0.0.6.x**
+receiver-owned media ingress, **0.0.7.x** receiver integration, **0.0.8.x**
+offline verification, **0.0.9.x** stabilization, and **0.1.0.0** offline release
+candidate. The decoder and display compatibility checks remain in the
+[next action](../status/next-action.md#later-decoder-and-display-gates).
 
 ## Historical CL-MASTER-01 — end-to-end Type111 Honda integration program
 

@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+from dataclasses import replace
 import json
 from pathlib import Path
+import plistlib
 import sys
 import types
 import pytest
@@ -57,6 +59,46 @@ def test_identity_stable_private_and_outside_repo(tmp_path: Path):
     assert int(first.device_id[:2], 16) & 3 == 2
     with pytest.raises(IdentityError, match="identity_path_inside_repository"):
         load_or_create_identity(ROOT / "tmp-identity.json")
+
+
+def test_existing_identity_file_aliases_preserve_stable_identity(tmp_path: Path):
+    path = tmp_path / "identity.json"
+    first = load_or_create_identity(path)
+    aliases = {**first.__dict__, "main_uuid": first.main_uuid.upper(),
+               "secondary_uuid": first.secondary_uuid.replace("-", "")}
+    serialized = json.dumps(aliases)
+    path.write_text(serialized)
+    assert load_or_create_identity(path) == first
+    assert path.read_text() == serialized
+    path.write_text(json.dumps({**aliases, "secondary_uuid": first.main_uuid}))
+    with pytest.raises(IdentityError, match="invalid_identity_file"):
+        load_or_create_identity(path)
+
+
+def test_info_round_trip_keeps_hid_bound_to_primary_display(tmp_path: Path):
+    lab = profile(tmp_path)
+    old_hid = {**lab.hid_devices[0], "displayUUID": lab.identity.main_uuid.upper()}
+    info = build_info(replace(lab, hid_devices=(old_hid,)))
+    wire = plistlib.dumps(info, fmt=plistlib.FMT_BINARY)
+    decoded = plistlib.loads(wire)
+    assert validate_info_shape(decoded, require_secondary=True) == ()
+    assert decoded["hidDevices"][0]["displayUUID"] == decoded["displays"][0]["uuid"]
+    assert old_hid["displayUUID"] == lab.identity.main_uuid.upper()
+    assert plistlib.dumps(build_info(lab), fmt=plistlib.FMT_BINARY) == wire
+    invalid_audio = {**lab.audio_formats[0], "unsupported_value": object()}
+    with pytest.raises(InfoError, match="info_not_serializable"):
+        build_info(replace(lab, audio_formats=(invalid_audio,)))
+
+
+def test_host_info_shape_rejects_duplicate_displays(tmp_path: Path):
+    info = build_info(profile(tmp_path))
+    primary, secondary = info["displays"]
+    secondary["uuid"] = primary["uuid"].upper()
+    assert validate_info_shape(info) == ("displays[duplicate_uuid]",)
+    secondary.update(type=110, uuid=profile(tmp_path).identity.secondary_uuid)
+    assert validate_info_shape(info) == ("displays[duplicate_type]",)
+    info["displays"].append(secondary)
+    assert validate_info_shape(info) == ("displays[count]",)
 
 
 def test_complete_shape_info_requires_injected_audio_hid(tmp_path: Path):
@@ -207,7 +249,10 @@ def test_live_handoff_contract_with_external_channel(tmp_path: Path):
     # This proves only the adapter contract; the channel above is a test double.
 
 
-def test_authenticated_lab_channel_cannot_receive_synthetic_alt_screen_authority(tmp_path: Path):
+@pytest.mark.parametrize("stock_features", [("iAPChannel",), ("iAPChannel", "altScreen")])
+def test_authenticated_lab_channel_cannot_receive_synthetic_alt_screen_authority(
+    tmp_path: Path, stock_features: tuple[str, ...],
+):
     class Channel:
         def __init__(self):
             self.authenticated = True
@@ -239,12 +284,13 @@ def test_authenticated_lab_channel_cannot_receive_synthetic_alt_screen_authority
     receiver = Receiver(clear_lab=True)
     session = ReceiverSession(
         LabAuthenticationProvider(authority=ContractAuthority()), receiver, profile(tmp_path),
-        implemented_features=("altScreen", "viewAreas"))
+        implemented_features=("altScreen", "viewAreas"),
+        stock_enabled_features=stock_features)
     session.open()
     feature_response = session.handle_one()
     info = session.handle_one()
     setup = session.handle_one()
-    assert feature_response.body == {"enabledFeatures": ["viewAreas"]}
+    assert feature_response.body == {"enabledFeatures": ["iAPChannel", "viewAreas"]}
     assert [entry["type"] for entry in info.body["displays"]] == [110]
     assert [entry["type"] for entry in setup.body["streams"]] == [110]
     assert receiver.secondary is None
@@ -389,3 +435,77 @@ def test_100_replay_auth_session_cycles(tmp_path: Path):
         session.close()
         assert session.receiver.snapshot().sessions == 0
         assert session.receiver.snapshot().secondary_listeners == 0
+
+
+@pytest.mark.parametrize("field,value", [
+    ("widthPixels", False), ("heightPixels", 0), ("maxFPS", 121),
+    ("widthPhysical", -1), ("heightPhysical", 1.5), ("initialViewArea", 1),
+    ("viewAreas", []),
+])
+def test_host_shape_validates_lab_geometry(tmp_path: Path, field, value):
+    info = build_info(profile(tmp_path))
+    info["displays"][1][field] = value
+    assert validate_info_shape(info, require_secondary=True)
+
+
+def test_lab_safe_area_must_fit_view_after_serialization(tmp_path: Path):
+    info = build_info(profile(tmp_path))
+    safe = info["displays"][1]["viewAreas"][0]["safeArea"]
+    safe["originXPixels"] = 1
+    decoded = plistlib.loads(plistlib.dumps(info, fmt=plistlib.FMT_BINARY))
+    assert validate_info_shape(decoded) == ("displays[].viewAreas",)
+    safe["widthPixels"] -= 1
+    assert validate_info_shape(info) == ()
+
+
+def test_secondary_conflicts_preserve_active_primary_and_allow_recovery(tmp_path: Path):
+    handoff = replay_handoff(1)
+    primary = {"type": 110, "streamConnectionID": 41}
+    secondary = {"type": 111, "streamConnectionID": 42}
+    transport = ReplaySessionTransport(handoff, [
+        ControlRequest("SETUP", "/session", {"features": ["altScreen"]}, 1),
+        ControlRequest("GET", "/info", {}, 1),
+        ControlRequest("SETUP", "/session", {"streams": [primary]}, 1),
+        ControlRequest("SETUP", "/session", {"streams": [dict(secondary, streamConnectionID=41)]}, 1),
+        ControlRequest("SETUP", "/session", {"streams": [dict(primary, streamConnectionID=43), secondary]}, 1),
+        ControlRequest("SETUP", "/session", {"streams": [secondary]}, 1),
+    ])
+    receiver = Receiver(clear_lab=True)
+    session = ReceiverSession(ReplayAuthenticationProvider(handoff), receiver, profile(tmp_path),
+                              allow_replay=True, implemented_features=("altScreen",))
+    session.open(transport)
+    try:
+        session.handle_one()
+        session.handle_one()
+        first = session.handle_one()
+        listener = receiver.primary
+        for _ in range(2):
+            assert session.handle_one().status == 409
+            assert receiver.primary is listener and receiver.secondary is None
+        recovered = session.handle_one()
+        assert recovered.body["streams"][0] == first.body["streams"][0]
+        assert receiver.primary is listener and receiver.secondary is not None
+    finally:
+        session.close()
+    assert receiver.snapshot().sessions == 0
+
+
+def test_mapping_stream_descriptors_follow_primary_only_negotiation(tmp_path: Path):
+    handoff = replay_handoff(1)
+    transport = ReplaySessionTransport(handoff, [
+        ControlRequest("GET", "/info", {}, 1),
+        ControlRequest("SETUP", "/session", {"streams": [
+            {"type": 110, "streamConnectionID": 41},
+            types.MappingProxyType({"type": 111, "streamConnectionID": 42})]}, 1),
+    ])
+    receiver = Receiver(clear_lab=True)
+    session = ReceiverSession(ReplayAuthenticationProvider(handoff), receiver, profile(tmp_path),
+                              allow_replay=True)
+    session.open(transport)
+    try:
+        session.handle_one()
+        result = session.handle_one()
+        assert [s["type"] for s in result.body["streams"]] == [110]
+        assert receiver.primary is not None and receiver.secondary is None
+    finally:
+        session.close()

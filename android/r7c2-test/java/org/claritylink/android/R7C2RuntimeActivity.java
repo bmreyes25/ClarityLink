@@ -1465,9 +1465,10 @@ public final class R7C2RuntimeActivity extends Activity {
 
         byte[] h110 = fixture("type110-red-32x32.h264.b64");
         byte[] h111 = fixture("type111-green-64x64.h264.b64");
+        byte[] config110 = Api17SurfaceH264Decoder.extractCodecConfig(h110);
+        byte[] config111 = Api17SurfaceH264Decoder.extractCodecConfig(h111);
         Api17SurfaceH264DecoderFactory factory = new Api17SurfaceH264DecoderFactory(
-                primary, 32, 32, Api17SurfaceH264Decoder.extractCodecConfig(h110),
-                secondary, 64, 64, Api17SurfaceH264Decoder.extractCodecConfig(h111));
+                primary, 32, 32, config110, secondary, 64, 64, config111);
         long generation = 735010;
         long p = NativeBridge.nativeAttachSurface(primary, generation, 110, generation * 2);
         long s = NativeBridge.nativeAttachSurface(secondary, generation, 111, generation * 2 + 1);
@@ -1492,7 +1493,7 @@ public final class R7C2RuntimeActivity extends Activity {
                 throw new IllegalStateException("provider existed before first media submission");
             boolean formatMismatchRejected=false;
             try { formatMismatchRejected=!NativeBridge.nativeTestProviderIngestAt(receiver,generation,
-                    packet(generation,110,1100,primaryFrames[0]),500L,64,64,1); }
+                    config110,packet(generation,110,1100,primaryFrames[0]),500L,64,64,1); }
             catch(IllegalStateException expected) { formatMismatchRejected=true; }
             if (!formatMismatchRejected)
                 throw new IllegalStateException("provider accepted a caller format that disagrees with receiver SETUP");
@@ -1506,7 +1507,7 @@ public final class R7C2RuntimeActivity extends Activity {
             for (int i=0;i<primaryFrames.length;i++) {
                 long frameStart = SystemClock.elapsedRealtimeNanos();
                 if (!NativeBridge.nativeTestProviderIngestAt(receiver, generation,
-                        packet(generation,110,1100,primaryFrames[i]), 1000L+i*40000L, 32, 32, 1))
+                        config110,packet(generation,110,1100,primaryFrames[i]), 1000L+i*40000L, 32, 32, 1))
                     throw new IllegalStateException("Type110 integrated access-unit ingest failed");
                 primaryLatencyUs.add((SystemClock.elapsedRealtimeNanos()-frameStart)/1000L);
                 admittedP++;
@@ -1516,7 +1517,7 @@ public final class R7C2RuntimeActivity extends Activity {
             for (int i=0;i<secondaryFrames.length;i++) {
                 long frameStart = SystemClock.elapsedRealtimeNanos();
                 if (!NativeBridge.nativeTestProviderIngestAt(receiver, generation,
-                        packet(generation,111,1101,secondaryFrames[i]), 2000L+i*40000L, 64, 64, 1))
+                        config111,packet(generation,111,1101,secondaryFrames[i]), 2000L+i*40000L, 64, 64, 1))
                     throw new IllegalStateException("Type111 integrated access-unit ingest failed");
                 secondaryLatencyUs.add((SystemClock.elapsedRealtimeNanos()-frameStart)/1000L);
                 admittedS++;
@@ -1557,12 +1558,12 @@ public final class R7C2RuntimeActivity extends Activity {
                 throw new IllegalStateException("secondary re-admission after isolated failure failed");
             synchronized (integratedLifecycleLock) { integratedSecondaryGeneration = 2; }
             if(NativeBridge.nativeTestProviderIngestAt(receiver,generation,
-                    packet(generation,111,1101,secondaryFrames[0]),205000L,64,64,1))
+                    config111,packet(generation,111,1101,secondaryFrames[0]),205000L,64,64,1))
                 throw new IllegalStateException("retired Type111 binding accepted a delayed frame");
             int restartedFrames=0;
             for(int i=0;i<secondaryFrames.length;i++) {
                 if (!NativeBridge.nativeTestProviderIngestAt(receiver,generation,
-                        packet(generation,111,1102,secondaryFrames[i]),210000L+i*40000L,64,64,2))
+                        config111,packet(generation,111,1102,secondaryFrames[i]),210000L+i*40000L,64,64,2))
                     throw new IllegalStateException("recreated secondary decoder failed");
                 restartedFrames++;
             }
@@ -1618,14 +1619,14 @@ public final class R7C2RuntimeActivity extends Activity {
             while(SystemClock.elapsedRealtimeNanos()<soakDeadline) {
                 long frameStart=SystemClock.elapsedRealtimeNanos();
                 if(!NativeBridge.nativeTestProviderIngestAt(receiver,generation,
-                        packet(generation,110,1100,primaryFrames[soakIndex110++%primaryFrames.length]),
+                        config110,packet(generation,110,1100,primaryFrames[soakIndex110++%primaryFrames.length]),
                         soakPts,32,32,1))
                     throw new IllegalStateException("sustained Type110 provider delivery failed");
                 soakLatency110.add((SystemClock.elapsedRealtimeNanos()-frameStart)/1000L);
                 soak110++; soakPts+=40000L;
                 frameStart=SystemClock.elapsedRealtimeNanos();
                 if(!NativeBridge.nativeTestProviderIngestAt(receiver,generation,
-                        packet(generation,111,1102,secondaryFrames[soakIndex111++%secondaryFrames.length]),
+                        config111,packet(generation,111,1102,secondaryFrames[soakIndex111++%secondaryFrames.length]),
                         soakPts,64,64,2))
                     throw new IllegalStateException("sustained Type111 provider delivery failed");
                 soakLatency111.add((SystemClock.elapsedRealtimeNanos()-frameStart)/1000L);
@@ -1678,11 +1679,11 @@ public final class R7C2RuntimeActivity extends Activity {
                         afterWithdraw[4]+" decoders="+afterWithdraw[5]+" surfaceHandleReleased="+
                         secondaryHandleReleased);
             if (integratedSecondaryCloseResult && NativeBridge.nativeTestProviderIngestAt(receiver,generation,
-                    packet(generation,111,1102,secondaryFrames[0]),soakPts+40000L,64,64,2))
+                    config111,packet(generation,111,1102,secondaryFrames[0]),soakPts+40000L,64,64,2))
                 throw new IllegalStateException("withdrawn Type111 generation accepted a delayed access unit");
             long primaryInputsBefore = factory.inputCount(110);
             if (!NativeBridge.nativeTestProviderIngestAt(receiver,generation,
-                    packet(generation,110,1100,primaryFrames[0]),soakPts+80000L,32,32,1) ||
+                    config110,packet(generation,110,1100,primaryFrames[0]),soakPts+80000L,32,32,1) ||
                     factory.inputCount(110) != primaryInputsBefore + 1)
                 throw new IllegalStateException("Type110 continuity failed after Type111 Surface withdrawal");
             if (!integratedSecondaryCloseResult)

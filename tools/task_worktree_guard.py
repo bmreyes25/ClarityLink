@@ -209,7 +209,63 @@ def publication_preflight(root: Path, base: str = "main") -> dict:
         )
     verify_publishable_base(root, branch, base, base_sha)
     return {"result": "PUBLICATION_READY", "branch": branch, "base": base,
-            "starting_sha": head, "status": []}
+            "base_sha": base_sha, "starting_sha": head, "status": []}
+
+
+def published_pr_preflight(root: Path, pr: int) -> dict:
+    """Validate a clean, already-published PR head as the next task checkpoint."""
+    root = Path(git(root, "rev-parse", "--show-toplevel")).resolve()
+    canonical_origin(root)
+    branch = branch_and_owner(root)
+    if not isinstance(pr, int) or pr <= 0:
+        raise GuardError("continuation requires a positive existing PR number")
+    if porcelain(root):
+        raise GuardError("PR continuation requires a clean worktree; preserve and reconcile changes first")
+
+    head = git(root, "rev-parse", "HEAD")
+    remote = guard_run(["git", "-C", str(root), "ls-remote", "--heads", "origin",
+                        f"refs/heads/{branch}"], timeout=30)
+    remote_fields = remote.stdout.strip().split()
+    if remote.returncode or len(remote_fields) != 2 or remote_fields[1] != f"refs/heads/{branch}":
+        raise GuardError("PR continuation could not verify the live task branch")
+    if remote_fields[0] != head:
+        raise GuardError("PR continuation requires HEAD to equal the live published branch checkpoint")
+
+    result = guard_run(["gh", "pr", "view", str(pr), "-R", "bmreyes25/ClarityLink",
+                        "--json", "headRefName,headRefOid,baseRefName,baseRefOid,state,isCrossRepository"])
+    if result.returncode:
+        raise GuardError("PR continuation could not read the existing PR: " +
+                         (result.stderr or result.stdout).strip())
+    try:
+        receipt = json.loads(result.stdout)
+    except (TypeError, ValueError) as exc:
+        raise GuardError("PR continuation received invalid existing PR data") from exc
+    if not isinstance(receipt, dict):
+        raise GuardError("PR continuation received a non-object existing PR response")
+    base = receipt.get("baseRefName")
+    base_sha = receipt.get("baseRefOid")
+    if (receipt.get("headRefName") != branch or receipt.get("headRefOid") != head or
+            receipt.get("state") != "OPEN" or receipt.get("isCrossRepository") is not False):
+        raise GuardError("PR continuation requires an open same-repository PR at the exact local branch head")
+    if (not isinstance(base, str) or base.startswith("-") or "@{" in base or base == branch or
+            subprocess.run(["git", "check-ref-format", f"refs/heads/{base}"],
+                           capture_output=True).returncode):
+        raise GuardError("PR continuation found an invalid or self-referential integration base")
+    if not isinstance(base_sha, str) or not base_sha:
+        raise GuardError("PR continuation requires the PR's exact integration-base SHA")
+
+    git(root, "fetch", "--quiet", "origin", base)
+    fetched_base_sha = git(root, "rev-parse", f"refs/remotes/origin/{base}")
+    if fetched_base_sha != base_sha:
+        raise GuardError("PR continuation base SHA differs from the fetched integration-base branch")
+    verify_publishable_base(root, branch, base, fetched_base_sha)
+    ancestry = guard_run(["git", "-C", str(root), "merge-base", "--is-ancestor",
+                          f"refs/remotes/origin/{base}", head], timeout=10)
+    if ancestry.returncode:
+        raise GuardError("the existing PR integration base is not an ancestor of its published head")
+    return {"result": "PUBLISHED_PR_READY", "branch": branch, "base": base,
+            "base_sha": fetched_base_sha, "starting_sha": head,
+            "published_checkpoint_sha": head, "pull_request": pr, "status": []}
 
 
 def path_key(value: str) -> str:
@@ -305,6 +361,17 @@ def require_active_task(data: dict) -> None:
             f"{transfer.get('transaction_id', 'unknown')} to {transfer.get('task_id', 'unknown')}; "
             "continue in the recorded target worktree"
         )
+
+
+def task_base_sha(data: dict) -> str | None:
+    recorded = data.get("base_sha")
+    if isinstance(recorded, str) and recorded:
+        return recorded
+    # Older begin() manifests were created only when HEAD equaled origin/<base>.
+    if data.get("transaction_kind", "initial") == "initial":
+        starting = data.get("starting_sha")
+        return starting if isinstance(starting, str) and starting else None
+    return None
 
 
 def release_reservations(lock_dir: Path, data: dict, *, allow_missing: bool = False) -> None:
@@ -425,21 +492,26 @@ def recover_task(root: Path, task_id: str, archive: str, reason: str) -> dict:
             "archive": str(archive_path), "archive_sha256": digest.hexdigest(),
             "receipt": str(receipt_path), "released_files": data["files"]}
 
-def begin(root: Path, task: str, files: list[str], base: str = "main") -> dict:
+def register_task_scope(root: Path, task: str, files: list[str], *, base: str,
+                        starting_sha: str, base_sha: str,
+                        continuation_pr: int | None = None,
+                        published_checkpoint_sha: str | None = None) -> dict:
     root = Path(git(root, "rev-parse", "--show-toplevel")).resolve()
-    canonical_origin(root)
     branch = branch_and_owner(root)
-    if base.startswith("-") or "@{" in base or subprocess.run(
-            ["git", "check-ref-format", f"refs/heads/{base}"], capture_output=True).returncode:
-        raise GuardError(f"invalid task base branch: {base}")
-    readiness = publication_preflight(root, base)
-    head = readiness["starting_sha"]
-    base_sha = head
+    if git(root, "rev-parse", "HEAD") != starting_sha or porcelain(root):
+        raise GuardError("task scope registration requires the verified clean starting checkpoint")
     paths = validate_paths(root, files)
     file, lock_dir = layout(root)
     owner = {"task_id": task, "branch": branch, "worktree": str(root),
              "started_at": int(time.time())}
-    data = {**owner, "starting_sha": head, "base": base, "files": paths}
+    data = {**owner, "starting_sha": starting_sha, "base": base,
+            "base_sha": base_sha, "transaction_kind": "continuation" if continuation_pr else "initial",
+            "files": paths}
+    if continuation_pr is not None:
+        if published_checkpoint_sha != starting_sha:
+            raise GuardError("continuation checkpoint must equal the task's starting SHA")
+        data["published_checkpoint_sha"] = published_checkpoint_sha
+        data["pull_request"] = continuation_pr
     with manifest_transaction(root):
         temp = file.with_name(file.name + f".{os.getpid()}.tmp")
         fd = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
@@ -462,6 +534,27 @@ def begin(root: Path, task: str, files: list[str], base: str = "main") -> dict:
         finally:
             temp.unlink(missing_ok=True)
     return data
+
+
+def begin(root: Path, task: str, files: list[str], base: str = "main") -> dict:
+    root = Path(git(root, "rev-parse", "--show-toplevel")).resolve()
+    if base.startswith("-") or "@{" in base or subprocess.run(
+            ["git", "check-ref-format", f"refs/heads/{base}"], capture_output=True).returncode:
+        raise GuardError(f"invalid task base branch: {base}")
+    readiness = publication_preflight(root, base)
+    return register_task_scope(root, task, files, base=base,
+                               starting_sha=readiness["starting_sha"],
+                               base_sha=readiness.get("base_sha", readiness["starting_sha"]))
+
+
+def continue_published_pr(root: Path, task: str, files: list[str], pr: int) -> dict:
+    """Reserve the next scope from a PR's exact already-published head."""
+    readiness = published_pr_preflight(root, pr)
+    return register_task_scope(
+        root, task, files, base=readiness["base"],
+        starting_sha=readiness["starting_sha"], base_sha=readiness["base_sha"],
+        continuation_pr=pr,
+        published_checkpoint_sha=readiness["published_checkpoint_sha"])
 
 
 def extend(root: Path, files: list[str]) -> dict:
@@ -493,6 +586,8 @@ def bind_pull_request(root: Path, pr: int, base: str) -> dict:
                 or subprocess.run(["git", "check-ref-format", f"refs/heads/{base}"],
                                   capture_output=True).returncode):
             raise GuardError("PR target base must be a literal branch distinct from the task branch")
+        if data.get("base") is not None and data.get("base") != base:
+            raise GuardError("PR base differs from the integration base recorded at task start")
         head = git(root, "rev-parse", "HEAD")
         if head != data["starting_sha"]:
             raise GuardError("PR binding must happen before task edits at the recorded starting SHA")
@@ -533,13 +628,17 @@ def bind_pull_request(root: Path, pr: int, base: str) -> dict:
                 raise GuardError("a stacked task base must itself be the head of an open PR")
         try:
             git(root, "fetch", "--quiet", "origin", base)
+            base_sha = git(root, "rev-parse", f"refs/remotes/origin/{base}")
+            recorded_base_sha = data.get("base_sha")
+            if recorded_base_sha and base_sha != recorded_base_sha:
+                raise GuardError("PR integration-base SHA changed after task reservation")
             ancestry = guard_run(["git", "-C", str(root), "merge-base", "--is-ancestor",
                                   f"refs/remotes/origin/{base}", head], timeout=10)
         except subprocess.TimeoutExpired as exc:
             raise GuardError("base fetch or ancestry verification timed out") from exc
         if ancestry.returncode:
             raise GuardError("the live PR base is not an ancestor of the task branch")
-        updated = {**data, "base": base, "pull_request": pr}
+        updated = {**data, "base": base, "base_sha": base_sha, "pull_request": pr}
         atomic_manifest_write(file, updated)
         return updated
 
@@ -557,6 +656,11 @@ def classify(root: Path) -> dict:
     owned = set(data["files"])
     changed = changed_paths(Path(data["worktree"]))
     return {"manifest": str(file), "task_id": data["task_id"], "branch": data["branch"],
+            "transaction_kind": data.get("transaction_kind", "initial"),
+            "base": data.get("base"), "base_sha": task_base_sha(data),
+            "published_checkpoint_sha": data.get("published_checkpoint_sha"),
+            "starting_sha": data.get("starting_sha"),
+            "pull_request": data.get("pull_request"),
             "worktree": data["worktree"], "status": status,
             "scoped_pending": sorted(changed & owned), "outside_scope": sorted(changed - owned),
             "scope": data["files"]}
@@ -578,9 +682,13 @@ def finish(root: Path, pr: int, base: str | None = None) -> dict:
         state = classify(root)
         if state["status"]:
             raise GuardError("task completion requires a clean worktree; status=" + json.dumps(state["status"]))
+        verify_command = [sys.executable, str(Path(__file__).with_name("verify_remote_publication.py")),
+                          "--repo", str(root), "--pr", str(pr), "--base", base]
+        expected_base_sha = task_base_sha(data)
+        if expected_base_sha:
+            verify_command.extend(("--expected-base-sha", expected_base_sha))
         try:
-            result = subprocess.run([sys.executable, str(Path(__file__).with_name("verify_remote_publication.py")),
-                                     "--repo", str(root), "--pr", str(pr), "--base", base],
+            result = subprocess.run(verify_command,
                                     text=True, capture_output=True, timeout=15)
         except subprocess.TimeoutExpired as exc:
             raise GuardError("remote verification timed out; preserve task scope reservations") from exc
@@ -695,12 +803,12 @@ def finalize_recovery(root: Path, manifest_data: dict, recovered: dict,
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("begin", "extend", "bind-pr", "status", "finish", "recover", "preflight", "postflight"))
+    parser.add_argument("command", choices=("begin", "continue-pr", "extend", "bind-pr", "status", "finish", "recover", "preflight", "postflight"))
     parser.add_argument("--repo", type=Path, default=Path.cwd())
     parser.add_argument("--task")
     parser.add_argument("--file", action="append", default=[])
     parser.add_argument("--pr", type=int)
-    parser.add_argument("--base", help="task or PR base branch; defaults to main on begin and task manifest on finish")
+    parser.add_argument("--base", help="integration base; defaults to main on begin and task manifest on finish; continue-pr derives it from the existing PR")
     parser.add_argument("--archive", help="verified private archive file required by recover")
     parser.add_argument("--reason", help="owner-authorized reason required by recover")
     parser.add_argument("--json", action="store_true")
@@ -712,6 +820,13 @@ def main() -> int:
                 raise GuardError("begin requires --task")
             data = begin(root, args.task, args.file, args.base or "main")
             result = {"result": "TASK_STARTED", **data}
+        elif args.command == "continue-pr":
+            if not args.task or not args.pr:
+                raise GuardError("continue-pr requires --task and --pr")
+            if args.base is not None:
+                raise GuardError("continue-pr derives the integration base from the verified PR; do not pass --base")
+            data = continue_published_pr(root, args.task, args.file, args.pr)
+            result = {"result": "TASK_CONTINUED", **data}
         elif args.command == "extend":
             result = {"result": "SCOPE_EXTENDED", **extend(root, args.file)}
         elif args.command == "bind-pr":

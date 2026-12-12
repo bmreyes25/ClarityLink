@@ -12,6 +12,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[3]
 SOURCE = ROOT / "src/claritylink-jmcs/native/info_augmentation.c"
+STATE_SOURCE = ROOT / "src/claritylink-jmcs/native/receiver_display_state.c"
 HARNESS = ROOT / "tests/jmcs/native/test_info_augmentation.c"
 REQUIRED = os.environ.get("CL_NATIVE_REQUIRE_TARGET") == "1"
 
@@ -39,14 +40,22 @@ def test_native_augmentation_host_corefoundation(tmp_path):
     clang = shutil.which("clang")
     if not clang:
         skip_or_fail("clang unavailable for native C harness")
+    # Exercise the callback boundary across a real shared-library boundary.
+    library = tmp_path / "libinfo_lab.dylib"
+    sanitizer_flags = ["-fsanitize=address,undefined", "-fno-omit-frame-pointer"]
+    checked([clang, "-Wall", "-Wextra", "-Werror", "-std=c11",
+             *sanitizer_flags, "-dynamiclib",
+             str(SOURCE), str(STATE_SOURCE), "-o", str(library)])
     binary = tmp_path / "test_info_augmentation"
     checked(
         [clang, "-Wall", "-Wextra", "-Werror", "-UNDEBUG", "-std=c11",
-         str(HARNESS), str(SOURCE), "-framework", "CoreFoundation", "-o",
+         *sanitizer_flags,
+         str(HARNESS), str(library), "-framework", "CoreFoundation", "-o",
          str(binary)]
     )
     result = checked([str(binary)], timeout=10)
     assert "NATIVE_INFO_AUGMENT_HOST_CF_PASS" in result.stdout
+    assert "capability_gate=PASS" in result.stdout
     assert "target_runtime=NOT_RUN" in result.stdout
 
 
@@ -93,3 +102,34 @@ def test_native_augmentation_api17_armv7_thumb_object(tmp_path):
     disassembly = checked([str(objdump), "-d", str(obj)]).stdout
     assert "<cl_info_create_type111_candidate>" in disassembly
     assert "push" in disassembly
+
+
+def test_api17_lab_companion_has_one_entry_and_no_runtime_imports(tmp_path):
+    """Separately link the lab contribution without a receiver SDK or libc."""
+    ndk = os.environ.get("ANDROID_NDK_HOME")
+    tools = ndk_host_tools(ndk) if ndk else None
+    if tools is None:
+        skip_or_fail("configured NDK required for API17 shared-object proof")
+    suffix = ".exe" if sys.platform == "win32" else ""
+    shared = tmp_path / "libinfo_lab.so"
+    exports = tmp_path / "exports.map"
+    entry = "cl_info_copy_session_displays"
+    exports.write_text("{ global: " + entry + "; local: *; };")
+    checked([str(tools / f"clang{suffix}"), "--target=armv7a-linux-androideabi17",
+             "-mthumb", "-Os", "-std=c11", "-Wall", "-Wextra", "-Werror",
+             "-nostdlib", "-shared", "-fPIC", "-Wl,--no-undefined",
+             "-Wl,--version-script=" + str(exports), str(SOURCE),
+             str(STATE_SOURCE), "-o", str(shared)])
+    report = checked([str(tools / f"llvm-readelf{suffix}"), "-h", "-d", "--dyn-syms",
+                      "-W", str(shared)]).stdout
+    assert "(NEEDED)" not in report and "(TEXTREL)" not in report
+    assert "(HASH)" in report
+    assert "Class:                             ELF32" in report
+    assert "Machine:                           ARM" in report
+    # Exclude only the mandatory null symbol. A weak import also fails.
+    symbols = [fields for line in report.splitlines()
+               if (fields := line.split()) and fields[0].endswith(":")
+               and fields[0][:-1].isdigit() and fields[0] != "0:"]
+    assert len(symbols) == 1
+    assert symbols[0][3:6] == ["FUNC", "GLOBAL", "DEFAULT"]
+    assert symbols[0][6] != "UND" and symbols[0][7] == entry

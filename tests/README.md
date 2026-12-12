@@ -8,6 +8,7 @@ The normal test suite is host-only and vehicle-independent. Tests use synthetic 
 | `honda/` | Static-plan and fail-closed safety-model checks; no live vehicle access. |
 | `hook/` | Host self-locator smoke and model tests. |
 | `integration/` | Synthetic Type111 and visual twin composition. |
+| `jmcs/native/` | CoreFoundation-backed info descriptor ownership, receiver display lifecycle, and API17 ARMv7 compile checks. |
 | `interposer/`, `native/` | Host loopback and C transaction-core behavior. |
 | `negotiation/`, `prep2/` | Offline response/setup/runtime gates and synthetic failure cases. |
 | `offline-decoder/`, `sim/`, `transport/` | Synthetic media/transport behavior. |

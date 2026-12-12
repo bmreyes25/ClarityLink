@@ -62,6 +62,8 @@ struct ReceiverGeneration::Stream {
   uint16_t id;
   uint32_t width;
   uint32_t height;
+  uint64_t stream_generation = 0;
+  std::vector<uint8_t> codec_configuration;
   StreamState state = StreamState::Configuring;
   bool listener = true;
   std::unique_ptr<MediaTransport> transport;
@@ -208,6 +210,8 @@ bool ReceiverGeneration::setup(uint64_t generation, const std::vector<StreamConf
           (config.type == StreamType::Type111 && cancel_secondary_setup_.load())) {
         events_.push_back(config.type == StreamType::Type111
             ? "TYPE111_SETUP_CANCELLED_BEFORE_COMMIT" : "TYPE110_SETUP_CANCELLED_BEFORE_COMMIT");
+        if (config.type == StreamType::Type111)
+          cancel_secondary_setup_.store(false);
         sync_state();
         return false;
       }
@@ -238,6 +242,11 @@ bool ReceiverGeneration::decode_and_present(Stream& stream,
     ++stream.accepted_access_units;
     stream.decoder_outputs += static_cast<size_t>(result);
     return true;
+  }
+  if (!stream.codec_configuration.empty()) {
+    if (stream.codec_configuration.size() > kMaxPayload - clear.size()) return false;
+    clear.insert(clear.begin(), stream.codec_configuration.begin(),
+                 stream.codec_configuration.end());
   }
   if (clear.size() > static_cast<size_t>(std::numeric_limits<int>::max()) ||
       av_new_packet(stream.packet.get(), static_cast<int>(clear.size())) < 0) return false;
@@ -408,6 +417,27 @@ bool ReceiverGeneration::admitted_stream_format(StreamType type, uint16_t id,
       !stream->width || !stream->height) return false;
   width = stream->width;
   height = stream->height;
+  return true;
+}
+bool ReceiverGeneration::configure_stream(StreamType type, uint16_t id,
+    uint64_t session_generation, uint64_t stream_generation, uint32_t width,
+    uint32_t height, const std::vector<uint8_t>& codec_configuration) {
+  std::lock_guard<std::mutex> lock(mutex_);
+  Stream* stream = type == StreamType::Type110 ? primary_.get() :
+      type == StreamType::Type111 ? secondary_.get() : nullptr;
+  if (session_generation != generation_ || !stream || stream->id != id ||
+      stream->generation != generation_ || stream->state != StreamState::Active ||
+      !stream_generation || !width || !height || width != stream->width ||
+      height != stream->height || codec_configuration.empty() ||
+      codec_configuration.size() > 64U * 1024U) return false;
+  if (stream->stream_generation) {
+    return stream->stream_generation == stream_generation &&
+        stream->codec_configuration == codec_configuration;
+  }
+  if (stream->encoded_decoder && !stream->encoded_decoder->configure_stream(
+          codec_configuration, width, height, stream_generation)) return false;
+  stream->codec_configuration = codec_configuration;
+  stream->stream_generation = stream_generation;
   return true;
 }
 ResourceCounts ReceiverGeneration::resources() const {

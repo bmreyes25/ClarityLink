@@ -1,5 +1,17 @@
 #include <stdint.h>
+#include <stddef.h>
 #include "../../../src/claritylink-jmcs/native/info_augmentation.h"
+
+/* Test-only ARM EABI support for compiler-lowered aggregate clears. The
+ * freestanding Unicorn image intentionally links no Android runtime. */
+__attribute__((optnone, noinline))
+void __aeabi_memclr8(void *destination, size_t length) {
+    volatile unsigned char *bytes = (volatile unsigned char *)destination;
+    while (length != 0) {
+        *bytes++ = 0;
+        --length;
+    }
+}
 
 enum { OBJ_ARRAY = 1, OBJ_DICTIONARY = 2, OBJ_STRING = 3, OBJ_NUMBER = 4 };
 typedef struct TestObject TestObject;
@@ -236,7 +248,8 @@ static const CLCFAPI api = {
 static int32_t run_append_success(void) {
     CLDisplayProfile profile = { candidate_uuid, (const void *)1,
                                  (const void *)1, (const void *)1,
-                                 CL_INFO_AUGMENT_POLICY_SYNTHETIC_TYPE111 };
+                                 CL_INFO_AUGMENT_POLICY_SYNTHETIC_TYPE111,
+                                 CL_INFO_CAPABILITY_ALT_SCREEN_ACCEPTED };
     CLInfoAugmentResult result;
     allocation_number = 0;
     fail_allocation_number = 0;
@@ -271,8 +284,15 @@ static int32_t run_append_success(void) {
     retain_object(&primary_identifier);
     displays.values[0] = &primary;
     augmented_raw = 0;
-    result = cl_info_create_augmented_displays(&api, &displays, &profile,
-                                                &augmented_raw);
+    {
+        CLInfoSessionView owner = {((uint64_t)1 << 32) + 1, &displays, &profile};
+        result = cl_info_copy_session_displays(&api, &owner, 1, &displays,
+                                               &augmented_raw);
+        if (result != CL_INFO_AUGMENT_STALE_SESSION || augmented_raw || pool_used)
+            return 51;
+        result = cl_info_copy_session_displays(&api, &owner, owner.generation,
+                                               &displays, &augmented_raw);
+    }
     augmented = (TestObject *)augmented_raw;
     if (result != CL_INFO_AUGMENT_OK || !augmented || augmented->count != 2u)
         return 1;
@@ -293,7 +313,8 @@ static int32_t run_append_success(void) {
 int32_t cl_native_info_test_entry(void) {
     CLDisplayProfile profile = { candidate_uuid, (const void *)1,
                                  (const void *)1, (const void *)1,
-                                 CL_INFO_AUGMENT_POLICY_SYNTHETIC_TYPE111 };
+                                 CL_INFO_AUGMENT_POLICY_SYNTHETIC_TYPE111,
+                                 CL_INFO_CAPABILITY_ALT_SCREEN_ACCEPTED };
     CLInfoAugmentResult result;
     int32_t failure_at;
     int32_t baseline_live;

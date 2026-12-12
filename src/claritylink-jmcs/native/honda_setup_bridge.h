@@ -26,6 +26,11 @@ typedef enum CLHondaExtractStatus {
     CL_HONDA_EXTRACT_BINDING_UNAVAILABLE = 4
 } CLHondaExtractStatus;
 
+/* ONE_TYPE111 must borrow the exact receiver_session passed to stock SETUP
+ * as out_request->parent_session. Normalize any supplier-specific handles
+ * before entering this bridge. Identity alone grants no authority. The
+ * validator must still check the live generation, negotiated capability
+ * and child association against the receiver's own session state. */
 typedef CLHondaExtractStatus (*CLHondaExtractType111Fn)(
     void *context, void *receiver_session, const void *request_dictionary,
     CLNativeSetupRequest *out_request, size_t *out_type111_count);
@@ -53,7 +58,8 @@ typedef enum CLHondaBridgeCode {
     CL_HONDA_BRIDGE_PENDING_DELIVERY = 11,
     CL_HONDA_BRIDGE_DELIVERY_FAILED = 12,
     CL_HONDA_BRIDGE_PARENT_ENDED = 13,
-    CL_HONDA_BRIDGE_CLEANUP_FAILED = 14
+    CL_HONDA_BRIDGE_CLEANUP_FAILED = 14,
+    CL_HONDA_BRIDGE_ACTIVATION_FAILED = 15
 } CLHondaBridgeCode;
 
 typedef enum CLHondaDeliveryOutcome {
@@ -61,6 +67,11 @@ typedef enum CLHondaDeliveryOutcome {
     CL_HONDA_DELIVERY_NOT_PUBLISHED = 1,
     CL_HONDA_DELIVERY_PARTIAL_OR_UNKNOWN = 2
 } CLHondaDeliveryOutcome;
+
+typedef enum CLHondaSocketWriteStatus {
+    CL_HONDA_SOCKET_WRITE_COMPLETE = 0,
+    CL_HONDA_SOCKET_WRITE_RETRY = 11
+} CLHondaSocketWriteStatus;
 
 typedef struct CLHondaSetupBridgeBindings {
     void *context;
@@ -89,6 +100,9 @@ typedef struct CLHondaSetupBridgeResult {
                                          uint64_t stream_generation);
     int32_t (*captured_withdraw_parent_type111)(
         void *context, uint64_t parent_generation);
+    int32_t (*captured_enable_type111)(void *context,
+                                      uint64_t parent_generation,
+                                      uint64_t stream_generation);
     uint64_t parent_generation;
     uint64_t stream_generation;
     int32_t pending;
@@ -96,6 +110,12 @@ typedef struct CLHondaSetupBridgeResult {
      * transaction. Stock-only/fallback results remain caller-owned. */
     int32_t stock_response_retained;
     int32_t awaiting_delivery;
+    /* Covers synchronous activation callbacks that may reenter parent teardown. */
+    int32_t delivery_in_progress;
+    /* Defers teardown while a synchronous transaction/withdraw callback owns
+     * the child state. Parent termination remains terminal during the defer. */
+    int32_t callback_in_progress;
+    int32_t parent_end_cleanup_complete;
     int32_t delivery_confirmed;
     int32_t parent_ended;
     int32_t withdrawal_attempted;
@@ -124,6 +144,16 @@ CLHondaBridgeCode cl_honda_setup_bridge_complete(
  * PARTIAL_OR_UNKNOWN withdraws the child and releases both response graphs. */
 CLHondaBridgeCode cl_honda_setup_bridge_delivery(
     CLHondaSetupBridgeResult *result, CLHondaDeliveryOutcome outcome);
+
+/* Normalizes the hash-matched JMCS SocketWriteData result described in
+ * research/carplay/honda-http-failure-session-cleanup.md: zero means all
+ * iovecs were consumed by the local socket; it does not prove peer receipt.
+ * 11 means partial progress or EAGAIN and the receiver will retry. Other
+ * terminal errors are partial/unknown because earlier writes may already
+ * have sent a prefix. This helper is not wired to a Honda callback; the
+ * recovered receiver exposes no supported completion observer. */
+CLHondaBridgeCode cl_honda_setup_bridge_socket_write_status(
+    CLHondaSetupBridgeResult *result, int32_t socket_write_status);
 
 /* Session teardown rolls back pending state or withdraws committed state using
  * the captured callback context. Repeated calls are idempotent. */

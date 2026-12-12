@@ -136,17 +136,17 @@ class ReceiverSession:
             type111_entries = []
             if isinstance(streams, (list, tuple)):
                 type111_entries = [entry for entry in streams
-                                   if isinstance(entry, dict) and entry.get("type") == 111]
+                                   if isinstance(entry, Mapping) and entry.get("type") == 111]
                 if type111_entries and not self._type111_prerequisites_satisfied(streams):
                     # Preserve the stock Type110 request/result while declining
                     # the unsupported child. A Type111-only request gets a
                     # protocol error and allocates no receiver resources.
                     primary_or_other = [entry for entry in streams
-                                        if not (isinstance(entry, dict) and
+                                        if not (isinstance(entry, Mapping) and
                                                 entry.get("type") == 111)]
                     if primary_or_other:
                         requested_primary = [entry for entry in primary_or_other
-                                             if isinstance(entry, dict) and entry.get("type") == 110]
+                                             if isinstance(entry, Mapping) and entry.get("type") == 110]
                         if self.receiver.primary is not None:
                             same_primary = (
                                 len(requested_primary) == 1 and
@@ -168,27 +168,27 @@ class ReceiverSession:
                     return response
                 if type111_entries:
                     identity = self._stream_request_identity(streams)
-                    if self.receiver.secondary is not None:
-                        if (identity == self._last_type111_request and
-                                self.receiver.last_response is not None):
-                            response = ControlResponse(
-                                200, self.receiver.last_response.fields, self.generation)
-                            self.transport.write_response(response)
-                            self.trace.emit(TraceEvent.SETUP_RESPONSE, generation=self.generation,
-                                            status="ok")
-                            return response
-                        stock_streams = []
-                        if self.receiver.primary is not None:
-                            stock_streams.append({"type": 110,
-                                                  "dataPort": self.receiver.primary.port})
+                    if (self.receiver.secondary is not None and
+                            identity == self._last_type111_request and
+                            self.receiver.last_response is not None):
                         response = ControlResponse(
-                            409, {"streams": stock_streams}, self.generation)
+                            200, self.receiver.last_response.fields, self.generation)
+                        self.transport.write_response(response)
+                        self.trace.emit(TraceEvent.SETUP_RESPONSE, generation=self.generation,
+                                        status="ok")
+                        return response
+                    # A late child may neither reuse the live primary ID nor
+                    # replace its listener with a second primary allocation.
+                    primary_conflict = self.receiver.primary is not None and any(
+                        kind == 110 or cid == self.receiver.primary_id for kind, cid in identity)
+                    if self.receiver.secondary is not None or primary_conflict:
+                        response = ControlResponse(409, self._current_primary_response(), self.generation)
                         self.transport.write_response(response)
                         self.trace.emit(TraceEvent.SETUP_RESPONSE, generation=self.generation,
                                         status="failed")
                         return response
                 for entry in streams[:16]:
-                    if isinstance(entry, dict) and entry.get("type") in (110, 111):
+                    if isinstance(entry, Mapping) and entry.get("type") in (110, 111):
                         event = TraceEvent.SETUP_TYPE110 if entry["type"] == 110 else TraceEvent.SETUP_TYPE111
                         self.trace.emit(event, generation=self.generation, stream_type=entry["type"])
             result = self.receiver.setup(request.body, self.generation)
@@ -225,15 +225,18 @@ class ReceiverSession:
 
         # Synthetic Type111 authority is confined to an explicit sanitized
         # replay. An authenticated lab channel is not a Honda session adapter.
-        replay_only_features = self.implemented_features
+        implemented_features = self.implemented_features
+        stock_features = self.stock_enabled_features
         if not (self.allow_replay and isinstance(self.transport, ReplaySessionTransport)):
-            replay_only_features = tuple(
-                item for item in replay_only_features if item != "altScreen")
+            implemented_features = tuple(
+                item for item in implemented_features if item != "altScreen")
+            stock_features = tuple(
+                item for item in stock_features if item != "altScreen")
         try:
             negotiated = negotiate_host_info(
                 self.info_profile.displays, requested,
-                stock_enabled_features=self.stock_enabled_features,
-                implemented_features=replay_only_features)
+                stock_enabled_features=stock_features,
+                implemented_features=implemented_features)
         except CapabilityError as exc:
             raise SessionError(exc.args[0]) from exc
         self._feature_proposal = requested
@@ -250,7 +253,8 @@ class ReceiverSession:
                 not self.info_profile.displays.enabled or
                 self.info_profile.displays.mode is not CapabilityMode.SYNTHETIC_LAB):
             return False
-        if any(not isinstance(entry, dict) or entry.get("type") not in (110, 111)
+        if any(not isinstance(entry, Mapping) or type(entry.get("type")) is not int
+               or entry["type"] not in (110, 111)
                for entry in streams):
             return False
         advertised = dict(self._negotiated_displays)
@@ -258,8 +262,8 @@ class ReceiverSession:
                 advertised.get(111) != self.info_profile.identity.secondary_uuid or
                 advertised.get(110) == advertised.get(111)):
             return False
-        type110 = [entry for entry in streams if isinstance(entry, dict) and entry.get("type") == 110]
-        type111 = [entry for entry in streams if isinstance(entry, dict) and entry.get("type") == 111]
+        type110 = [entry for entry in streams if isinstance(entry, Mapping) and entry.get("type") == 110]
+        type111 = [entry for entry in streams if isinstance(entry, Mapping) and entry.get("type") == 111]
         if len(type111) != 1 or len(type110) > 1:
             return False
         cid111 = type111[0].get("streamConnectionID")
@@ -283,7 +287,7 @@ class ReceiverSession:
     def _stream_request_identity(streams: list | tuple) -> tuple[tuple[int, int], ...]:
         return tuple(sorted(
             (entry["type"], entry["streamConnectionID"])
-            for entry in streams if isinstance(entry, dict) and
+            for entry in streams if isinstance(entry, Mapping) and
             entry.get("type") in (110, 111) and
             isinstance(entry.get("streamConnectionID"), int) and
             not isinstance(entry.get("streamConnectionID"), bool)))

@@ -71,3 +71,26 @@ def test_duplicate_or_malformed_stock_acceptance_fails_closed():
         negotiate_host_info(synthetic_profile(), [], stock_enabled_features=["x", "x"])
     with pytest.raises(CapabilityError, match="invalid_feature_token"):
         negotiate_host_info(synthetic_profile(), ["altScreen", 7])
+
+
+def test_primary_identity_and_geometry_survive_capability_negotiation():
+    profile = SecondaryDisplayCapability.synthetic_lab(
+        main_uuid="B7E6C5A0111140008000000000000001",
+        width=640, height=360, fps=24, physical_width_mm=128, physical_height_mm=72)
+    before = negotiate_host_info(profile, [], implemented_features=["altScreen"])
+    after = negotiate_host_info(profile, ["altScreen"], implemented_features=["altScreen"])
+    primary, secondary = after.info["displays"]
+    assert before.info["displays"] == [primary]
+    assert primary["uuid"] == "b7e6c5a0-1111-4000-8000-000000000001"
+    assert secondary["uuid"] == profile.secondary_uuid
+    assert (secondary["widthPixels"], secondary["heightPixels"], secondary["maxFPS"]) == (640, 360, 24)
+    assert (secondary["widthPhysical"], secondary["heightPhysical"]) == (128, 72)
+    area, = secondary["viewAreas"]
+    assert (area["safeArea"]["widthPixels"], area["safeArea"]["heightPixels"]) == (640, 360)
+
+
+def test_candidate_rejects_equivalent_display_identifiers():
+    primary = synthetic_profile().main_uuid
+    with pytest.raises(CapabilityError, match="duplicate_display_uuid"):
+        SecondaryDisplayCapability.synthetic_lab(
+            main_uuid=primary, secondary_uuid=primary.replace("-", "").upper())

@@ -15,6 +15,7 @@
 #include <mutex>
 #include <stdexcept>
 #include <set>
+#include <limits>
 #include <unordered_map>
 #include <dirent.h>
 #include <cstdio>
@@ -60,16 +61,36 @@ class JniSurfaceDecoder final : public EncodedVideoDecoder {
     if (object_) global_jni_refs.fetch_add(1);
     jclass cls = env->GetObjectClass(decoder);
     decode_ = env->GetMethodID(cls, "decode", "([BJJJ)I");
+    configure_ = env->GetMethodID(cls, "configureStream", "(II[BJ)Z");
     eos_ = env->GetMethodID(cls, "signalEndOfStream", "(JJJ)I");
     close_ = env->GetMethodID(cls, "close", "()V");
     env->DeleteLocalRef(cls);
-    if (!object_ || !decode_ || !eos_ || !close_ || env->ExceptionCheck()) {
+    if (!object_ || !decode_ || !configure_ || !eos_ || !close_ || env->ExceptionCheck()) {
       if (env->ExceptionCheck()) env->ExceptionClear();
       if (object_) { env->DeleteGlobalRef(object_); object_ = nullptr; global_jni_refs.fetch_sub(1); }
       throw std::runtime_error("API17 decoder method contract mismatch");
     }
   }
   ~JniSurfaceDecoder() override { close(); ScopedEnv scoped(vm_); if (scoped.get() && object_) { scoped.get()->DeleteGlobalRef(object_); global_jni_refs.fetch_sub(1); } }
+  bool configure_stream(const std::vector<uint8_t>& configuration, uint32_t width,
+                        uint32_t height, uint64_t stream_generation) noexcept override {
+    ScopedEnv scoped(vm_); JNIEnv* env = scoped.get();
+    if (!env || !object_ || configuration.empty() || configuration.size() > 65536 ||
+        width > static_cast<uint32_t>(std::numeric_limits<jint>::max()) ||
+        height > static_cast<uint32_t>(std::numeric_limits<jint>::max()) ||
+        stream_generation == 0 || configuration.size() > static_cast<size_t>(std::numeric_limits<jsize>::max()))
+      return false;
+    jbyteArray array = env->NewByteArray(static_cast<jsize>(configuration.size()));
+    if (!array) return false;
+    env->SetByteArrayRegion(array, 0, static_cast<jsize>(configuration.size()),
+        reinterpret_cast<const jbyte*>(configuration.data()));
+    const jboolean result = env->ExceptionCheck() ? JNI_FALSE :
+        env->CallBooleanMethod(object_, configure_, static_cast<jint>(width),
+            static_cast<jint>(height), array, static_cast<jlong>(stream_generation));
+    if (env->ExceptionCheck()) { env->ExceptionClear(); env->DeleteLocalRef(array); return false; }
+    env->DeleteLocalRef(array);
+    return result == JNI_TRUE;
+  }
   int decode(const std::vector<uint8_t>& bytes, uint64_t generation, uint64_t timestamp) noexcept override {
     ScopedEnv scoped(vm_); JNIEnv* env = scoped.get(); if (!env || !object_ || bytes.empty()) return -1;
     jbyteArray array = env->NewByteArray(static_cast<jsize>(bytes.size())); if (!array) return -1;
@@ -92,7 +113,8 @@ class JniSurfaceDecoder final : public EncodedVideoDecoder {
     env->CallVoidMethod(object_, close_); if (env->ExceptionCheck()) env->ExceptionClear();
   }
  private:
-  JavaVM* vm_; jobject object_ = nullptr; jmethodID decode_ = nullptr, eos_ = nullptr, close_ = nullptr; bool closed_ = false;
+  JavaVM* vm_; jobject object_ = nullptr; jmethodID decode_ = nullptr, configure_ = nullptr,
+      eos_ = nullptr, close_ = nullptr; bool closed_ = false;
 };
 
 class JniSurfaceDecoderFactory final : public EncodedVideoDecoderFactory {
@@ -316,15 +338,22 @@ Java_org_claritylink_android_NativeBridge_nativeTestIngestSyntheticPacket(JNIEnv
 
 extern "C" JNIEXPORT jboolean JNICALL
 Java_org_claritylink_android_NativeBridge_nativeTestProviderIngestAt(JNIEnv* env, jclass,
-    jlong id, jlong generation, jbyteArray bytes, jlong timestamp,
+    jlong id, jlong generation, jbyteArray codecConfiguration, jbyteArray bytes, jlong timestamp,
     jint width, jint height, jlong streamGeneration) try {
-  if (!bytes || generation <= 0 || timestamp < 0 || width <= 0 || height <= 0 || streamGeneration <= 0) return JNI_FALSE;
+  if (!codecConfiguration || !bytes || generation <= 0 || timestamp < 0 ||
+      width <= 0 || height <= 0 || streamGeneration <= 0) return JNI_FALSE;
   auto receiver = receivers.get(id);
   bool is_lab = false;
   { std::lock_guard<std::mutex> lock(registry_mutex); is_lab = lab_receivers.count(id) != 0; }
   if (!receiver || !is_lab) return JNI_FALSE;
   const jsize n = env->GetArrayLength(bytes);
   if (n < 15 || n > 2 * 1024 * 1024 + 15) return JNI_FALSE;
+  const jsize config_size = env->GetArrayLength(codecConfiguration);
+  if (config_size < 8 || config_size > 64 * 1024) return JNI_FALSE;
+  std::vector<uint8_t> config(static_cast<size_t>(config_size));
+  env->GetByteArrayRegion(codecConfiguration, 0, config_size,
+      reinterpret_cast<jbyte*>(config.data()));
+  if (env->ExceptionCheck()) return JNI_FALSE;
   std::vector<uint8_t> packet(static_cast<size_t>(n));
   env->GetByteArrayRegion(bytes, 0, n, reinterpret_cast<jbyte*>(packet.data()));
   if (env->ExceptionCheck()) return JNI_FALSE;
@@ -351,13 +380,13 @@ Java_org_claritylink_android_NativeBridge_nativeTestProviderIngestAt(JNIEnv* env
   if (!receiver->admitted_stream(type, connection, packet_generation)) return JNI_FALSE;
   auto result = found->second->enqueue({static_cast<uint64_t>(id), packet_generation,
       static_cast<uint64_t>(streamGeneration), type, connection, static_cast<uint64_t>(timestamp),
-      static_cast<uint32_t>(width), static_cast<uint32_t>(height), {0,0,0,1,0x67}, payload});
+      static_cast<uint32_t>(width), static_cast<uint32_t>(height), config, payload});
   if (result == claritylink::AuthorizedMediaProvider::Result::Stale &&
       found->second->bind(type, connection, static_cast<uint64_t>(streamGeneration),
                           static_cast<uint32_t>(width), static_cast<uint32_t>(height)))
     result = found->second->enqueue({static_cast<uint64_t>(id), packet_generation,
         static_cast<uint64_t>(streamGeneration), type, connection, static_cast<uint64_t>(timestamp),
-        static_cast<uint32_t>(width), static_cast<uint32_t>(height), {0,0,0,1,0x67}, std::move(payload)});
+        static_cast<uint32_t>(width), static_cast<uint32_t>(height), config, std::move(payload)});
   if (result != claritylink::AuthorizedMediaProvider::Result::Accepted) {
     char message[96]; std::snprintf(message, sizeof(message), "provider enqueue rejected result=%d",
         static_cast<int>(result));
