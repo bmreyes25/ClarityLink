@@ -1,5 +1,17 @@
 #include <stdint.h>
+#include <stddef.h>
 #include "../../../src/claritylink-jmcs/native/info_augmentation.h"
+
+/* Test-only ARM EABI support for compiler-lowered aggregate clears. The
+ * freestanding Unicorn image intentionally links no Android runtime. */
+__attribute__((optnone, noinline))
+void __aeabi_memclr8(void *destination, size_t length) {
+    volatile unsigned char *bytes = (volatile unsigned char *)destination;
+    while (length != 0) {
+        *bytes++ = 0;
+        --length;
+    }
+}
 
 enum { OBJ_ARRAY = 1, OBJ_DICTIONARY = 2, OBJ_STRING = 3, OBJ_NUMBER = 4 };
 typedef struct TestObject TestObject;

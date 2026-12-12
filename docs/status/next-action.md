@@ -19,11 +19,13 @@ The API17 workflow pin now schedules a hosted job, and run
 48945557289 completed the authentic API 17 x86 runtime scenario with
 `CL_R12_API17_RUNTIME_PASS`; its bounded artifact is attached to the run.
 The earlier build-tools 35.0.0/36.1.0 mismatch was corrected. Offline CI run
-48945557309 exposed an ARM harness source-list omission (`receiver_display_state.c`);
-the source list is corrected and the full local regression suite now passes
-with the configured NDK. Publish this correction and verify the hosted rerun.
-CodeQL run 48945557291 passed. The earlier stale CL-R0 hashes for README and
-current status were refreshed. The older selected-action policy mismatch is a
+48945557309 exposed an ARM harness source-list omission (`receiver_display_state.c`).
+After that correction, 48946990927 found NDK 27 emits a freestanding
+`__aeabi_memclr8` dependency; the test harness now includes a minimal helper
+following the existing SETUP harness pattern. Focused NDK r23c execution passes.
+Publish the helper and verify another hosted Offline CI run.
+CodeQL runs 48945557291 and 48946990911 passed. The earlier stale CL-R0 hashes
+for README and current status were refreshed. The older selected-action policy mismatch is a
 candidate explanation, not a proven cause, for zero-job R12 runs. The
 protected-baseline public-safety workflow's repeated zero-job failures remain
 unexplained. The API17 runtime scenario is already verified; the remaining hosted check is the corrected Offline CI regression job.
