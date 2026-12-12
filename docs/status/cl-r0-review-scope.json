@@ -84,7 +84,7 @@
       },
       {
         "path": "docs/status/current.md",
-        "sha256": "427315ff3578baa930b20c6a0aa8e9f0d8b9a7ce26c407aa09af9700457168c0"
+        "sha256": "50b9ce4b40439b837fe343be85db698f2b133998ad8b1eef5f58381e1e7c32a5"
       },
       {
         "path": "docs/status/milestones.json",
@@ -487,5 +487,6 @@
   "campaign60_checkpoint_integrity_note": "CL-T111-DECISIVE-INTEGRATION-60 (2026-12-11): refreshed exact-content hashes for current status, active blockers, and dependency map after recording the authorized source-level JMCS integration direction and bounded API17 ARMv7 process result. Integrity only; historical review ranges, review_status, and approval_claimed remain unchanged.",
   "cl_t111_upstream_implementation_64_integrity_note": "CL-T111-UPSTREAM-IMPLEMENTATION-64 follow-up (2026-12-12): refreshed the exact-content hash for docs/status/current.md after recording successful hosted Offline CI, CodeQL, and API17 runtime recovery on commit 9a2d240 plus the remaining public-safety workflow startup blocker. Integrity refresh only; historical CL-R0 review ranges, review_status, and approval_claimed are unchanged.",
   "cl_t111_upstream_build_65_integrity_note": "Campaign 65 Step 1 (2026-12-12): refreshed only the current-content SHA-256 for docs/status/current.md after its bounded receiver input status update. This is an integrity refresh, does not change historical scope hashes, review status, reviewer identity, or approval_claimed, and extends no review.",
-  "workflow_review_note": " CL-T111-MIB2-COMPARATIVE-ENGINEERING-66 (2026-12-12): refreshed the README.md exact-content digest after linking the published comparative engineering result. Integrity refresh only; no historical CL-R0 review or approval claim is extended. CL-T111-NATIVE-PRODUCER-RUNTIME-67 (2026-12-12): refreshed exact-content hashes for README.md and docs/status/current.md after recording the compiled API17 ARM producer runtime. Integrity refresh only; it does not extend historical CL-R0 review or claim independent approval."
+  "workflow_review_note": " CL-T111-MIB2-COMPARATIVE-ENGINEERING-66 (2026-12-12): refreshed the README.md exact-content digest after linking the published comparative engineering result. Integrity refresh only; no historical CL-R0 review or approval claim is extended. CL-T111-NATIVE-PRODUCER-RUNTIME-67 (2026-12-12): refreshed exact-content hashes for README.md and docs/status/current.md after recording the compiled API17 ARM producer runtime. Integrity refresh only; it does not extend historical CL-R0 review or claim independent approval.",
+  "campaign68_integrity_note": "Campaign 68 publication follow-up (2026-12-12): refreshed only the exact-content SHA-256 for docs/status/current.md and indexed the new report after hosted repository health detected both omissions. Historical CL-R0 review ranges, review_status, and approval_claimed remain unchanged."
 }

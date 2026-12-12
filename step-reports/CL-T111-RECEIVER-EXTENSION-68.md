@@ -55,3 +55,11 @@ runtime evidence only. This campaign did not compile or execute new code and
 did not establish JMCS integration, genuine iPhone acceptance, or physical
 display output. Accepted numerical version remains **0.0.1.16**; Step 2
 production acceptance and Steps 3–4 remain open.
+
+## Publication verification
+
+The first exact-head Offline CI run found two repository-health omissions in
+this documentation change: the mutable current-status SHA-256 had not been
+refreshed, and the new report had not yet been added to `step-reports/README.md`.
+Both are being corrected without changing historical CL-R0 review scope. This
+campaign does not claim CI success until the corrected exact head completes.
