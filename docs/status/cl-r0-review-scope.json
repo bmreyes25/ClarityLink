@@ -20,7 +20,7 @@
       },
       {
         "path": "README.md",
-        "sha256": "45c88179c1853af148820019f8b8fa62fd3aa54202e37c8089a1cbd4eb102529"
+        "sha256": "4a004fbf91bd2d96853ebebbd916b3e0ed28823de8f1e8e65291a13463118b28"
       },
       {
         "path": "android/cl-imp-03-app/java/org/claritylink/android/ClarityLinkDisplayActivity.java",
@@ -486,5 +486,6 @@
   "cl_t111_jmcs_advertise_54_02_integrity_note": "Refreshed the mutable status digest for the receiver-built server-info and stock HTTP control experiments and the sequential Campaign 54 work order. Historical review records are unchanged.",
   "campaign60_checkpoint_integrity_note": "CL-T111-DECISIVE-INTEGRATION-60 (2026-12-11): refreshed exact-content hashes for current status, active blockers, and dependency map after recording the authorized source-level JMCS integration direction and bounded API17 ARMv7 process result. Integrity only; historical review ranges, review_status, and approval_claimed remain unchanged.",
   "cl_t111_upstream_implementation_64_integrity_note": "CL-T111-UPSTREAM-IMPLEMENTATION-64 follow-up (2026-12-12): refreshed the exact-content hash for docs/status/current.md after recording successful hosted Offline CI, CodeQL, and API17 runtime recovery on commit 9a2d240 plus the remaining public-safety workflow startup blocker. Integrity refresh only; historical CL-R0 review ranges, review_status, and approval_claimed are unchanged.",
-  "cl_t111_upstream_build_65_integrity_note": "Campaign 65 Step 1 (2026-12-12): refreshed only the current-content SHA-256 for docs/status/current.md after its bounded receiver input status update. This is an integrity refresh, does not change historical scope hashes, review status, reviewer identity, or approval_claimed, and extends no review."
+  "cl_t111_upstream_build_65_integrity_note": "Campaign 65 Step 1 (2026-12-12): refreshed only the current-content SHA-256 for docs/status/current.md after its bounded receiver input status update. This is an integrity refresh, does not change historical scope hashes, review status, reviewer identity, or approval_claimed, and extends no review.",
+  "workflow_review_note": " CL-T111-MIB2-COMPARATIVE-ENGINEERING-66 (2026-12-12): refreshed the README.md exact-content digest after linking the published comparative engineering result. Integrity refresh only; no historical CL-R0 review or approval claim is extended."
 }
