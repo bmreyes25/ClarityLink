@@ -1,8 +1,12 @@
 > **Historical log.** This file accumulates dated records and is kept for provenance. For current status read [docs/status/README.md](docs/status/README.md).
 
+# Campaign 69 active receiver engineering — 2026-12-12
+
+- [Campaign 69 report](step-reports/CL-T111-ACTIVE-RECEIVER-ENGINEERING-69.md) — adds independently authored physical geometry and nested ViewArea/SafeArea to the existing comparative lab descriptor builder; focused host sanitizer and API17 ARMv7 synthetic execution pass. This supersedes Campaign 68's conclusion that no additional descriptor responsibility could be implemented, while leaving JMCS compatibility and production acceptance unresolved.
+
 # Campaign 68 receiver extension feasibility — 2026-12-12
 
-- [Campaign 68 decision](step-reports/CL-T111-RECEIVER-EXTENSION-68.md) — rechecks the Step 2–4 gap against the existing owner, the pinned Audi/Škoda extension model, and the bounded authorized-interface review. No new code is justified without a version-matched JMCS session/descriptor/publication/withdrawal contract; ordinary vehicle diagnostics do not provide that input.
+- [Campaign 68 decision](step-reports/CL-T111-RECEIVER-EXTENSION-68.md) — historical review concluded that no new code was justified without a version-matched JMCS session/descriptor/publication/withdrawal contract. Campaign 69 supersedes its restrictive Step 2 implementation conclusion with a new geometry serializer; the production integration dependency remains.
 
 # Campaign 67 native producer runtime — 2026-12-12
 

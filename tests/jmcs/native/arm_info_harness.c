@@ -33,11 +33,11 @@ struct TestObject {
     int64_t number;
     char string[40];
     uint32_t count;
-    TestObject *keys[4];
-    TestObject *values[4];
+    TestObject *keys[12];
+    TestObject *values[12];
 };
 
-static TestObject pool[256];
+static TestObject pool[1024];
 static uint32_t pool_used;
 static int32_t live_objects;
 static int32_t ownership_errors;
@@ -77,12 +77,12 @@ static void release_object(TestObject *object) {
     object->alive = 0;
     --live_objects;
     if (object->kind == OBJ_DICTIONARY) {
-        for (i = 0; i < object->count && i < 4u; ++i) {
+        for (i = 0; i < object->count && i < 12u; ++i) {
             release_object(object->keys[i]);
             release_object(object->values[i]);
         }
     } else if (object->kind == OBJ_ARRAY) {
-        for (i = 0; i < object->count && i < 4u; ++i)
+        for (i = 0; i < object->count && i < 12u; ++i)
             release_object(object->values[i]);
     }
 }
@@ -90,7 +90,7 @@ static void release_object(TestObject *object) {
 static TestObject *allocate_object(uint32_t kind) {
     TestObject *object;
     ++allocation_number;
-    if (fail_allocation_number == allocation_number || pool_used >= 256u)
+    if (fail_allocation_number == allocation_number || pool_used >= 1024u)
         return 0;
     object = &pool[pool_used++];
     object->kind = kind;
@@ -116,7 +116,7 @@ static void api_dictionary_set(void *opaque, const void *key,
     ++dictionary_set_calls;
     if (dictionary_set_calls == fail_dictionary_set_at) return;
     slot = dictionary->count++;
-    if (slot >= 4u) return;
+    if (slot >= 12u) return;
     dictionary->keys[slot] = (TestObject *)key;
     dictionary->values[slot] = (TestObject *)value;
     retain_object(dictionary->keys[slot]);
@@ -127,7 +127,7 @@ static const void *api_dictionary_get(const void *opaque, const void *key) {
     const TestObject *dictionary = (const TestObject *)opaque;
     uint32_t i;
     if (!dictionary || !dictionary->alive || !key) { ++ownership_errors; return 0; }
-    for (i = 0; i < dictionary->count && i < 4u; ++i) {
+    for (i = 0; i < dictionary->count && i < 12u; ++i) {
         const TestObject *stored_key = dictionary->keys[i];
         if (stored_key->kind == OBJ_STRING && ((const TestObject *)key)->kind == OBJ_STRING) {
             uint32_t j = 0;
@@ -327,10 +327,12 @@ static int32_t run_lab_owner_descriptor(void) {
     CLReceiverDisplayState state = {0};
     CLReceiverDisplayOwnerContext context = {0};
     CLInfoSessionView owner;
-    CLReceiverDisplayGeometry geometry = {100, 60, 800, 480, 0, 0, 800, 480};
+    CLReceiverDisplayGeometry geometry = {100, 60, 800, 480, 80, 40, 640, 400};
     TestObject primary_display, primary_array;
     TestObject primary_uuid_key, primary_uuid;
     TestObject type_key, uuid_key, width_key, height_key;
+    TestObject physical_width_key, physical_height_key, initial_area_key;
+    TestObject view_areas_key, safe_area_key, origin_x_key, origin_y_key;
     TestObject *output, *descriptor, *field;
     TestObject *first_descriptor;
     void *out = 0;
@@ -384,11 +386,22 @@ static int32_t run_lab_owner_descriptor(void) {
     uuid_key = (TestObject){0};
     width_key = (TestObject){0};
     height_key = (TestObject){0};
+    physical_width_key = (TestObject){0};
+    physical_height_key = (TestObject){0};
+    initial_area_key = (TestObject){0};
+    view_areas_key = (TestObject){0};
+    safe_area_key = (TestObject){0};
+    origin_x_key = (TestObject){0};
+    origin_y_key = (TestObject){0};
     {
-        TestObject *keys[] = {&type_key, &uuid_key, &width_key, &height_key};
-        const char *names[] = {"type", "uuid", "widthPixels", "heightPixels"};
+        TestObject *keys[] = {&type_key, &uuid_key, &width_key, &height_key,
+            &physical_width_key, &physical_height_key, &initial_area_key,
+            &view_areas_key, &safe_area_key, &origin_x_key, &origin_y_key};
+        const char *names[] = {"type", "uuid", "widthPixels", "heightPixels",
+            "widthPhysical", "heightPhysical", "initialViewArea", "viewAreas",
+            "safeArea", "originXPixels", "originYPixels"};
         uint32_t i, j;
-        for (i = 0; i < 4; ++i) {
+        for (i = 0; i < 11; ++i) {
             keys[i]->kind = OBJ_STRING;
             keys[i]->refs = 1;
             keys[i]->alive = 1;
@@ -432,7 +445,7 @@ static int32_t run_lab_owner_descriptor(void) {
         return 202;
     descriptor = (TestObject *)state.secondary_descriptor;
     first_descriptor = descriptor;
-    if (!descriptor || descriptor->kind != OBJ_DICTIONARY || descriptor->count != 4u)
+    if (!descriptor || descriptor->kind != OBJ_DICTIONARY || descriptor->count != 8u)
         return 203;
     field = (TestObject *)api_dictionary_get(descriptor, &type_key);
     if (!field || field->kind != OBJ_NUMBER || field->number != 111)
@@ -445,6 +458,37 @@ static int32_t run_lab_owner_descriptor(void) {
     if (!field || field->kind != OBJ_NUMBER || field->number != 800) return 208;
     field = (TestObject *)api_dictionary_get(descriptor, &height_key);
     if (!field || field->kind != OBJ_NUMBER || field->number != 480) return 209;
+    field = (TestObject *)api_dictionary_get(descriptor, &physical_width_key);
+    if (!field || field->kind != OBJ_NUMBER || field->number != 100) return 217;
+    field = (TestObject *)api_dictionary_get(descriptor, &physical_height_key);
+    if (!field || field->kind != OBJ_NUMBER || field->number != 60) return 218;
+    field = (TestObject *)api_dictionary_get(descriptor, &initial_area_key);
+    if (!field || field->kind != OBJ_NUMBER || field->number != 0) return 219;
+    field = (TestObject *)api_dictionary_get(descriptor, &view_areas_key);
+    if (!field || field->kind != OBJ_ARRAY || field->count != 1u) return 220;
+    {
+        TestObject *area = field->values[0];
+        TestObject *safe = (TestObject *)api_dictionary_get(area, &safe_area_key);
+        TestObject *number;
+        if (!area || area->kind != OBJ_DICTIONARY || !safe ||
+            safe->kind != OBJ_DICTIONARY) return 221;
+        number = (TestObject *)api_dictionary_get(area, &origin_x_key);
+        if (!number || number->kind != OBJ_NUMBER || number->number != 0) return 222;
+        number = (TestObject *)api_dictionary_get(area, &origin_y_key);
+        if (!number || number->kind != OBJ_NUMBER || number->number != 0) return 223;
+        number = (TestObject *)api_dictionary_get(area, &width_key);
+        if (!number || number->kind != OBJ_NUMBER || number->number != 800) return 228;
+        number = (TestObject *)api_dictionary_get(area, &height_key);
+        if (!number || number->kind != OBJ_NUMBER || number->number != 480) return 229;
+        number = (TestObject *)api_dictionary_get(safe, &origin_x_key);
+        if (!number || number->kind != OBJ_NUMBER || number->number != 80) return 224;
+        number = (TestObject *)api_dictionary_get(safe, &origin_y_key);
+        if (!number || number->kind != OBJ_NUMBER || number->number != 40) return 225;
+        number = (TestObject *)api_dictionary_get(safe, &width_key);
+        if (!number || number->kind != OBJ_NUMBER || number->number != 640) return 226;
+        number = (TestObject *)api_dictionary_get(safe, &height_key);
+        if (!number || number->kind != OBJ_NUMBER || number->number != 400) return 227;
+    }
     api_release(output);
 
     /* A capability withdrawal must make another advertisement ineligible;

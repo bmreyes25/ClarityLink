@@ -28,14 +28,22 @@ retained below for provenance and is not an active task list.
    verifies primary preservation, capability withdrawal, session replacement
    and cleanup, and removes an unnecessary NEON instruction requirement after
    a real SIGILL exposed the mismatch with the test CPU. This is lab behavior,
-   not Honda production construction or JMCS integration.
+   not Honda production construction or JMCS integration. Campaign 69 adds
+   physical dimensions and a geometry-derived ViewArea/SafeArea to the same
+   builder, revalidating the nested structure and retaining-array ownership.
+   This is newly authored protocol-informed functionality based on pinned
+   comparative receiver evidence and the existing host model; it demonstrates
+   that Honda need not have preexisting Type111 constructor code. It still
+   does not establish Honda wire compatibility or a JMCS call site.
    The previous
    status record already used 0.0.1.15 for a distinct evidence iteration, so
    Campaign 65 maps descriptor factory, initialized integration, and generated
    advertisement to the next available checkpoints 0.0.1.17, .18, and .19.
    Step 1 specifies available/unknown inputs but does not supply production
-   descriptor semantics. No version-matched authorized receiver source/SDK or
-   call-site contract was identified. Production Steps 2–4 remain open and
+   descriptor semantics. Campaign 69 supersedes Campaign 68's conclusion that
+   no further descriptor responsibility was independently implementable. No
+   version-matched authorized receiver source/SDK or call-site contract was
+   identified. Production Steps 2–4 remain open and
    **0.0.1.17 has not been assigned**. The 0.0.1.x gate remains open until an
    authorized initialized receiver generates the advertisement while
    preserving original Type110.
@@ -68,14 +76,13 @@ retained below for provenance and is not an active task list.
    any conflicts with a new reviewed commit. Run exact-head checks on #213 before
    considering its merge. Do not merge #213 into the still-unmerged stack base
    as a substitute for consolidating #210 first.
-   Campaign 68 rechecked the Step 2–4 source and lab evidence against the
-   comparative receiver model and found no further descriptor responsibility
-   independently implementable from current inputs. Production construction
-   and integration remain blocked on an authorized version-matched JMCS
-   contract for initialized session/primary inputs, accepted capability,
-   descriptor schema/construction/validation and geometry, publication, and
-   same-session withdrawal/termination. No ordinary Honda diagnostic would
-   supply that development contract; see the [Campaign 68 decision](../../step-reports/CL-T111-RECEIVER-EXTENSION-68.md).
+   Campaign 69 corrects Campaign 68's overly restrictive conclusion by
+   implementing geometry serialization without assuming Honda has a
+   preexisting Type111 constructor. Production acceptance still requires a
+   legitimate version-matched JMCS boundary for initialized session/primary
+   inputs, accepted capability, publication and same-session withdrawal.
+   Campaign 68 remains the historical record of that integration question;
+   see [Campaign 69](../../step-reports/CL-T111-ACTIVE-RECEIVER-ENGINEERING-69.md).
 4. **Genuine Type111 media delivery — Blocked.**
    The original JMCS same-session admission, authentication, and media contract
    remain unverified (issue

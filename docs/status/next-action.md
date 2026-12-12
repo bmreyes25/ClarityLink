@@ -2,75 +2,37 @@
 
 This is the one authoritative active roadmap. The project goal remains the original Honda JMCS architecture with factory Type110 preserved. No vehicle work is authorized, and `safeForHonda() == false`.
 
-## Active dependency — authorized receiver development interface
+## Active engineering — secondary display geometry and JMCS integration
 
-Campaigns 65–66 retain the single Campaign 64 state owner and add a concrete
-four-field lab descriptor producer, secondary copy and withdrawal path to the
-existing API17 ARMv7 native companion build. The lab path is a project test
-format, not Honda production schema. The remaining production dependency is a
-version-matched authorized receiver interface supplying the initialized
-session's primary descriptor and generation, same-session accepted capability,
-authoritative descriptor schema/constructor and validator, synchronous
-contribution point before response serialization, and withdrawal tied to that
-same session. The owner context preserves existing
-`CLInfoSessionView`/`CLDisplayProfile` layouts. Until such a contract exists,
-production descriptor construction stays disabled and no Honda compatibility
-claim is made.
+Campaign 69 extends the existing owner-context lab builder with physical
+geometry and one ViewArea/SafeArea sourced from validated project geometry.
+The pinned Audi/Škoda implementation and existing ClarityLink host model
+provide a falsifiable structural reference; this is project-authored
+protocol-informed behavior, not an inferred Honda schema. Focused host
+CoreFoundation ASan/UBSan and API17 ARMv7 synthetic-callback checks pass. The
+first target execution exhausted the previous 100,000-instruction test limit;
+the isolated path completed in 145,097, so the harness limit was raised to
+500,000 and rerun successfully. See the [Campaign 69 report](../../step-reports/CL-T111-ACTIVE-RECEIVER-ENGINEERING-69.md).
 
-The full local suite passes **2,930 tests, 29 skipped, 68 subtests**, with
-strict API17 ARM/Unicorn execution. On published commit `9a2d240`, hosted
-[Offline CI 48947907297](https://github.com/bmreyes25/ClarityLink/actions/runs/48947907297),
-[CodeQL 48947907235](https://github.com/bmreyes25/ClarityLink/actions/runs/48947907235),
-and [API17 runtime recovery 48947907226](https://github.com/bmreyes25/ClarityLink/actions/runs/48947907226)
-all passed. The API17 run's bounded evidence receipt is available
-[here](https://github.com/bmreyes25/ClarityLink/actions/runs/48947907226/artifacts/16605359007).
-The runtime test is CL-R12 laboratory evidence only; it says nothing about an
-initialized Honda receiver or vehicle display output. Two previously failing
-Offline CI steps were corrected: the ARM source list now links the receiver
-state source, and the freestanding test harness supplies NDK 27's generated
-`__aeabi_memclr8` helper using the established SETUP-test pattern.
+This implements a concrete part of Step 2 without requiring Honda to have
+prewritten Type111 code. It does not establish production Step 2 acceptance or
+Steps 3–4. The missing Step 3 input is a legitimate initialized-JMCS
+development boundary that hands the companion the live primary/session,
+accepted capability, and lifecycle/publication callbacks. Campaign 54's
+bounded review found no publicly documented authorized API for the examined
+firmware. Audi/Škoda extension architecture informs responsibilities but their
+QNX ABI and hooks do not transfer. A separately initialized companion still
+does not equal JMCS session integration.
 
-A separate protected-baseline public-safety workflow continues to report
-`startup_failure` with zero jobs (latest run
-[47905945906](https://github.com/bmreyes25/ClarityLink/actions/runs/47905945906)).
-Its checkout action is allowed by current policy, and repository-controlled
-causes have not been identified. Repository owner follow-up: inspect organization
-and repository Actions policy plus startup logs for this run. Do not rely on
-those failed checks as a safety approval.
-
-Campaign 67 executed the existing project-owned producer fixture through the
-built ARMv7 companion DSO on the API17 ARM emulator. It passed initialization,
-lab descriptor construction, advertisement, original-primary preservation,
-capability-withdrawal rejection, stale-generation rejection, replacement, and
-cleanup. The first SIGILL exposed an unnecessary NEON build setting; VFPv3-D16
-now matches the tested emulator's CPU and the ELF attributes. See the [runtime
-report](../../step-reports/CL-T111-NATIVE-PRODUCER-RUNTIME-67.md) and [Campaign
-66 comparison](../../step-reports/CL-T111-MIB2-COMPARATIVE-ENGINEERING-66.md).
-Campaign 68 rechecked the existing code and inputs against the Audi/Škoda
-extension architecture. The existing state and advertisement path already
-cover the project-owned responsibilities for primary preservation, secondary
-identity/role, separate geometry, accepted-capability and generation gates,
-validation, withdrawal, and cleanup. No further lab implementation is
-justified from the available inputs. The exact remaining dependency is an
-authorized, version-matched interface for firmware 1.F1A2.45 that supplies the
-initialized JMCS session/generation and primary objects, accepted Type111
-capability, production descriptor constructor/schema/validator and negotiated
-geometry, a pre-serialization contribution point, and same-session withdrawal
-and termination callbacks. The bounded [Campaign 54 review](../../step-reports/cl-54-receiver-compatibility-authority.md)
-found no such public contract; the Audi/Škoda hooks and QNX ABI are not Honda
-authority. A separately initialized companion is not initialized-JMCS
-integration. See [Campaign 68](../../step-reports/CL-T111-RECEIVER-EXTENSION-68.md).
-
-No additional ordinary Honda read-only diagnostic artifact would materially
-change this decision: the missing datum is an authorized development API/source
-contract, not another observation of the shipped binary or display topology.
-Do not repeat the producer runtime, broad artifact inventory, or sessionless
-`/info` experiment. If the version-matched contract becomes available, test a
-minimal adapter through the existing owner with primary-preserving and
-capability-withdrawal negative controls, then compile API17 ARMv7. The latest
-accepted checkpoint remains **0.0.1.16**. Do not mark v0.0.1.x complete until
-an authorized initialized receiver emits its secondary advertisement with
-original Type110 preserved.
+No new Honda diagnostic was warranted: the currently missing item is authority
+to join the live JMCS session and contribute/withdraw before serialization;
+routine display or lifecycle captures cannot establish that development
+interface. Keep the production policy disabled, accepted version at
+**0.0.1.16**, and `safeForHonda() == false`. Next, evaluate only a legitimate
+public or authorized development boundary against the existing owner API, then
+build its smallest adapter if one exists. Step 4 still requires genuine
+initialized receiver output, unchanged Type110, supported withdrawal,
+primary-only restoration, and meaningful negative controls.
 
 # Campaign 65 — receiver-side advertisement engineering
 
@@ -81,20 +43,19 @@ iteration; preserve that history. Continue the sequence as follows:
 | Step | Checkpoint | Current state | Acceptance gate |
 |---|---:|---|---|
 | 1. Authoritative receiver input specification | 0.0.1.16 | Complete as a bounded input inventory; production semantics remain unavailable | Identify every required input and provenance; separate known values from unknown production rules |
-| 2. Secondary descriptor factory | **Open; 0.0.1.17 not assigned** | Concrete lab-only descriptor builder/validator now reuses owner state and advertisement copy; production construction remains disabled | Authorized Honda descriptor schema/role, construction authority, negotiated geometry and validation rules |
+| 2. Secondary descriptor factory | **Open; 0.0.1.17 not assigned** | Concrete lab-only builder now carries physical/logical geometry and a validated ViewArea/SafeArea through the existing owner path; production construction remains disabled | Demonstrate that the independently authored descriptor is compatible in a genuine initialized receiver/iPhone session with accepted geometry and preserved Type110. Honda need not have a preexisting Type111 constructor. |
 | 3. Initialized receiver integration | 0.0.1.18 | Not established | Supported source/SDK call site with live session identity, accepted capabilities, and lifecycle notifications |
 | 4. Receiver-generated secondary advertisement | 0.0.1.19 | Not established | Actual authorized receiver output, unchanged primary, supported withdrawal, restored primary-only output, and negative control |
 
 The single authoritative input specification is the
 [receiver advertisement input specification](../architecture/receiver-advertisement-inputs.md).
-Campaign 66 added project-owned construction for an explicitly lab-only
-four-field descriptor and included the existing state/advertisement code in the
-API17 ARMv7 shared-object build. The latest accepted numerical checkpoint
-remains **0.0.1.16**; lab construction does not satisfy production Step 2.
-Production Steps 2–4 require a legitimate version-matched receiver interface
-with initialized primary/session inputs, same-session accepted capability,
-descriptor construction/schema/validation, and publication/withdrawal call
-points. Keep the lab policy separate and do not fabricate Honda values.
+Campaign 66 added project-owned comparative construction and Campaign 69
+extended it with geometry-derived ViewArea/SafeArea serialization. The latest
+accepted numerical checkpoint remains **0.0.1.16**; lab construction does not
+satisfy production Step 2. Production compatibility must be established from
+the actual JMCS/iPhone session and a legitimate contribution/withdrawal
+boundary. Keep inferred field names and lab policy separate from Honda claims;
+do not require that Honda itself previously implemented Type111 construction.
 
 ## Historical next action — Campaign 58 (superseded)
 

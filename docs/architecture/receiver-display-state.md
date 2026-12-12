@@ -48,6 +48,26 @@ exactly the context's embedded profile before it reads the state pointer; a
 standalone profile cannot trigger a container cast or out-of-bounds read. The
 original `CLInfoSessionView` and `CLDisplayProfile` ABI layouts remain unchanged.
 
+## Protocol-informed lab descriptor
+
+The `CL_INFO_AUGMENT_POLICY_LAB_OWNER_DESCRIPTOR` path is a separately
+authored experiment, not a Honda adapter. It derives physical width/height,
+logical width/height, and a single `viewAreas` entry from the validated
+`CLReceiverDisplayGeometry`: the ViewArea covers the logical frame and its
+nested `safeArea` is exactly the configured presentation rectangle. The
+`initialViewArea` index is zero. Array and dictionary callback tables must be
+verified retaining callbacks; construction reads each inserted value back,
+and the validator checks every geometry value and nested object before the
+existing augmentation path publishes it beside the unchanged primary.
+
+This structure follows the pinned Audi/Škoda comparative secondary-display
+shape and the project's existing host model. It demonstrates that Honda need
+not have preimplemented Type111 descriptor construction for ClarityLink to
+author a protocol-informed candidate. It does **not** establish the precise
+Honda receiver schema, accepted-feature source, legitimate JMCS owner callback,
+serialization point, or supported withdrawal hook. Do not enable this lab
+policy in a production adapter.
+
 This is a project-owned development contract, not an OEM SDK adapter. The
 owner-factory still needs the authorized supplier's descriptor constructor and
 validator. Neither the repository's synthetic profile nor a passing host test

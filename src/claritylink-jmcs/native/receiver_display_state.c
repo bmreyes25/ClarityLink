@@ -17,6 +17,75 @@ static void lab_release_values(const CLCFAPI *api, CLCFTypeRef *keys,
     }
 }
 
+static int lab_expect_number(const CLCFAPI *api, CLCFTypeRef dictionary,
+                             const char *name, int64_t expected) {
+    CLCFTypeRef key = api->string_create_utf8(name);
+    CLCFTypeRef value = key ? api->dictionary_get_value(dictionary, key) : 0;
+    CLCFTypeRef number = api->number_create_i64(expected);
+    int matches = value && number && api->equal(value, number);
+    if (key) api->release(key);
+    if (number) api->release(number);
+    return matches;
+}
+
+static int lab_expect_rect(const CLCFAPI *api, CLCFTypeRef rect,
+                           int32_t x, int32_t y, int32_t width,
+                           int32_t height) {
+    return rect && api->is_dictionary(rect) &&
+           lab_expect_number(api, rect, "originXPixels", x) &&
+           lab_expect_number(api, rect, "originYPixels", y) &&
+           lab_expect_number(api, rect, "widthPixels", width) &&
+           lab_expect_number(api, rect, "heightPixels", height);
+}
+
+static int lab_set_number(const CLCFAPI *api, CLCFMutableDictionaryRef dict,
+                          const char *name, int64_t value) {
+    CLCFTypeRef key = api->string_create_utf8(name);
+    CLCFTypeRef number = api->number_create_i64(value);
+    CLCFTypeRef stored;
+    int matches = 0;
+    if (key && number) {
+        api->dictionary_set_value(dict, key, number);
+        stored = api->dictionary_get_value(dict, key);
+        matches = stored && api->equal(stored, number);
+    }
+    if (key) api->release(key);
+    if (number) api->release(number);
+    return matches;
+}
+
+static int lab_set_object(const CLCFAPI *api, CLCFMutableDictionaryRef dict,
+                          const char *name, CLCFTypeRef object) {
+    CLCFTypeRef key = api->string_create_utf8(name);
+    CLCFTypeRef stored;
+    int matches = 0;
+    if (key && object) {
+        api->dictionary_set_value(dict, key, object);
+        stored = api->dictionary_get_value(dict, key);
+        /* Callback tables are prevalidated as retaining; identity confirms
+         * the inserted nested object is the one returned by this adapter. */
+        matches = stored == object;
+    }
+    if (key) api->release(key);
+    return matches;
+}
+
+static CLCFMutableDictionaryRef lab_create_rect(
+    const CLCFAPI *api, const CLDisplayProfile *profile,
+    int32_t x, int32_t y, int32_t width, int32_t height) {
+    CLCFMutableDictionaryRef rect = api->dictionary_create_mutable(
+        4, profile->dictionary_key_callbacks,
+        profile->dictionary_value_callbacks);
+    if (!rect || !lab_set_number(api, rect, "originXPixels", x) ||
+        !lab_set_number(api, rect, "originYPixels", y) ||
+        !lab_set_number(api, rect, "widthPixels", width) ||
+        !lab_set_number(api, rect, "heightPixels", height)) {
+        if (rect) api->release(rect);
+        return 0;
+    }
+    return rect;
+}
+
 static int lab_api_is_complete(const CLCFAPI *api,
                                const CLReceiverDisplayState *state) {
     const CLDisplayProfile *profile = state ? state->profile : 0;
@@ -24,18 +93,21 @@ static int lab_api_is_complete(const CLCFAPI *api,
            api->dictionary_set_value && api->dictionary_get_value &&
            api->is_array && api->is_dictionary && api->uuid_equal &&
            api->array_get_count && api->array_get_value_at_index &&
+           api->array_create_mutable && api->array_append_value &&
            api->string_create_utf8 && api->number_create_i64 && api->equal &&
            api->is_type111 && api->dictionary_callbacks_are_verified_retaining &&
+           api->array_callbacks_are_verified_retaining &&
            api->release && profile->dictionary_key_callbacks &&
            profile->dictionary_value_callbacks &&
            api->dictionary_callbacks_are_verified_retaining(
                profile->dictionary_key_callbacks,
-               profile->dictionary_value_callbacks);
+               profile->dictionary_value_callbacks) &&
+           profile->array_callbacks &&
+           api->array_callbacks_are_verified_retaining(profile->array_callbacks);
 }
 
-/* This four-field profile is a comparative lab schema. It is not the Honda
- * receiver's descriptor contract; the prefix is intentionally kept out of the
- * policy name and docs must preserve this boundary. */
+/* This protocol-informed lab profile carries pixel and presentation geometry.
+ * Its field names/shape are comparative evidence, not a Honda contract. */
 static CLReceiverDisplayResult lab_validate_descriptor(
     const CLReceiverDisplayState *state, const CLCFAPI *api,
     const CLInfoSessionView *owner, uint64_t generation,
@@ -44,6 +116,7 @@ static CLReceiverDisplayResult lab_validate_descriptor(
         "type", "uuid", "widthPixels", "heightPixels"
     };
     CLCFTypeRef keys[4] = {0}, expected[4] = {0};
+    CLCFTypeRef areas_key = 0, areas = 0, area = 0, safe_area = 0;
     CLCFIndex count, i;
     CLReceiverDisplayResult result = CL_RECEIVER_DISPLAY_INVALID_ARGUMENT;
 
@@ -98,10 +171,37 @@ static CLReceiverDisplayResult lab_validate_descriptor(
         CLCFTypeRef value = api->dictionary_get_value(descriptor, keys[i]);
         if (!value || !api->equal(value, expected[i])) goto done;
     }
+    if (!lab_expect_number(api, descriptor, "widthPhysical",
+            state->secondary_geometry.physical_width_mm) ||
+        !lab_expect_number(api, descriptor, "heightPhysical",
+            state->secondary_geometry.physical_height_mm) ||
+        !lab_expect_number(api, descriptor, "initialViewArea", 0))
+        goto done;
+    areas_key = api->string_create_utf8("viewAreas");
+    areas = areas_key ? api->dictionary_get_value(descriptor, areas_key) : 0;
+    if (!areas || !api->is_array(areas) || api->array_get_count(areas) != 1)
+        goto done;
+    area = api->array_get_value_at_index(areas, 0);
+    if (!lab_expect_rect(api, area, 0, 0,
+            state->secondary_geometry.logical_width_px,
+            state->secondary_geometry.logical_height_px))
+        goto done;
+    {
+        CLCFTypeRef safe_key = api->string_create_utf8("safeArea");
+        safe_area = safe_key ? api->dictionary_get_value(area, safe_key) : 0;
+        if (safe_key) api->release(safe_key);
+    }
+    if (!lab_expect_rect(api, safe_area,
+            state->secondary_geometry.presentation_x_px,
+            state->secondary_geometry.presentation_y_px,
+            state->secondary_geometry.presentation_width_px,
+            state->secondary_geometry.presentation_height_px))
+        goto done;
     result = CL_RECEIVER_DISPLAY_OK;
 
 done:
     lab_release_values(api, keys, expected, 4);
+    if (areas_key) api->release(areas_key);
     return result;
 }
 
@@ -109,12 +209,9 @@ static CLReceiverDisplayResult lab_create_descriptor(
     CLReceiverDisplayState *state, const CLCFAPI *api,
     const CLInfoSessionView *owner, uint64_t generation,
     CLCFTypeRef primary_displays, CLCFTypeRef *out_descriptor) {
-    static const char *const field_names[] = {
-        "type", "uuid", "widthPixels", "heightPixels"
-    };
-    CLCFTypeRef keys[4] = {0}, values[4] = {0};
-    CLCFMutableDictionaryRef descriptor = 0;
-    size_t i;
+    CLCFTypeRef uuid = 0;
+    CLCFMutableDictionaryRef area = 0, safe_area = 0, descriptor = 0;
+    void *areas = 0;
     CLReceiverDisplayResult result;
 
     if (out_descriptor) *out_descriptor = 0;
@@ -122,35 +219,55 @@ static CLReceiverDisplayResult lab_create_descriptor(
     result = lab_validate_descriptor(state, api, owner, generation,
                                      primary_displays, 0);
     if (result != CL_RECEIVER_DISPLAY_OK) return result;
-    for (i = 0; i < 4; ++i) {
-        keys[i] = api->string_create_utf8(field_names[i]);
-        if (!keys[i]) goto allocation_failed;
-    }
-    values[0] = api->number_create_i64(111);
-    values[1] = api->string_create_utf8(state->profile->uuid);
-    values[2] = api->number_create_i64(state->secondary_geometry.logical_width_px);
-    values[3] = api->number_create_i64(state->secondary_geometry.logical_height_px);
-    if (!values[0] || !values[1] || !values[2] || !values[3])
+    uuid = api->string_create_utf8(state->profile->uuid);
+    safe_area = lab_create_rect(api, state->profile,
+        state->secondary_geometry.presentation_x_px,
+        state->secondary_geometry.presentation_y_px,
+        state->secondary_geometry.presentation_width_px,
+        state->secondary_geometry.presentation_height_px);
+    area = lab_create_rect(api, state->profile, 0, 0,
+        state->secondary_geometry.logical_width_px,
+        state->secondary_geometry.logical_height_px);
+    areas = api->array_create_mutable(1, state->profile->array_callbacks);
+    if (!uuid || !safe_area || !area || !areas) goto allocation_failed;
+    if (!lab_set_object(api, area, "safeArea", safe_area) ||
+        !api->array_append_value(areas, area) ||
+        api->array_get_count(areas) != 1 ||
+        api->array_get_value_at_index(areas, 0) != area)
         goto allocation_failed;
     descriptor = api->dictionary_create_mutable(
-        4, state->profile->dictionary_key_callbacks,
+        8, state->profile->dictionary_key_callbacks,
         state->profile->dictionary_value_callbacks);
     if (!descriptor) goto allocation_failed;
-    for (i = 0; i < 4; ++i) {
-        api->dictionary_set_value(descriptor, keys[i], values[i]);
-        if (!api->equal(api->dictionary_get_value(descriptor, keys[i]), values[i])) {
-            result = CL_RECEIVER_DISPLAY_INVALID_ARGUMENT;
-            goto fail;
-        }
+    if (!lab_set_number(api, descriptor, "type", 111) ||
+        !lab_set_object(api, descriptor, "uuid", uuid) ||
+        !lab_set_number(api, descriptor, "widthPixels",
+            state->secondary_geometry.logical_width_px) ||
+        !lab_set_number(api, descriptor, "heightPixels",
+            state->secondary_geometry.logical_height_px) ||
+        !lab_set_number(api, descriptor, "widthPhysical",
+            state->secondary_geometry.physical_width_mm) ||
+        !lab_set_number(api, descriptor, "heightPhysical",
+            state->secondary_geometry.physical_height_mm) ||
+        !lab_set_number(api, descriptor, "initialViewArea", 0) ||
+        !lab_set_object(api, descriptor, "viewAreas", areas)) {
+        result = CL_RECEIVER_DISPLAY_INVALID_ARGUMENT;
+        goto fail;
     }
-    lab_release_values(api, keys, values, 4);
+    api->release(uuid);
+    api->release(safe_area);
+    api->release(area);
+    api->release(areas);
     *out_descriptor = descriptor;
     return CL_RECEIVER_DISPLAY_OK;
 
 allocation_failed:
     result = CL_RECEIVER_DISPLAY_INVALID_ARGUMENT;
 fail:
-    lab_release_values(api, keys, values, 4);
+    if (uuid) api->release(uuid);
+    if (safe_area) api->release(safe_area);
+    if (area) api->release(area);
+    if (areas) api->release(areas);
     if (descriptor) api->release(descriptor);
     return result;
 }

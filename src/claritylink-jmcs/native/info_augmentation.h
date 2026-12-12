@@ -56,9 +56,9 @@ typedef enum CLInfoAugmentPolicy {
     /* Enables only the explicit receiver-owner factory interface. It does not
      * assert that a Honda production descriptor schema or callback exists. */
     CL_INFO_AUGMENT_POLICY_OWNER_DESCRIPTOR_FACTORY = 2,
-    /* Concrete project-owned comparative lab descriptor. It uses only
-     * type=111, uuid, widthPixels and heightPixels. This schema is not
-     * verified for Honda and must never be selected by a production adapter. */
+    /* Concrete project-owned protocol-informed lab descriptor. It includes
+     * pixel/physical geometry and ViewArea/SafeArea. This comparative shape
+     * is not verified for Honda and is never a production adapter. */
     CL_INFO_AUGMENT_POLICY_LAB_OWNER_DESCRIPTOR = 3
 } CLInfoAugmentPolicy;
 
@@ -176,8 +176,8 @@ struct CLReceiverDisplayOwnerContext;
  * boundary only; the supplier schema and production authority remain external.
  * With CL_INFO_AUGMENT_POLICY_LAB_OWNER_DESCRIPTOR, both callbacks may instead
  * be NULL to select the concrete comparative lab builder in
- * receiver_display_state.c. That four-field object is laboratory behavior, not
- * a Honda production descriptor. */
+ * receiver_display_state.c. That geometry-bearing comparative object is
+ * laboratory behavior, not a Honda production descriptor. */
 typedef CLInfoAugmentResult (*CLInfoOwnedDescriptorFactory)(
     const CLInfoSessionView *owner, uint64_t generation,
     CLCFTypeRef primary_displays, CLCFTypeRef *out_owned_descriptor);

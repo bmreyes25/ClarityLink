@@ -20,7 +20,7 @@
       },
       {
         "path": "README.md",
-        "sha256": "e1c61860026fdc9d9e3ef32bf795220e051bb69da32ad5d4c2c54118e953b406"
+        "sha256": "f88bfdac8a70fb9e58290e0b207d5a9d2b4b1ed05fae94bd7b126b319333ab89"
       },
       {
         "path": "android/cl-imp-03-app/java/org/claritylink/android/ClarityLinkDisplayActivity.java",
@@ -84,7 +84,7 @@
       },
       {
         "path": "docs/status/current.md",
-        "sha256": "50b9ce4b40439b837fe343be85db698f2b133998ad8b1eef5f58381e1e7c32a5"
+        "sha256": "9e557b7635e272861c4f9a9f053ebbacd8bf98bbe0cab86b9ab900d46e1ed814"
       },
       {
         "path": "docs/status/milestones.json",
@@ -220,6 +220,36 @@
         "command": "PYTHON=... tools/run_tests.sh",
         "name": "full offline suite",
         "result": "INCOMPLETE: earlier failures were observed; process terminated with Unicorn illegal instruction in tests/honda/test_thumb_call.py; no complete suite result"
+      },
+      {
+        "command": "ANDROID_NDK_HOME=... CL_NATIVE_REQUIRE_TARGET=1 .venv/bin/python -m pytest -q tests/jmcs/native/test_info_augmentation.py tests/jmcs/native/test_info_augmentation_arm.py",
+        "name": "Campaign 69 focused native tests",
+        "result": "PASS: 4 passed; host CoreFoundation ASan/UBSan and strict API17 ARMv7 Unicorn execution"
+      },
+      {
+        "command": "CLARITYLINK_STUDIO_ALIAS=... ANDROID_NDK_HOME=... .venv/bin/python -m pytest -q tests/jmcs/native/test_jmcs_extension_proof.py::test_api17_armv7_extension_elf_and_export_contract",
+        "name": "API17 ARMv7 companion DSO contract",
+        "result": "PASS: 1 passed"
+      },
+      {
+        "command": "emulator -avd CL-JMCS-MOD34-API17-ARMv7 -read-only -no-window -no-audio -no-boot-anim -no-snapshot-load -port 5554",
+        "name": "Campaign 69 API17 ARM AVD runtime attempt",
+        "result": "BLOCKED before guest boot: installed Emulator 37.2.12 reports ARM CPU architecture unsupported by QEMU2; classic engine deprecated"
+      },
+      {
+        "command": "ANDROID_NDK_HOME=... CL_NATIVE_REQUIRE_TARGET=1 CLARITYLINK_STUDIO_ALIAS=... .venv/bin/python -m pytest -q tests/jmcs/native",
+        "name": "JMCS native regression directory",
+        "result": "PASS: 14 passed, 2 skipped (API17 preload and target runtime require explicitly available emulators)"
+      },
+      {
+        "command": "python3 tools/check_source_discovery.py",
+        "name": "source discovery",
+        "result": "PASS: IGNORED_SOURCE_COUNT 0"
+      },
+      {
+        "command": "python3 tools/check_repo_health.py",
+        "name": "repository health (working tree snapshot)",
+        "result": "PASS: index snapshot; 14 tracked unstaged candidate files and the untracked Campaign 69 report were outside this pre-staging snapshot, so the publisher will rerun this check after staging."
       }
     ],
     "status": "LOCAL_FOCUSED_PASS"

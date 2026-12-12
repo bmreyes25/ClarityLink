@@ -64,34 +64,39 @@ diagnostic captures remain on the USB archive.
 ## First-principles decision
 
 The existing architecture does not need another primary descriptor owner,
-session manager, descriptor representation, or lifecycle component. It already
-models ownership and validation once and keeps primary references borrowed. The
-missing responsibility is external to that model: an authorized Honda/Mitsubishi
-development contract must provide initialized-session inputs, production
-secondary descriptor construction/schema, and supported publication/withdrawal
-call points. Neither static inspection of the preserved receiver nor a generic
-API 17 build can create that authority. Repeating firmware inventories,
-sessionless requests, or comparative receiver traces will not resolve it.
+session manager, or lifecycle component. It already models ownership and
+validation once and keeps primary references borrowed. Independent secondary
+representation can be implemented from comparative protocol evidence, as
+Campaign 69 demonstrates. Production compatibility remains a separate question:
+an authorized JMCS integration boundary must provide initialized-session
+inputs, legitimate capability state, publication, and withdrawal points, and
+the resulting representation must be accepted by the actual receiver/iPhone
+session. Honda need not have authored Type111 construction beforehand. Static
+inspection of the preserved receiver, a generic API 17 build, or repeated
+sessionless requests cannot establish that legitimate session connection.
 
 ## Step 2 production factory feasibility and lab implementation
 
 Honda-specific descriptor construction remains impossible to claim from the
-available inputs. The current `cl_info_create_type111_candidate()` remains
-synthetic-only and creates only `type=111` plus a caller-supplied UUID. The
-owner-factory policy still requires an owner-supplied constructor and validator
-for production. The reviewed Honda field insertion path selects one primary
-Screen and does not establish a second display schema.
+available inputs. That does not mean Honda must already contain a Type111
+constructor: independently written Type111 behavior is a project goal. Keep
+general secondary-display representation, project-authored functionality, and
+Honda receiver/session compatibility as separate evidence questions. The
+reviewed Honda field insertion path selects one primary Screen and does not
+establish a second-display publication call site or its semantics.
 
 Campaign 66 implemented a separate, explicitly selected
 `CL_INFO_AUGMENT_POLICY_LAB_OWNER_DESCRIPTOR` path inside the existing
-`receiver_display_state` owner. It creates and revalidates a four-field
-comparative lab object (`type`, `uuid`, `widthPixels`, `heightPixels`) using
-project-provided geometry and the existing accepted-capability/generation
-state. `info_augmentation` then copies it after the unchanged primary using its
-existing publication path. The native companion's API17 ARMv7 build now
-includes these existing C entry points. This closes a project-owned laboratory
-construction/build gap; it does not convert those comparative fields into
-Honda production semantics, nor does it establish a JMCS caller.
+`receiver_display_state` owner. Campaign 69 extends that existing builder using
+already validated geometry: physical dimensions, one full logical ViewArea,
+and a nested SafeArea mapped from the presentation rectangle. The shape is
+informed by the pinned comparative iOS/RGI implementation and the existing
+ClarityLink host model; it is not represented as a Honda descriptor contract.
+The builder revalidates every field, including nested geometry and array
+ownership, then uses the existing primary-preserving publication path. This is
+new independently authored protocol-informed lab functionality. It does not
+establish Honda wire compatibility, JMCS session participation, accepted
+capability provenance, or a receiver publication call site.
 
 The missing inputs can legitimately come from one of these authorized sources:
 

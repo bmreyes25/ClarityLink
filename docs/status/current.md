@@ -2,7 +2,53 @@
 
 This is the authoritative current project status. The [master roadmap](../roadmap/claritylink-master-plan.md) holds project milestones; [next action](next-action.md) holds the receiver work order.
 
-## CL-T111-RECEIVER-EXTENSION-68 — Steps 2–4 feasibility
+## CL-T111-ACTIVE-RECEIVER-ENGINEERING-69 — geometry-bearing Type111 candidate
+
+**QUESTION →** Can we implement a general secondary-display geometry
+responsibility with evidence already in the repo and pinned comparative
+sources, without treating an existing Honda Type111 constructor as a
+prerequisite or claiming JMCS compatibility?
+
+**METHOD →** Extend the existing `receiver_display_state` lab builder and
+validator. Use only its already validated physical, logical, and presentation
+geometry to construct a secondary descriptor with physical dimensions, one
+logical ViewArea, and a nested SafeArea. Preserve the existing session,
+capability, generation, primary-ownership, withdrawal, and cleanup boundaries.
+Run focused host CoreFoundation ASan/UBSan checks and strict API17 ARMv7
+compilation plus synthetic callback execution.
+
+**OBSERVATION →** The new builder serializes and revalidates those fields and
+the nested retaining array through the existing advertisement copy path. Host
+and API17/ARM tests pass, including a non-full-frame 80,40,640,400 SafeArea and
+zero fixture ownership errors. The first ARM run exhausted the preexisting
+100,000-instruction budget after the nested callback work increased runtime;
+isolating the lab entry showed successful completion at 145,097 instructions.
+The test budget was raised to 500,000 and the focused suite then passed.
+The entire `tests/jmcs/native` directory also passed (**14 passed, 2 skipped**);
+the skips are environment-gated API17 x86 preload and ARM target runtime runs.
+The updated companion DSO/ELF contract also builds. A fresh API17 ARM AVD
+attempt stopped before guest execution because installed Emulator 37.2.12
+does not support ARM CPU architecture under QEMU2 and reports the classic
+engine deprecated; this campaign has no new DSO runtime result.
+Pinned comparative Audi/Škoda code and the existing host model support this
+representation, but do not establish the Honda production schema or the
+initialized JMCS connection.
+
+**CONCLUSION →** This is new independently authored, protocol-informed
+laboratory functionality within Step 2. It demonstrates that a Honda
+preexisting Type111 constructor is not required to develop the candidate
+functionality. It does not satisfy production Step 2 or Steps 3–4. Accepted
+version remains **0.0.1.16**; `safeForHonda() == false`. See the [Campaign 69
+report](../../step-reports/CL-T111-ACTIVE-RECEIVER-ENGINEERING-69.md).
+
+**NEXT ACTION →** Reuse this geometry construction in the future only behind
+an authorized JMCS owner/publication boundary. The remaining Step 2 production
+work is Honda compatibility and acceptance; Step 3 still lacks a demonstrated
+legitimate initialized-session integration point, and Step 4 requires genuine
+receiver output plus positive and negative acceptance evidence. No vehicle or
+installed receiver was accessed or modified.
+
+## CL-T111-RECEIVER-EXTENSION-68 — superseded feasibility decision
 
 **QUESTION →** Does the completed lab producer leave a concrete Step 2
 responsibility that can be implemented from legitimate inputs, or an

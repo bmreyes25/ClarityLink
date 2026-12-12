@@ -130,7 +130,9 @@ def test_api17_thumb_candidate_builder_executes_with_synthetic_cf(tmp_path):
     machine.reg_write(UC_ARM_REG_LR, SENTINEL | 1)
     machine.reg_write(UC_ARM_REG_PC, entry | 1)
     try:
-        machine.emu_start(entry | 1, SENTINEL, timeout=1_000_000, count=100_000)
+        # Nested ViewArea/SafeArea validation performs additional callback
+        # crossings in this bounded synthetic harness.
+        machine.emu_start(entry | 1, SENTINEL, timeout=1_000_000, count=500_000)
     except Exception as exc:
         pytest.fail(f"ARM helper failed at PC trace {trace[-8:]!r}: {exc}")
     result_code = machine.reg_read(UC_ARM_REG_R0)

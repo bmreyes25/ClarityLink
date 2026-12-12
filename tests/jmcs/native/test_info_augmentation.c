@@ -532,7 +532,7 @@ static void test_lab_owner_descriptor(CFArrayRef primary,
         CL_RECEIVER_DISPLAY_INVALID_GEOMETRY);
     assert(!state.geometry_initialized);
     assert(cl_receiver_display_set_geometry(&state, generation,
-        &(CLReceiverDisplayGeometry){100, 60, 800, 480, 0, 0, 800, 480}) ==
+        &(CLReceiverDisplayGeometry){100, 60, 800, 480, 80, 40, 640, 400}) ==
         CL_RECEIVER_DISPLAY_OK);
     assert(cl_receiver_display_set_capabilities(&state, generation,
         CL_RECEIVER_CAP_ALT_SCREEN, CL_RECEIVER_CAP_ALT_SCREEN) ==
@@ -560,6 +560,34 @@ static void test_lab_owner_descriptor(CFArrayRef primary,
             kCFNumberSInt64Type, &width) && width == 800);
         assert(CFNumberGetValue(CFDictionaryGetValue(secondary, CFSTR("heightPixels")),
             kCFNumberSInt64Type, &height) && height == 480);
+        assert(CFNumberGetValue(CFDictionaryGetValue(secondary, CFSTR("widthPhysical")),
+            kCFNumberSInt64Type, &width) && width == 100);
+        assert(CFNumberGetValue(CFDictionaryGetValue(secondary, CFSTR("heightPhysical")),
+            kCFNumberSInt64Type, &height) && height == 60);
+        assert(CFNumberGetValue(CFDictionaryGetValue(secondary, CFSTR("initialViewArea")),
+            kCFNumberSInt64Type, &width) && width == 0);
+        {
+            CFArrayRef areas = (CFArrayRef)CFDictionaryGetValue(secondary,
+                CFSTR("viewAreas"));
+            CFDictionaryRef area, safe_area;
+            assert(areas && CFArrayGetCount(areas) == 1);
+            area = (CFDictionaryRef)CFArrayGetValueAtIndex(areas, 0);
+            safe_area = (CFDictionaryRef)CFDictionaryGetValue(area,
+                CFSTR("safeArea"));
+            assert(area && safe_area);
+            assert(CFNumberGetValue(CFDictionaryGetValue(area,
+                CFSTR("originXPixels")), kCFNumberSInt64Type, &width) && width == 0);
+            assert(CFNumberGetValue(CFDictionaryGetValue(area,
+                CFSTR("originYPixels")), kCFNumberSInt64Type, &height) && height == 0);
+            assert(CFNumberGetValue(CFDictionaryGetValue(safe_area,
+                CFSTR("originXPixels")), kCFNumberSInt64Type, &width) && width == 80);
+            assert(CFNumberGetValue(CFDictionaryGetValue(safe_area,
+                CFSTR("originYPixels")), kCFNumberSInt64Type, &height) && height == 40);
+            assert(CFNumberGetValue(CFDictionaryGetValue(safe_area,
+                CFSTR("widthPixels")), kCFNumberSInt64Type, &width) && width == 640);
+            assert(CFNumberGetValue(CFDictionaryGetValue(safe_area,
+                CFSTR("heightPixels")), kCFNumberSInt64Type, &height) && height == 400);
+        }
         assert(CFEqual(CFDictionaryGetValue(secondary, CFSTR("uuid")),
             CFSTR("abcdefab-cdef-4abc-8def-abcdefabcdef")));
     }
