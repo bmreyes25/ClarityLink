@@ -504,6 +504,129 @@ static void test_owner_descriptor(CFArrayRef primary,
         CL_RECEIVER_DISPLAY_OK);
 }
 
+static void test_lab_owner_descriptor(CFArrayRef primary,
+                                      CFDictionaryRef duplicate_descriptor,
+                                      const CLDisplayProfile *accepted) {
+    const uint64_t generation = ((uint64_t)1 << 32) + 65;
+    CLReceiverDisplayState state = {0};
+    CLReceiverDisplayOwnerContext context = {0};
+    CLInfoSessionView owner = {generation, primary, &context.profile};
+    CLCFTypeRef primary_descriptor = CFArrayGetValueAtIndex(primary, 0);
+    void *out = NULL;
+    CFArrayRef augmented;
+    CFDictionaryRef secondary;
+    int created_before, released_before;
+
+    context.profile = *accepted;
+    context.profile.augmentation_policy =
+        CL_INFO_AUGMENT_POLICY_LAB_OWNER_DESCRIPTOR;
+    context.state = &state;
+    owner.profile = &context.profile;
+    owner_test_state = &state;
+    owner_test_generation = generation;
+    assert(cl_receiver_display_state_init(&state) == CL_RECEIVER_DISPLAY_OK);
+    assert(cl_receiver_display_begin_session(&state, &api, generation, primary,
+        primary_descriptor, &context.profile) == CL_RECEIVER_DISPLAY_OK);
+    assert(cl_receiver_display_set_geometry(&state, generation,
+        &(CLReceiverDisplayGeometry){100, 60, 800, 480, 799, 0, 2, 480}) ==
+        CL_RECEIVER_DISPLAY_INVALID_GEOMETRY);
+    assert(!state.geometry_initialized);
+    assert(cl_receiver_display_set_geometry(&state, generation,
+        &(CLReceiverDisplayGeometry){100, 60, 800, 480, 0, 0, 800, 480}) ==
+        CL_RECEIVER_DISPLAY_OK);
+    assert(cl_receiver_display_set_capabilities(&state, generation,
+        CL_RECEIVER_CAP_ALT_SCREEN, CL_RECEIVER_CAP_ALT_SCREEN) ==
+        CL_RECEIVER_DISPLAY_OK);
+
+    created_before = api_created;
+    released_before = api_released;
+    assert(cl_info_copy_session_displays_with_owner_context(
+        &api, &owner, &context, generation, primary, NULL, NULL, &out) ==
+        CL_INFO_AUGMENT_OK && out);
+    augmented = (CFArrayRef)out;
+    assert(CFArrayGetCount(augmented) == CFArrayGetCount(primary) + 1);
+    assert(CFArrayGetValueAtIndex(augmented, 0) == primary_descriptor);
+    assert(state.primary_descriptor == primary_descriptor);
+    assert(state.secondary_descriptor == CFArrayGetValueAtIndex(
+        augmented, CFArrayGetCount(augmented) - 1));
+    secondary = (CFDictionaryRef)state.secondary_descriptor;
+    assert(CFNumberGetValue(CFDictionaryGetValue(secondary, CFSTR("type")),
+        kCFNumberSInt64Type, &(int64_t){0}));
+    {
+        int64_t type = 0, width = 0, height = 0;
+        assert(CFNumberGetValue(CFDictionaryGetValue(secondary, CFSTR("type")),
+            kCFNumberSInt64Type, &type) && type == 111);
+        assert(CFNumberGetValue(CFDictionaryGetValue(secondary, CFSTR("widthPixels")),
+            kCFNumberSInt64Type, &width) && width == 800);
+        assert(CFNumberGetValue(CFDictionaryGetValue(secondary, CFSTR("heightPixels")),
+            kCFNumberSInt64Type, &height) && height == 480);
+        assert(CFEqual(CFDictionaryGetValue(secondary, CFSTR("uuid")),
+            CFSTR("abcdefab-cdef-4abc-8def-abcdefabcdef")));
+    }
+    api.release(out);
+
+    out = NULL;
+    assert(cl_info_copy_session_displays_with_owner_context(
+        &api, &owner, &context, generation, primary, NULL, NULL, &out) ==
+        CL_INFO_AUGMENT_OK && out);
+    assert(CFArrayGetCount(out) == CFArrayGetCount(primary) + 1);
+    assert(state.lifecycle == CL_RECEIVER_DISPLAY_SECONDARY_REGISTERED);
+    api.release(out);
+    assert(api_created - created_before == api_released - released_before + 1);
+
+    assert(cl_receiver_display_withdraw_secondary(&state, &api, generation) ==
+        CL_RECEIVER_DISPLAY_OK);
+    assert(!state.secondary_descriptor &&
+           state.lifecycle == CL_RECEIVER_DISPLAY_CAPABILITIES_READY &&
+           state.primary_descriptor == primary_descriptor);
+    assert(cl_receiver_display_set_capabilities(&state, generation,
+        CL_RECEIVER_CAP_ALT_SCREEN, 0) == CL_RECEIVER_DISPLAY_OK);
+    out = (void *)primary;
+    assert(cl_info_copy_session_displays_with_owner_context(
+        &api, &owner, &context, generation, primary, NULL, NULL, &out) ==
+        CL_INFO_AUGMENT_CAPABILITY_NOT_ACCEPTED && !out);
+    assert(!state.secondary_descriptor &&
+           state.primary_descriptor == primary_descriptor);
+    assert(cl_receiver_display_end_session(&state, &api, generation) ==
+        CL_RECEIVER_DISPLAY_OK);
+
+    {
+        CLReceiverDisplayState duplicate_state = {0};
+        CLReceiverDisplayOwnerContext duplicate_context = {0};
+        CFMutableArrayRef duplicate_displays = CFArrayCreateMutable(
+            kCFAllocatorDefault, 0, &kCFTypeArrayCallBacks);
+        const uint64_t duplicate_generation = generation + 1;
+        CLInfoSessionView duplicate_owner;
+        assert(duplicate_displays);
+        CFArrayAppendValue(duplicate_displays, duplicate_descriptor);
+        duplicate_context.profile = context.profile;
+        duplicate_context.state = &duplicate_state;
+        duplicate_owner.generation = duplicate_generation;
+        duplicate_owner.displays = duplicate_displays;
+        duplicate_owner.profile = &duplicate_context.profile;
+        assert(cl_receiver_display_state_init(&duplicate_state) ==
+            CL_RECEIVER_DISPLAY_OK);
+        assert(cl_receiver_display_begin_session(&duplicate_state, &api,
+            duplicate_generation, duplicate_displays, duplicate_descriptor,
+            &duplicate_context.profile) == CL_RECEIVER_DISPLAY_OK);
+        assert(cl_receiver_display_set_geometry(&duplicate_state,
+            duplicate_generation,
+            &(CLReceiverDisplayGeometry){100, 60, 800, 480, 0, 0, 800, 480}) ==
+            CL_RECEIVER_DISPLAY_OK);
+        assert(cl_receiver_display_set_capabilities(&duplicate_state,
+            duplicate_generation, CL_RECEIVER_CAP_ALT_SCREEN,
+            CL_RECEIVER_CAP_ALT_SCREEN) == CL_RECEIVER_DISPLAY_OK);
+        assert(cl_receiver_display_register_secondary(&duplicate_state, &api,
+            &duplicate_owner, duplicate_generation, NULL, NULL) ==
+            CL_RECEIVER_DISPLAY_DUPLICATE);
+        assert(!duplicate_state.secondary_descriptor &&
+            duplicate_state.lifecycle == CL_RECEIVER_DISPLAY_CAPABILITIES_READY);
+        assert(cl_receiver_display_end_session(&duplicate_state, &api,
+            duplicate_generation) == CL_RECEIVER_DISPLAY_OK);
+        CFRelease(duplicate_displays);
+    }
+}
+
 int main(void) {
     const char *candidate_uuid = "abcdefab-cdef-4abc-8def-abcdefabcdef";
     CFMutableDictionaryRef primary = CFDictionaryCreateMutable(
@@ -619,6 +742,7 @@ int main(void) {
     profile.capability_state = CL_INFO_CAPABILITY_ALT_SCREEN_ACCEPTED;
     test_session_handoff(receiver_displays, displays, &profile);
     test_owner_descriptor(receiver_displays, owner_secondary, &profile);
+    test_lab_owner_descriptor(receiver_displays, owner_secondary, &profile);
 
     {
         CFMutableDictionaryRef no_primary = CFDictionaryCreateMutable(

@@ -55,7 +55,11 @@ typedef enum CLInfoAugmentPolicy {
     CL_INFO_AUGMENT_POLICY_SYNTHETIC_TYPE111 = 1,
     /* Enables only the explicit receiver-owner factory interface. It does not
      * assert that a Honda production descriptor schema or callback exists. */
-    CL_INFO_AUGMENT_POLICY_OWNER_DESCRIPTOR_FACTORY = 2
+    CL_INFO_AUGMENT_POLICY_OWNER_DESCRIPTOR_FACTORY = 2,
+    /* Concrete project-owned comparative lab descriptor. It uses only
+     * type=111, uuid, widthPixels and heightPixels. This schema is not
+     * verified for Honda and must never be selected by a production adapter. */
+    CL_INFO_AUGMENT_POLICY_LAB_OWNER_DESCRIPTOR = 3
 } CLInfoAugmentPolicy;
 
 typedef enum CLInfoCapabilityState {
@@ -87,6 +91,24 @@ typedef struct CLDisplayProfile {
      * altScreen state. This is a testable input contract, not session proof. */
     CLInfoCapabilityState capability_state;
 } CLDisplayProfile;
+
+static inline int cl_info_uuid_is_canonical(const char *value) {
+    size_t i;
+    if (!value) return 0;
+    for (i = 0; i < 36; ++i) {
+        const char c = value[i];
+        if (!c) return 0;
+        if (i == 8 || i == 13 || i == 18 || i == 23) {
+            if (c != '-') return 0;
+        } else if (!((c >= '0' && c <= '9') ||
+                     (c >= 'a' && c <= 'f'))) {
+            return 0;
+        }
+    }
+    return value[36] == '\0' && value[14] >= '1' && value[14] <= '8' &&
+           (value[19] == '8' || value[19] == '9' ||
+            value[19] == 'a' || value[19] == 'b');
+}
 
 #define CL_INFO_MAX_EXISTING_DISPLAYS 8L
 
@@ -151,7 +173,11 @@ struct CLReceiverDisplayOwnerContext;
  * with a NULL descriptor as an eligibility check, then with the produced
  * descriptor to verify role, distinct identity/geometry, live configuration
  * and session generation. The explicit owner-factory policy enables this
- * boundary only; the supplier schema and production authority remain external. */
+ * boundary only; the supplier schema and production authority remain external.
+ * With CL_INFO_AUGMENT_POLICY_LAB_OWNER_DESCRIPTOR, both callbacks may instead
+ * be NULL to select the concrete comparative lab builder in
+ * receiver_display_state.c. That four-field object is laboratory behavior, not
+ * a Honda production descriptor. */
 typedef CLInfoAugmentResult (*CLInfoOwnedDescriptorFactory)(
     const CLInfoSessionView *owner, uint64_t generation,
     CLCFTypeRef primary_displays, CLCFTypeRef *out_owned_descriptor);

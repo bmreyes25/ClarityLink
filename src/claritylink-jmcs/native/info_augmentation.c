@@ -1,27 +1,6 @@
 #include "info_augmentation.h"
 #include "receiver_display_state.h"
 
-static int has_uuid_shape(const char *value) {
-    size_t i;
-    if (!value) return 0;
-    for (i = 0; i < 36; ++i)
-        if (value[i] == '\0') return 0;
-    if (value[36] != '\0') return 0;
-    for (i = 0; i < 36; ++i) {
-        const char c = value[i];
-        if (i == 8 || i == 13 || i == 18 || i == 23) {
-            if (c != '-') return 0;
-        } else if (!((c >= '0' && c <= '9') ||
-                     (c >= 'a' && c <= 'f'))) {
-            return 0;
-        }
-    }
-    /* A valid version nibble is already nonzero; nil UUIDs fail this check. */
-    return value[14] >= '1' && value[14] <= '8' &&
-           (value[19] == '8' || value[19] == '9' ||
-            value[19] == 'a' || value[19] == 'b');
-}
-
 static int api_is_complete(const CLCFAPI *api) {
     return api && api->dictionary_create_mutable &&
            api->dictionary_set_value && api->dictionary_get_value &&
@@ -59,8 +38,10 @@ static int owner_session_is_current(const CLReceiverDisplayState *state,
            state->accepted_capabilities & CL_RECEIVER_CAP_ALT_SCREEN &&
            state->primary_owned_by_factory &&
            state->lifecycle != CL_RECEIVER_DISPLAY_TERMINATED &&
-           profile->augmentation_policy ==
-               CL_INFO_AUGMENT_POLICY_OWNER_DESCRIPTOR_FACTORY;
+           (profile->augmentation_policy ==
+                CL_INFO_AUGMENT_POLICY_OWNER_DESCRIPTOR_FACTORY ||
+            profile->augmentation_policy ==
+                CL_INFO_AUGMENT_POLICY_LAB_OWNER_DESCRIPTOR);
 }
 
 static int owner_copy_state_is_current(const CLReceiverDisplayState *state,
@@ -114,7 +95,8 @@ static CLInfoAugmentResult create_candidate(
     count = api->array_get_count(existing_displays);
     if (count < minimum_display_count || count > CL_INFO_MAX_EXISTING_DISPLAYS)
         return CL_INFO_AUGMENT_INVALID_ARGUMENT;
-    if (!has_uuid_shape(profile->uuid)) return CL_INFO_AUGMENT_INVALID_UUID;
+    if (!cl_info_uuid_is_canonical(profile->uuid))
+        return CL_INFO_AUGMENT_INVALID_UUID;
 
     type_key = api->string_create_utf8(type_key_text);
     uuid_key = api->string_create_utf8(uuid_key_text);
@@ -297,20 +279,25 @@ CLInfoAugmentResult cl_info_copy_session_displays_with_owner_context(
     CLInfoAugmentResult result;
     CLReceiverDisplayResult state_result;
     int newly_registered = 0;
+    int lab_factory;
     if (!out_displays) return CL_INFO_AUGMENT_INVALID_ARGUMENT;
     *out_displays = 0;
-    if (!owner || !owner_context || !owner_context->state || !request_displays || !create_owner_descriptor ||
-        !validate_owner_descriptor)
+    if (!owner || !owner_context || !owner_context->state || !request_displays)
         return CL_INFO_AUGMENT_INVALID_ARGUMENT;
     if (!generation || owner->generation != generation ||
         owner->displays != request_displays)
         return CL_INFO_AUGMENT_STALE_SESSION;
     profile = owner->profile;
     if (!profile) return CL_INFO_AUGMENT_INVALID_ARGUMENT;
+    lab_factory = profile->augmentation_policy ==
+        CL_INFO_AUGMENT_POLICY_LAB_OWNER_DESCRIPTOR;
     if (profile->augmentation_policy == CL_INFO_AUGMENT_POLICY_DISABLED)
         return CL_INFO_AUGMENT_DISABLED;
-    if (profile->augmentation_policy !=
+    if (!lab_factory && profile->augmentation_policy !=
         CL_INFO_AUGMENT_POLICY_OWNER_DESCRIPTOR_FACTORY)
+        return CL_INFO_AUGMENT_INVALID_ARGUMENT;
+    if ((lab_factory && (create_owner_descriptor || validate_owner_descriptor)) ||
+        (!lab_factory && (!create_owner_descriptor || !validate_owner_descriptor)))
         return CL_INFO_AUGMENT_INVALID_ARGUMENT;
     state = owner_context->state;
     if (profile != &owner_context->profile) return CL_INFO_AUGMENT_INVALID_ARGUMENT;
@@ -366,8 +353,22 @@ CLInfoAugmentResult cl_info_copy_session_displays_with_owner_context(
         return CL_INFO_AUGMENT_STALE_SESSION;
     descriptor = state->secondary_descriptor;
     if (!newly_registered) {
-        result = validate_owner_descriptor(owner, generation, request_displays,
-                                           descriptor);
+        if (lab_factory) {
+            state_result = cl_receiver_display_register_secondary(
+                state, api, owner, generation, 0, 0);
+            result = state_result == CL_RECEIVER_DISPLAY_OK
+                ? CL_INFO_AUGMENT_OK
+                : state_result == CL_RECEIVER_DISPLAY_STALE_GENERATION
+                    ? CL_INFO_AUGMENT_STALE_SESSION
+                    : state_result == CL_RECEIVER_DISPLAY_NOT_ACCEPTED
+                        ? CL_INFO_AUGMENT_CAPABILITY_NOT_ACCEPTED
+                        : state_result == CL_RECEIVER_DISPLAY_DUPLICATE
+                            ? CL_INFO_AUGMENT_DUPLICATE_AUXILIARY
+                            : CL_INFO_AUGMENT_INVALID_ARGUMENT;
+        } else {
+            result = validate_owner_descriptor(owner, generation, request_displays,
+                                               descriptor);
+        }
         if (!owner_copy_state_is_current(state, owner, generation,
                                          request_displays, profile)) {
             (void)cl_receiver_display_withdraw_secondary(state, api, generation);
@@ -433,8 +434,22 @@ CLInfoAugmentResult cl_info_copy_session_displays_with_owner_context(
         api->release(candidate);
         return CL_INFO_AUGMENT_STALE_SESSION;
     }
-    result = validate_owner_descriptor(owner, generation, request_displays,
-                                       descriptor);
+    if (lab_factory) {
+        state_result = cl_receiver_display_register_secondary(
+            state, api, owner, generation, 0, 0);
+        result = state_result == CL_RECEIVER_DISPLAY_OK
+            ? CL_INFO_AUGMENT_OK
+            : state_result == CL_RECEIVER_DISPLAY_STALE_GENERATION
+                ? CL_INFO_AUGMENT_STALE_SESSION
+                : state_result == CL_RECEIVER_DISPLAY_NOT_ACCEPTED
+                    ? CL_INFO_AUGMENT_CAPABILITY_NOT_ACCEPTED
+                    : state_result == CL_RECEIVER_DISPLAY_DUPLICATE
+                        ? CL_INFO_AUGMENT_DUPLICATE_AUXILIARY
+                        : CL_INFO_AUGMENT_INVALID_ARGUMENT;
+    } else {
+        result = validate_owner_descriptor(owner, generation, request_displays,
+                                           descriptor);
+    }
     if (result != CL_INFO_AUGMENT_OK) {
         api->release(candidate);
         (void)cl_receiver_display_withdraw_secondary(state, api, generation);

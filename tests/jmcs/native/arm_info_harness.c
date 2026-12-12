@@ -1,6 +1,7 @@
 #include <stdint.h>
 #include <stddef.h>
 #include "../../../src/claritylink-jmcs/native/info_augmentation.h"
+#include "../../../src/claritylink-jmcs/native/receiver_display_state.h"
 
 /* Test-only ARM EABI support for compiler-lowered aggregate clears. The
  * freestanding Unicorn image intentionally links no Android runtime. */
@@ -310,6 +311,100 @@ static int32_t run_append_success(void) {
     return 0;
 }
 
+static int32_t run_lab_owner_descriptor(void) {
+    const uint64_t generation = ((uint64_t)1 << 32) + 65;
+    CLReceiverDisplayState state = {0};
+    CLReceiverDisplayOwnerContext context = {0};
+    CLInfoSessionView owner;
+    CLReceiverDisplayGeometry geometry = {100, 60, 800, 480, 0, 0, 800, 480};
+    TestObject primary_display, primary_array, primary_type_key;
+    TestObject *output;
+    void *out = 0;
+    int32_t status;
+
+    pool_used = 0;
+    live_objects = 0;
+    ownership_errors = 0;
+    allocation_number = 0;
+    fail_allocation_number = 0;
+    fail_dictionary_set_at = 0;
+    dictionary_set_calls = 0;
+    fail_append = 0;
+    fail_append_at = 0;
+    append_calls = 0;
+    force_negative_count = 0;
+    dictionary_callbacks_enabled = 1;
+    array_callbacks_enabled = 1;
+
+    primary_display.kind = OBJ_DICTIONARY;
+    primary_display.refs = 1;
+    primary_display.alive = 1;
+    primary_display.count = 0;
+    primary_array.kind = OBJ_ARRAY;
+    primary_array.refs = 1;
+    primary_array.alive = 1;
+    primary_array.count = 1;
+    primary_array.values[0] = &primary_display;
+    primary_type_key.kind = OBJ_STRING;
+    primary_type_key.refs = 1;
+    primary_type_key.alive = 1;
+    primary_type_key.string[0] = 't';
+    primary_type_key.string[1] = 'y';
+    primary_type_key.string[2] = 'p';
+    primary_type_key.string[3] = 'e';
+    primary_type_key.string[4] = '\0';
+    retain_object(&primary_display);
+
+    context.profile.uuid = candidate_uuid;
+    context.profile.dictionary_key_callbacks = (const void *)1;
+    context.profile.dictionary_value_callbacks = (const void *)1;
+    context.profile.array_callbacks = (const void *)1;
+    context.profile.augmentation_policy =
+        CL_INFO_AUGMENT_POLICY_LAB_OWNER_DESCRIPTOR;
+    context.profile.capability_state = CL_INFO_CAPABILITY_ALT_SCREEN_ACCEPTED;
+    context.state = &state;
+    owner.generation = generation;
+    owner.displays = &primary_array;
+    owner.profile = &context.profile;
+
+    if (cl_receiver_display_state_init(&state) != CL_RECEIVER_DISPLAY_OK ||
+        cl_receiver_display_begin_session(&state, &api, generation,
+            &primary_array, &primary_display, &context.profile) !=
+            CL_RECEIVER_DISPLAY_OK ||
+        cl_receiver_display_set_geometry(&state, generation, &geometry) !=
+            CL_RECEIVER_DISPLAY_OK ||
+        cl_receiver_display_set_capabilities(&state, generation,
+            CL_RECEIVER_CAP_ALT_SCREEN, CL_RECEIVER_CAP_ALT_SCREEN) !=
+            CL_RECEIVER_DISPLAY_OK)
+        return 201;
+
+    status = cl_info_copy_session_displays_with_owner_context(&api, &owner,
+        &context, generation, &primary_array, 0, 0, &out);
+    output = (TestObject *)out;
+    if (status != CL_INFO_AUGMENT_OK || !output || output->count != 2u ||
+        output->values[0] != &primary_display ||
+        state.primary_descriptor != &primary_display ||
+        state.secondary_descriptor != output->values[1])
+        return 202;
+    candidate = (TestObject *)state.secondary_descriptor;
+    if (!candidate || candidate->kind != OBJ_DICTIONARY || candidate->count != 4u)
+        return 203;
+    candidate_number = (TestObject *)api_dictionary_get(candidate, &primary_type_key);
+    if (!candidate_number || candidate_number->kind != OBJ_NUMBER ||
+        candidate_number->number != 111)
+        return 204;
+    api_release(output);
+    if (cl_receiver_display_withdraw_secondary(&state, &api, generation) !=
+            CL_RECEIVER_DISPLAY_OK || state.secondary_descriptor ||
+        state.primary_descriptor != &primary_display || live_objects != 0 ||
+        ownership_errors != 0)
+        return 205;
+    if (cl_receiver_display_end_session(&state, &api, generation) !=
+            CL_RECEIVER_DISPLAY_OK)
+        return 206;
+    return 0;
+}
+
 int32_t cl_native_info_test_entry(void) {
     CLDisplayProfile profile = { candidate_uuid, (const void *)1,
                                  (const void *)1, (const void *)1,
@@ -469,5 +564,7 @@ int32_t cl_native_info_test_entry(void) {
     augmented = 0;
     if (live_objects != baseline_live || factory_only.count != 1u) return 13;
     if (ownership_errors != 0) return 14;
+    status = run_lab_owner_descriptor();
+    if (status) return status;
     return 0;
 }
