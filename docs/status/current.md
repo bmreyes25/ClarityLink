@@ -2,6 +2,42 @@
 
 This is the authoritative current project status. The [master roadmap](../roadmap/claritylink-master-plan.md) holds project milestones; [next action](next-action.md) holds the receiver work order.
 
+## CL-T111-FACTORY-RECEIVER-INTEGRATION-70 — service-boundary feasibility
+
+**QUESTION →** Can the reviewed CarPlay and Mitsubishi ExternalDisplay
+services connect newly authored Type111 behavior to the original JMCS-owned
+CarPlay session?
+
+**METHOD →** Reconciled the prior source-backed Binder, display-host, JMCS
+proxy, and receiver-layer audits against the exact Steps 2–4 ownership needs
+and the pinned Audi/Škoda extension responsibilities. No runtime Binder call,
+vehicle, phone, or private archive access.
+
+**OBSERVATION →** CarPlayApService exposes app/phone/UI/display coordination,
+not a JMCS session handle or mutable pre-serialization `/info`/SETUP callback.
+ExternalDisplayApService exposes display controls, not receiver ownership or
+frame admission. ExternalDisplayOutService owns its windows but has no
+external Binder endpoint (`onBind()` returns null). The existing
+`libcarplay_proxy` screen registration is a singleton stock callback record,
+not an additive extension API. Existing ClarityLink code implements the
+secondary producer responsibilities but is not invoked by initialized JMCS.
+
+**CONCLUSION →** The examined service/Binder route cannot supply same-session
+Type111 integration, so no adapter was implemented against an invented or
+synthetic contract. This closes that specific route, not the possibility of a
+future authorized receiver contribution interface. Audi/Škoda support the
+ownership pattern—extend inside the original receiver's lifecycle—but their
+QNX ABI and hooks are not portable to JMCS. See the [Campaign 70
+decision](../../step-reports/CL-T111-FACTORY-RECEIVER-INTEGRATION-70.md).
+Version remains **0.0.1.16**; `safeForHonda() == false`.
+
+**NEXT ACTION →** Require a concrete version-matched, authorized JMCS
+contribution contract that provides live session/generation and primary state,
+accepted capability, pre-serialization advertisement contribution and
+withdrawal, and child teardown. Then build a small adapter around existing
+state/advertisement code. Another ordinary service or lifecycle capture would
+not establish that API. Display admission remains separately unresolved.
+
 ## CL-T111-ACTIVE-RECEIVER-ENGINEERING-69 — geometry-bearing Type111 candidate
 
 **QUESTION →** Can we implement a general secondary-display geometry

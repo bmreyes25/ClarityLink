@@ -2,37 +2,36 @@
 
 This is the one authoritative active roadmap. The project goal remains the original Honda JMCS architecture with factory Type110 preserved. No vehicle work is authorized, and `safeForHonda() == false`.
 
-## Active engineering — secondary display geometry and JMCS integration
+## Active engineering — initialized JMCS contribution boundary
 
-Campaign 69 extends the existing owner-context lab builder with physical
-geometry and one ViewArea/SafeArea sourced from validated project geometry.
-The pinned Audi/Škoda implementation and existing ClarityLink host model
-provide a falsifiable structural reference; this is project-authored
-protocol-informed behavior, not an inferred Honda schema. Focused host
-CoreFoundation ASan/UBSan and API17 ARMv7 synthetic-callback checks pass. The
-first target execution exhausted the previous 100,000-instruction test limit;
-the isolated path completed in 145,097, so the harness limit was raised to
-500,000 and rerun successfully. See the [Campaign 69 report](../../step-reports/CL-T111-ACTIVE-RECEIVER-ENGINEERING-69.md).
+Campaign 69's geometry-bearing secondary descriptor remains in the existing
+lab builder; it does not need a Honda-prewritten Type111 constructor. Campaign
+70 reconciled the prior CarPlayService, ExternalDisplay, JMCS proxy, and
+receiver-layer evidence against the same-session integration requirements.
+The checked Binder APIs provide app/display coordination, but no native
+session handle, mutable `/info` or SETUP contribution point, or Type111 media
+ownership. The ExternalDisplay window owner is in-process only. The existing
+`libcarplay_proxy` screen record is singleton and stock-owned, so it is not an
+additive hook. See the [Campaign 70 decision](../../step-reports/CL-T111-FACTORY-RECEIVER-INTEGRATION-70.md).
 
-This implements a concrete part of Step 2 without requiring Honda to have
-prewritten Type111 code. It does not establish production Step 2 acceptance or
-Steps 3–4. The missing Step 3 input is a legitimate initialized-JMCS
-development boundary that hands the companion the live primary/session,
-accepted capability, and lifecycle/publication callbacks. Campaign 54's
-bounded review found no publicly documented authorized API for the examined
-firmware. Audi/Škoda extension architecture informs responsibilities but their
-QNX ABI and hooks do not transfer. A separately initialized companion still
-does not equal JMCS session integration.
+This closes the reviewed CarPlay/ExternalDisplay service route for same-session
+integration. It does not mean Honda must already implement Type111: ClarityLink
+already owns the lab-side descriptor, advertisement, SETUP, transport and media
+components. What is missing is a supported, authorized call-in boundary that
+lets them run under JMCS's real session and contribute before response
+serialization. The Audi/Škoda precedent supports this owner arrangement, not
+their QNX ABI or hooks. Do not implement an adapter against synthetic Binder
+objects or repurpose display control as receiver authority.
 
-No new Honda diagnostic was warranted: the currently missing item is authority
-to join the live JMCS session and contribute/withdraw before serialization;
-routine display or lifecycle captures cannot establish that development
-interface. Keep the production policy disabled, accepted version at
-**0.0.1.16**, and `safeForHonda() == false`. Next, evaluate only a legitimate
-public or authorized development boundary against the existing owner API, then
-build its smallest adapter if one exists. Step 4 still requires genuine
-initialized receiver output, unchanged Type110, supported withdrawal,
-primary-only restoration, and meaningful negative controls.
+**Next experiment:** only after identifying a concrete version-matched,
+authorized JMCS contribution contract, map its session/generation, unchanged
+primary, accepted-capability, pre-serialization publication/withdrawal and
+child teardown inputs onto the existing owner API; then test Type110-preserving
+positive and negative controls. No ordinary Honda service/lifecycle capture
+can supply the missing development contract. Keep production policy disabled,
+accepted version at **0.0.1.16**, and `safeForHonda() == false`. Step 4 still
+requires genuine initialized receiver output, primary continuity, supported
+withdrawal, primary-only restoration and meaningful negative controls.
 
 # Campaign 65 — receiver-side advertisement engineering
 
@@ -44,7 +43,7 @@ iteration; preserve that history. Continue the sequence as follows:
 |---|---:|---|---|
 | 1. Authoritative receiver input specification | 0.0.1.16 | Complete as a bounded input inventory; production semantics remain unavailable | Identify every required input and provenance; separate known values from unknown production rules |
 | 2. Secondary descriptor factory | **Open; 0.0.1.17 not assigned** | Concrete lab-only builder now carries physical/logical geometry and a validated ViewArea/SafeArea through the existing owner path; production construction remains disabled | Demonstrate that the independently authored descriptor is compatible in a genuine initialized receiver/iPhone session with accepted geometry and preserved Type110. Honda need not have a preexisting Type111 constructor. |
-| 3. Initialized receiver integration | 0.0.1.18 | Not established | Supported source/SDK call site with live session identity, accepted capabilities, and lifecycle notifications |
+| 3. Initialized receiver integration | 0.0.1.18 | Not established; reviewed CarPlay/ExternalDisplay Binder route does not provide it | A supported, authorized, version-matched contribution boundary providing live session/generation, primary ownership, accepted capability, pre-serialization publication/withdrawal, and child teardown. This may be a documented API/plugin, authorized build integration, or another supported callback; source delivery itself is not a prerequisite. |
 | 4. Receiver-generated secondary advertisement | 0.0.1.19 | Not established | Actual authorized receiver output, unchanged primary, supported withdrawal, restored primary-only output, and negative control |
 
 The single authoritative input specification is the

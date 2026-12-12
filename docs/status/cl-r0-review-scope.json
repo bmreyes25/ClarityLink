@@ -68,7 +68,7 @@
       },
       {
         "path": "docs/status/blockers.md",
-        "sha256": "f212840fbc49764a482b9675fd2de0cb25b0a9292d86215e3b2aee797923ff82"
+        "sha256": "dbf762fd8b88847b536dfd00437ba3092616a55618e6e135a862562a6f85fd26"
       },
       {
         "path": "docs/status/capabilities.md",
@@ -84,7 +84,7 @@
       },
       {
         "path": "docs/status/current.md",
-        "sha256": "9e557b7635e272861c4f9a9f053ebbacd8bf98bbe0cab86b9ab900d46e1ed814"
+        "sha256": "829bb8f784d15309666f7756050f8f50709d7e098c1fd84bb35db0275738a4ec"
       },
       {
         "path": "docs/status/milestones.json",

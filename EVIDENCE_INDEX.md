@@ -1,5 +1,9 @@
 > **Historical log.** This file accumulates dated records and is kept for provenance. For current status read [docs/status/README.md](docs/status/README.md).
 
+# Campaign 70 factory receiver integration — 2026-12-12
+
+- [Campaign 70 report](step-reports/CL-T111-FACTORY-RECEIVER-INTEGRATION-70.md) — reconciles the existing CarPlayService, ExternalDisplay, and native proxy interface evidence against same-session Type111 needs. The reviewed Binder route has no session-bound advertisement or stream handoff; the native proxy registration is singleton, not additive. No adapter was implemented against an unsupported contract; proprietary source is not required if another supported authorized API provides the needed boundary.
+
 # Campaign 69 active receiver engineering — 2026-12-12
 
 - [Campaign 69 report](step-reports/CL-T111-ACTIVE-RECEIVER-ENGINEERING-69.md) — adds independently authored physical geometry and nested ViewArea/SafeArea to the existing comparative lab descriptor builder; focused host sanitizer and API17 ARMv7 synthetic execution pass. This supersedes Campaign 68's conclusion that no additional descriptor responsibility could be implemented, while leaving JMCS compatibility and production acceptance unresolved.

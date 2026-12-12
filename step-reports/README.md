@@ -8,6 +8,7 @@ See [R7C3 report](43t1-r7c3-final-android-integration-closure.md): test-only JNI
 
 ## Current / latest milestones
 
+- [CL-T111-FACTORY-RECEIVER-INTEGRATION-70 — factory service boundary decision](CL-T111-FACTORY-RECEIVER-INTEGRATION-70.md) — reconciles the existing CarPlayService, ExternalDisplay, and native proxy interface evidence against same-session Type111 integration; the reviewed service route does not provide the receiver contribution boundary.
 - [CL-T111-ACTIVE-RECEIVER-ENGINEERING-69 — geometry-bearing secondary candidate](CL-T111-ACTIVE-RECEIVER-ENGINEERING-69.md) — adds physical geometry and a validated ViewArea/SafeArea to the existing lab descriptor builder; focused host ASan/UBSan and API17 ARMv7 synthetic execution pass. Honda/JMCS compatibility remains unestablished.
 - [CL-T111-RECEIVER-EXTENSION-68 — Steps 2–4 feasibility](CL-T111-RECEIVER-EXTENSION-68.md) — confirms the existing lab owner covers the generic descriptor responsibilities; production integration remains blocked on a version-matched authorized JMCS session/descriptor/publication/withdrawal contract.
 - [CL-T111-NATIVE-PRODUCER-RUNTIME-67 — API17 ARM producer execution](CL-T111-NATIVE-PRODUCER-RUNTIME-67.md) — executes the existing lab producer through the built ARMv7 shared companion on the API17 ARM emulator, including capability withdrawal and session replacement. This is not JMCS integration.
