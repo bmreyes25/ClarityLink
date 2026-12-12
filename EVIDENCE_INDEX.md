@@ -1,5 +1,9 @@
 > **Historical log.** This file accumulates dated records and is kept for provenance. For current status read [docs/status/README.md](docs/status/README.md).
 
+# Campaign 67 native producer runtime — 2026-12-12
+
+- [Campaign 67 runtime report](step-reports/CL-T111-NATIVE-PRODUCER-RUNTIME-67.md) — the compiled API17 ARMv7 companion executes the lab descriptor producer and lifecycle in an ARM emulator; NEON incompatibility found by SIGILL was corrected. Production receiver integration remains open.
+
 # Campaign 66 comparative receiver engineering — 2026-12-12
 
 - [Campaign 66 comparative engineering report](step-reports/CL-T111-MIB2-COMPARATIVE-ENGINEERING-66.md) — pins and compares the Audi DIO/ScreenAlt receiver implementation with Honda JMCS/ClarityLink; a concrete lab-only descriptor producer and API17 ARMv7 companion build are verified, while production Honda construction/integration remain open.

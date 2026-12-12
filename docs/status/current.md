@@ -2,6 +2,37 @@
 
 This is the authoritative current project status. The [master roadmap](../roadmap/claritylink-master-plan.md) holds project milestones; [next action](next-action.md) holds the receiver work order.
 
+## CL-T111-NATIVE-PRODUCER-RUNTIME-67 — compiled producer execution
+
+**QUESTION →** Does the API17 ARMv7 companion execute the complete project-
+owned lab producer and lifecycle as a built shared library?
+
+**METHOD →** Reuse the existing ARM CF fixture and link its producer-only test
+entry against the generated shared object. Run the ARM PIE probe on the
+existing Android 4.2.2/API17 ARM AVD after checking its API and ABI.
+
+**OBSERVATION →** The first run raised SIGILL. Disassembly traced this to
+compiler-generated NEON instructions, which the AVD's ARMv7 CPU does not
+advertise. The existing ELF attributes specified VFPv3-D16, so the NEON build
+flag was unnecessary. After selecting VFPv3-D16, the compiled DSO executed
+initialization, four-field lab descriptor construction, advertisement with
+primary preservation, accepted-capability withdrawal rejection, explicit
+withdrawal, stale-generation rejection after replacement, session cleanup,
+and `dlclose`. The test ended with zero owned fixture allocations/errors.
+
+**CONCLUSION →** The complete project-owned lab producer now executes from the
+built API17 ARM shared library. The reusable tests and limited lab result are
+in the [Campaign 67 report](../../step-reports/CL-T111-NATIVE-PRODUCER-RUNTIME-67.md).
+This does not establish original JMCS output or production descriptor rules;
+**0.0.1.16 remains the latest accepted checkpoint** and production integration
+remains open. `safeForHonda() == false`.
+
+**NEXT ACTION →** No further independent lab experiment materially advances
+production feasibility. Keep the producer production-disabled; only resume
+integration when an authorized initialized-receiver interface supplies
+primary/session ownership, accepted capability, descriptor semantics, and
+publication/withdrawal hooks. No vehicle or factory software was accessed.
+
 ## CL-T111-MIB2-COMPARATIVE-ENGINEERING-66 — factory receiver comparison
 
 **QUESTION →** Which responsibilities of the Audi `dio_manager` secondary-

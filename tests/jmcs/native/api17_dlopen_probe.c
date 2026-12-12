@@ -1,8 +1,8 @@
 /*
- * API 17 Bionic smoke probe for the independently authored JMCS bridge.
- * This verifies dynamic loading, symbol lookup, one fail-closed bridge call,
- * and unload. The null bindings are intentional: this is not a Honda ABI
- * adapter and cannot authorize or create a production Type111 stream.
+ * API 17 Bionic runtime probe for the independently authored JMCS companion.
+ * The test entry is the existing synthetic CF fixture, linked against and
+ * executed through the built shared library. This is laboratory behavior,
+ * not a Honda ABI adapter or production Type111 authorization.
  */
 #include "honda_setup_bridge.h"
 
@@ -14,12 +14,16 @@ typedef CLHondaBridgeCode (*BridgeCall)(
     const CLHondaSetupBridgeBindings *, int32_t, void *, const void *,
     CLHondaSetupBridgeResult *);
 
+extern int32_t cl_native_lab_producer_test_entry(void);
+
 static void emit(const char *text) {
   (void)write(STDOUT_FILENO, text, strlen(text));
 }
 
-int main(void) {
-  void *handle = dlopen("/tmp/libcl_jmcs_native_41_proof.so", RTLD_NOW);
+int main(int argc, char **argv) {
+  const char *library_path = argc == 2 ? argv[1] :
+      "/tmp/libcl_jmcs_native_41_proof.so";
+  void *handle = dlopen(library_path, RTLD_NOW);
   if (!handle) {
     emit("CL42_DLOPEN_FAIL\n");
     return 20;
@@ -41,6 +45,13 @@ int main(void) {
     return 22;
   }
   emit("CL42_DLOPEN_DLSYM_FAIL_CLOSED_CALL_OK\n");
+
+  if (cl_native_lab_producer_test_entry() != 0) {
+    emit("CL67_NATIVE_PRODUCER_RUNTIME_FAIL\n");
+    (void)dlclose(handle);
+    return 24;
+  }
+  emit("CL67_NATIVE_PRODUCER_RUNTIME_PASS init=PASS descriptor=PASS advertisement=PASS primary_preserved=PASS capability_withdrawal=PASS session_replacement=PASS cleanup=PASS authority=LAB_ONLY\n");
 
   if (dlclose(handle) != 0) {
     emit("CL42_DLCLOSE_FAIL\n");

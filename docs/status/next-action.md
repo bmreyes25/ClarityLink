@@ -38,11 +38,19 @@ causes have not been identified. Repository owner follow-up: inspect organizatio
 and repository Actions policy plus startup logs for this run. Do not rely on
 those failed checks as a safety approval.
 
-Campaign 66's focused native and shared-object checks are reported in its
-[comparative receiver report](../../step-reports/CL-T111-MIB2-COMPARATIVE-ENGINEERING-66.md).
-**Acceptance remains open:** compile and lab tests are not authorized receiver
-integration. Do not mark v0.0.1.x complete until an initialized authorized
-receiver emits its secondary advertisement with original Type110 preserved.
+Campaign 67 executed the existing project-owned producer fixture through the
+built ARMv7 companion DSO on the API17 ARM emulator. It passed initialization,
+lab descriptor construction, advertisement, original-primary preservation,
+capability-withdrawal rejection, stale-generation rejection, replacement, and
+cleanup. The first SIGILL exposed an unnecessary NEON build setting; VFPv3-D16
+now matches the tested emulator's CPU and the ELF attributes. See the [runtime
+report](../../step-reports/CL-T111-NATIVE-PRODUCER-RUNTIME-67.md) and [Campaign
+66 comparison](../../step-reports/CL-T111-MIB2-COMPARATIVE-ENGINEERING-66.md).
+This demonstrates lab implementation/runtime behavior, not an authorized
+receiver integration. The latest accepted checkpoint remains **0.0.1.16**.
+Do not mark v0.0.1.x complete until an initialized authorized receiver emits
+its secondary advertisement with original Type110 preserved. No additional
+independent lab test can establish the unavailable receiver interface.
 
 # Campaign 65 — receiver-side advertisement engineering
 

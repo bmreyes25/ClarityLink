@@ -64,7 +64,7 @@ EOF
 
 native="$repo/src/claritylink-jmcs/native"
 "$cc" --target=armv7a-linux-androideabi17 -mcpu=cortex-a9 -mthumb \
-  -mfloat-abi=softfp -mfpu=neon -std=c11 -O2 -fPIC \
+  -mfloat-abi=softfp -mfpu=vfpv3-d16 -std=c11 -O2 -fPIC \
   -fno-strict-aliasing -Wall -Wextra -Werror -shared \
   -Wl,--no-undefined -Wl,--version-script="$out/exports.map" \
   -Wl,-soname,libcl_jmcs_native_41_proof.so \
@@ -76,6 +76,17 @@ native="$repo/src/claritylink-jmcs/native"
 
 "$readelf" -h -A -d --dyn-syms -V -r \
   "$out/libcl_jmcs_native_41_proof.so" > "$out/elf-report.txt"
+"$cc" --target=armv7a-linux-androideabi17 -mcpu=cortex-a9 -mthumb \
+  -mfloat-abi=softfp -mfpu=vfpv3-d16 -std=c11 -O1 -fPIE \
+  -ffunction-sections -fdata-sections -fno-strict-aliasing \
+  -Wall -Wextra -Werror -Wl,--gc-sections -Wl,--no-undefined -pie \
+  -I"$native" "$repo/tests/jmcs/native/api17_dlopen_probe.c" \
+  "$repo/tests/jmcs/native/arm_info_harness.c" \
+  -L"$out" -Wl,--no-as-needed -lcl_jmcs_native_41_proof -ldl \
+  -o "$out/api17_producer_runtime_probe"
+"$readelf" -h -d --dyn-syms -r "$out/api17_producer_runtime_probe" \
+  > "$out/probe-elf-report.txt"
 shasum -a 256 "$out/libcl_jmcs_native_41_proof.so" > "$out/SHA256SUMS"
-printf 'API17 ARMv7 shared-object proof built at %s\n' "$out/libcl_jmcs_native_41_proof.so"
+shasum -a 256 "$out/api17_producer_runtime_probe" >> "$out/SHA256SUMS"
+printf 'API17 ARMv7 shared object and producer runtime probe built at %s\n' "$out"
 cat "$out/SHA256SUMS"

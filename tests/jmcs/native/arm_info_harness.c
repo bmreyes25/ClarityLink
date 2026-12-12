@@ -14,6 +14,16 @@ void __aeabi_memclr8(void *destination, size_t length) {
     }
 }
 
+__attribute__((optnone, noinline))
+void *__aeabi_memcpy8(void *destination, const void *source, size_t length) {
+    volatile unsigned char *out = (volatile unsigned char *)destination;
+    const volatile unsigned char *in =
+        (const volatile unsigned char *)source;
+    size_t i;
+    for (i = 0; i < length; ++i) out[i] = in[i];
+    return destination;
+}
+
 enum { OBJ_ARRAY = 1, OBJ_DICTIONARY = 2, OBJ_STRING = 3, OBJ_NUMBER = 4 };
 typedef struct TestObject TestObject;
 struct TestObject {
@@ -313,12 +323,16 @@ static int32_t run_append_success(void) {
 
 static int32_t run_lab_owner_descriptor(void) {
     const uint64_t generation = ((uint64_t)1 << 32) + 65;
+    const uint64_t replacement_generation = generation + 1;
     CLReceiverDisplayState state = {0};
     CLReceiverDisplayOwnerContext context = {0};
     CLInfoSessionView owner;
     CLReceiverDisplayGeometry geometry = {100, 60, 800, 480, 0, 0, 800, 480};
-    TestObject primary_display, primary_array, primary_type_key;
-    TestObject *output;
+    TestObject primary_display, primary_array;
+    TestObject primary_uuid_key, primary_uuid;
+    TestObject type_key, uuid_key, width_key, height_key;
+    TestObject *output, *descriptor, *field;
+    TestObject *first_descriptor;
     void *out = 0;
     int32_t status;
 
@@ -340,19 +354,49 @@ static int32_t run_lab_owner_descriptor(void) {
     primary_display.refs = 1;
     primary_display.alive = 1;
     primary_display.count = 0;
+    primary_uuid_key = (TestObject){0};
+    primary_uuid_key.kind = OBJ_STRING;
+    primary_uuid_key.refs = 1;
+    primary_uuid_key.alive = 1;
+    primary_uuid_key.string[0] = 'u';
+    primary_uuid_key.string[1] = 'u';
+    primary_uuid_key.string[2] = 'i';
+    primary_uuid_key.string[3] = 'd';
+    primary_uuid_key.string[4] = '\0';
+    primary_uuid = (TestObject){0};
+    primary_uuid.kind = OBJ_STRING;
+    primary_uuid.refs = 1;
+    primary_uuid.alive = 1;
+    {
+        const char value[] = "12345678-1234-4234-8234-123456789abc";
+        uint32_t i;
+        for (i = 0; i < sizeof(value); ++i) primary_uuid.string[i] = value[i];
+    }
+    primary_display.count = 1;
+    primary_display.keys[0] = &primary_uuid_key;
+    primary_display.values[0] = &primary_uuid;
     primary_array.kind = OBJ_ARRAY;
     primary_array.refs = 1;
     primary_array.alive = 1;
     primary_array.count = 1;
     primary_array.values[0] = &primary_display;
-    primary_type_key.kind = OBJ_STRING;
-    primary_type_key.refs = 1;
-    primary_type_key.alive = 1;
-    primary_type_key.string[0] = 't';
-    primary_type_key.string[1] = 'y';
-    primary_type_key.string[2] = 'p';
-    primary_type_key.string[3] = 'e';
-    primary_type_key.string[4] = '\0';
+    type_key = (TestObject){0};
+    uuid_key = (TestObject){0};
+    width_key = (TestObject){0};
+    height_key = (TestObject){0};
+    {
+        TestObject *keys[] = {&type_key, &uuid_key, &width_key, &height_key};
+        const char *names[] = {"type", "uuid", "widthPixels", "heightPixels"};
+        uint32_t i, j;
+        for (i = 0; i < 4; ++i) {
+            keys[i]->kind = OBJ_STRING;
+            keys[i]->refs = 1;
+            keys[i]->alive = 1;
+            for (j = 0; j < sizeof(keys[i]->string) - 1u && names[i][j]; ++j)
+                keys[i]->string[j] = names[i][j];
+            keys[i]->string[j] = '\0';
+        }
+    }
     retain_object(&primary_display);
 
     context.profile.uuid = candidate_uuid;
@@ -386,14 +430,37 @@ static int32_t run_lab_owner_descriptor(void) {
         state.primary_descriptor != &primary_display ||
         state.secondary_descriptor != output->values[1])
         return 202;
-    candidate = (TestObject *)state.secondary_descriptor;
-    if (!candidate || candidate->kind != OBJ_DICTIONARY || candidate->count != 4u)
+    descriptor = (TestObject *)state.secondary_descriptor;
+    first_descriptor = descriptor;
+    if (!descriptor || descriptor->kind != OBJ_DICTIONARY || descriptor->count != 4u)
         return 203;
-    candidate_number = (TestObject *)api_dictionary_get(candidate, &primary_type_key);
-    if (!candidate_number || candidate_number->kind != OBJ_NUMBER ||
-        candidate_number->number != 111)
+    field = (TestObject *)api_dictionary_get(descriptor, &type_key);
+    if (!field || field->kind != OBJ_NUMBER || field->number != 111)
         return 204;
+    field = (TestObject *)api_dictionary_get(descriptor, &uuid_key);
+    if (!field || field->kind != OBJ_STRING ||
+        field == &primary_uuid || !api_uuid_equal(field, candidate_uuid))
+        return 207;
+    field = (TestObject *)api_dictionary_get(descriptor, &width_key);
+    if (!field || field->kind != OBJ_NUMBER || field->number != 800) return 208;
+    field = (TestObject *)api_dictionary_get(descriptor, &height_key);
+    if (!field || field->kind != OBJ_NUMBER || field->number != 480) return 209;
     api_release(output);
+
+    /* A capability withdrawal must make another advertisement ineligible;
+     * the caller retains the untouched stock primary array for fallback. */
+    if (cl_receiver_display_set_capabilities(&state, generation,
+            CL_RECEIVER_CAP_ALT_SCREEN, 0) != CL_RECEIVER_DISPLAY_OK ||
+        state.primary_displays != &primary_array ||
+        state.primary_descriptor != &primary_display ||
+        primary_array.count != 1u || primary_array.values[0] != &primary_display)
+        return 210;
+    out = 0;
+    status = cl_info_copy_session_displays_with_owner_context(&api, &owner,
+        &context, generation, &primary_array, 0, 0, &out);
+    if (status != CL_INFO_AUGMENT_CAPABILITY_NOT_ACCEPTED || out ||
+        primary_array.count != 1u || primary_array.values[0] != &primary_display)
+        return 211;
     if (cl_receiver_display_withdraw_secondary(&state, &api, generation) !=
             CL_RECEIVER_DISPLAY_OK || state.secondary_descriptor ||
         state.primary_descriptor != &primary_display || live_objects != 0 ||
@@ -402,7 +469,49 @@ static int32_t run_lab_owner_descriptor(void) {
     if (cl_receiver_display_end_session(&state, &api, generation) !=
             CL_RECEIVER_DISPLAY_OK)
         return 206;
+
+    /* Replace the terminated session and prove that the old generation cannot
+     * publish through the same callback table or primary array. */
+    if (cl_receiver_display_begin_session(&state, &api, replacement_generation,
+            &primary_array, &primary_display, &context.profile) !=
+            CL_RECEIVER_DISPLAY_OK ||
+        cl_receiver_display_set_geometry(&state, replacement_generation,
+            &geometry) != CL_RECEIVER_DISPLAY_OK ||
+        cl_receiver_display_set_capabilities(&state, replacement_generation,
+            CL_RECEIVER_CAP_ALT_SCREEN, CL_RECEIVER_CAP_ALT_SCREEN) !=
+            CL_RECEIVER_DISPLAY_OK)
+        return 212;
+    {
+        CLInfoSessionView stale_owner = {generation, &primary_array,
+                                         &context.profile};
+        out = 0;
+        status = cl_info_copy_session_displays_with_owner_context(&api,
+            &stale_owner, &context, generation, &primary_array, 0, 0, &out);
+        if (status != CL_INFO_AUGMENT_STALE_SESSION || out) return 213;
+    }
+    owner.generation = replacement_generation;
+    out = 0;
+    status = cl_info_copy_session_displays_with_owner_context(&api, &owner,
+        &context, replacement_generation, &primary_array, 0, 0, &out);
+    output = (TestObject *)out;
+    if (status != CL_INFO_AUGMENT_OK || !output || output->count != 2u ||
+        output->values[0] != &primary_display ||
+        state.primary_descriptor != &primary_display ||
+        state.secondary_descriptor != output->values[1] ||
+        state.secondary_descriptor == first_descriptor)
+        return 214;
+    if (cl_receiver_display_end_session(&state, &api, replacement_generation) !=
+            CL_RECEIVER_DISPLAY_OK || state.secondary_descriptor ||
+        state.lifecycle != CL_RECEIVER_DISPLAY_TERMINATED ||
+        state.primary_descriptor || state.primary_displays || state.profile)
+        return 215;
+    api_release(output);
+    if (live_objects != 0 || ownership_errors != 0) return 216;
     return 0;
+}
+
+int32_t cl_native_lab_producer_test_entry(void) {
+    return run_lab_owner_descriptor();
 }
 
 int32_t cl_native_info_test_entry(void) {

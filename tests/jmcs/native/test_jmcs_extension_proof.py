@@ -132,6 +132,21 @@ def test_api17_armv7_extension_elf_and_export_contract(tmp_path: Path) -> None:
     assert relocations
     assert (output / "SHA256SUMS").read_text().split()[0]
 
+    probe = output / "api17_producer_runtime_probe"
+    probe_report = (output / "probe-elf-report.txt").read_text()
+    assert probe.is_file()
+    assert "Class:                             ELF32" in probe_report
+    assert "Machine:                           ARM" in probe_report
+    assert "Type:                              DYN" in probe_report
+    assert "Shared library: [libcl_jmcs_native_41_proof.so]" in probe_report
+    assert "Shared library: [libdl.so]" in probe_report
+    probe_symbols = [line.split() for line in probe_report.splitlines()
+                     if line.split() and line.split()[0].endswith(":")]
+    undefined = {fields[-1].split("@")[0] for fields in probe_symbols
+                 if "GLOBAL" in fields and "UND" in fields}
+    assert {"cl_info_copy_session_displays_with_owner_context",
+            "cl_receiver_display_state_init"} <= undefined
+
     # Local USB verification can bind the imports to the preserved Honda
     # libraries. Public CI does not receive proprietary files and therefore
     # checks only the explicit Android libc/libdl import surface above.
@@ -146,6 +161,74 @@ def test_api17_armv7_extension_elf_and_export_contract(tmp_path: Path) -> None:
                 if "GLOBAL" in fields and "UND" not in fields and fields:
                     available.add(fields[-1].split("@")[0])
         assert names <= available
+
+
+def test_api17_armv7_producer_runs_in_explicit_emulator(tmp_path: Path) -> None:
+    serial = os.environ.get("CL_JMCS_API17_ARM_RUNTIME_SERIAL")
+    if not serial:
+        pytest.skip("set CL_JMCS_API17_ARM_RUNTIME_SERIAL to the approved project API17 ARM emulator")
+    if not re.fullmatch(r"emulator-[0-9]+", serial):
+        pytest.fail("runtime serial must identify one explicit Android emulator")
+    ndk = os.environ.get("ANDROID_NDK_HOME")
+    if not ndk:
+        pytest.fail("ANDROID_NDK_HOME is required for the API17 ARM producer build")
+    root = Path(os.environ.get("CLARITYLINK_STUDIO_ALIAS", Path.home() / "ClarityLinkStudio"))
+    if not root.is_dir():
+        pytest.fail("guarded USB Studio alias is unavailable")
+    adb = root / "tool-cache/android-sdk/platform-tools/adb"
+    if not adb.is_file():
+        pytest.fail("pinned Android SDK adb is unavailable")
+
+    def adb_checked(*args: str, timeout: int = 30) -> str:
+        result = subprocess.run([str(adb), "-s", serial, *args], text=True,
+                                capture_output=True, timeout=timeout, check=False)
+        assert result.returncode == 0, (
+            f"adb {args!r} returned {result.returncode}\n"
+            f"stdout:\n{result.stdout}\nstderr:\n{result.stderr}"
+        )
+        return result.stdout
+
+    assert adb_checked("get-state").strip() == "device"
+    assert adb_checked("shell", "getprop", "ro.build.version.sdk").strip() == "17"
+    assert adb_checked("shell", "getprop", "ro.product.cpu.abi").strip() == "armeabi-v7a"
+
+    build_root = root / "build"
+    build_root.mkdir(exist_ok=True)
+    output_parent = tempfile.TemporaryDirectory(
+        prefix="pytest-jmcs-producer-runtime-", dir=build_root
+    )
+    output = Path(output_parent.name) / "native-proof"
+    env = os.environ.copy()
+    env["ANDROID_NDK_HOME"] = str(Path(ndk))
+    env["CLARITYLINK_STUDIO_ALIAS"] = str(root)
+    checked(["/bin/sh", str(SCRIPT), str(output)], env)
+
+    remote = f"/data/local/tmp/cl-jmcs-producer-{os.getpid()}"
+    library = output / "libcl_jmcs_native_41_proof.so"
+    probe = output / "api17_producer_runtime_probe"
+    created = False
+    try:
+        adb_checked("shell", "mkdir", remote)
+        created = True
+        for local in (library, probe):
+            adb_checked("push", str(local), f"{remote}/{local.name}", timeout=60)
+        run = subprocess.run(
+            [str(adb), "-s", serial, "shell",
+             f"chmod 700 '{remote}/api17_producer_runtime_probe' && "
+             f"LD_LIBRARY_PATH='{remote}' '{remote}/api17_producer_runtime_probe' "
+             f"'{remote}/libcl_jmcs_native_41_proof.so'"],
+            text=True, capture_output=True, timeout=30, check=False,
+        )
+        assert run.returncode == 0, (
+            f"API17 ARM producer probe returned {run.returncode}\n"
+            f"stdout:\n{run.stdout}\nstderr:\n{run.stderr}"
+        )
+        assert "CL42_DLOPEN_DLSYM_FAIL_CLOSED_CALL_OK" in run.stdout
+        assert "CL67_NATIVE_PRODUCER_RUNTIME_PASS init=PASS descriptor=PASS advertisement=PASS primary_preserved=PASS capability_withdrawal=PASS session_replacement=PASS cleanup=PASS authority=LAB_ONLY" in run.stdout
+    finally:
+        if created:
+            adb_checked("shell", "rm", "-rf", remote)
+        output_parent.cleanup()
 
 
 def test_build_rejects_non_usb_output_before_creating_it(tmp_path: Path) -> None:

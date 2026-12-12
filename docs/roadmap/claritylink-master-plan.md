@@ -23,8 +23,12 @@ retained below for provenance and is not an active task list.
    receiver input specification is published at **0.0.1.16**. Campaign 66
    adds a policy-gated comparative lab descriptor builder/validator inside the
    existing state and advertisement path and links it into the existing API17
-   ARMv7 shared-object build. It preserves the primary and supports local
-   withdrawal, but is not Honda production construction or JMCS integration.
+   ARMv7 shared-object build. Campaign 67 executes the producer and its
+   lifecycle through that built DSO in an Android 4.2.2/API17 ARM emulator,
+   verifies primary preservation, capability withdrawal, session replacement
+   and cleanup, and removes an unnecessary NEON instruction requirement after
+   a real SIGILL exposed the mismatch with the test CPU. This is lab behavior,
+   not Honda production construction or JMCS integration.
    The previous
    status record already used 0.0.1.15 for a distinct evidence iteration, so
    Campaign 65 maps descriptor factory, initialized integration, and generated
