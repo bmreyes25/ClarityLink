@@ -4,6 +4,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 import platform
+import plistlib
 import shutil
 import subprocess
 import sys
@@ -34,7 +35,7 @@ def skip_or_fail(reason: str) -> None:
     pytest.skip(reason)
 
 
-def test_native_augmentation_host_corefoundation(tmp_path):
+def test_native_augmentation_host_corefoundation(tmp_path, monkeypatch):
     if sys.platform != "darwin":
         skip_or_fail("host CoreFoundation harness is macOS-only; not Honda CFLite")
     clang = shutil.which("clang")
@@ -53,7 +54,21 @@ def test_native_augmentation_host_corefoundation(tmp_path):
          str(HARNESS), str(library), "-framework", "CoreFoundation", "-o",
          str(binary)]
     )
+    monkeypatch.syspath_prepend(str(ROOT / "src/claritylink-jmcs"))
+    from claritylink_jmcs.capabilities import SecondaryDisplayCapability, host_info
+    from claritylink_jmcs.info import validate_info_shape
+
+    path = tmp_path / "secondary.plist"
+    monkeypatch.setenv("CL_TEST_PLIST", str(path))
     result = checked([str(binary)], timeout=10)
+    response = plistlib.loads(path.read_bytes())
+    assert response["name"] == "unchanged"
+    secondary = response["displays"][-1]
+    info = host_info(SecondaryDisplayCapability())
+    baseline = validate_info_shape(info)
+    info["displays"].append(secondary)
+    assert validate_info_shape(info, require_secondary=True) == baseline
+    assert secondary["maxFPS"] == 24
     assert "NATIVE_INFO_AUGMENT_HOST_CF_PASS" in result.stdout
     assert "capability_gate=PASS" in result.stdout
     assert "target_runtime=NOT_RUN" in result.stdout

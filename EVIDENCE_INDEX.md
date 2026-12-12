@@ -1,3 +1,7 @@
+## Campaign 71 — native receiver response assembly
+
+[Engineering result](step-reports/CL-T111-ASTRA-RECEIVER-ENGINEERING-71.md) — explicit lab frame rate, stock-preserving response copy and Android ARMv7 execution.
+
 > **Historical log.** This file accumulates dated records and is kept for provenance. For current status read [docs/status/README.md](docs/status/README.md).
 
 # Campaign 70 factory receiver integration — 2026-12-12

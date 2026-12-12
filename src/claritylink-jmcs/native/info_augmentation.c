@@ -263,13 +263,13 @@ CLInfoAugmentResult cl_info_copy_session_displays_with_owner_descriptor(
     return CL_INFO_AUGMENT_INVALID_ARGUMENT;
 }
 
-CLInfoAugmentResult cl_info_copy_session_displays_with_owner_context(
+static CLInfoAugmentResult copy_owner_displays(
     const CLCFAPI *api, const CLInfoSessionView *owner,
     const CLReceiverDisplayOwnerContext *owner_context,
     uint64_t generation, CLCFTypeRef request_displays,
     CLInfoOwnedDescriptorFactory create_owner_descriptor,
     CLInfoOwnedDescriptorValidator validate_owner_descriptor,
-    void **out_displays) {
+    void **out_displays, CLCFTypeRef required_descriptor) {
     const CLDisplayProfile *profile;
     CLReceiverDisplayState *state;
     CLCFIndex i, count;
@@ -333,6 +333,9 @@ CLInfoAugmentResult cl_info_copy_session_displays_with_owner_context(
         if (!owner_session_is_current(state, owner, generation, request_displays, profile))
             return CL_INFO_AUGMENT_STALE_SESSION;
     }
+    /* A response read must never register again after a callback withdrew it. */
+    if (required_descriptor && state->secondary_descriptor != required_descriptor)
+        return CL_INFO_AUGMENT_STALE_SESSION;
     if (!state->secondary_descriptor) {
         state_result = cl_receiver_display_register_secondary(
             state, api, owner, generation, create_owner_descriptor,
@@ -464,6 +467,17 @@ CLInfoAugmentResult cl_info_copy_session_displays_with_owner_context(
     return CL_INFO_AUGMENT_OK;
 }
 
+CLInfoAugmentResult cl_info_copy_session_displays_with_owner_context(
+    const CLCFAPI *api, const CLInfoSessionView *owner,
+    const CLReceiverDisplayOwnerContext *owner_context,
+    uint64_t generation, CLCFTypeRef request_displays,
+    CLInfoOwnedDescriptorFactory create_owner_descriptor,
+    CLInfoOwnedDescriptorValidator validate_owner_descriptor,
+    void **out_displays) {
+    return copy_owner_displays(api, owner, owner_context, generation, request_displays,
+        create_owner_descriptor, validate_owner_descriptor, out_displays, 0);
+}
+
 CLInfoAugmentResult cl_info_augment_server_info(
     const CLCFAPI *api, CLCFTypeRef mutable_server_info,
     const CLDisplayProfile *profile) {
@@ -548,4 +562,57 @@ CLInfoAugmentResult cl_info_augment_server_info(
     api->release(augmented_displays);
     api->release(displays_key);
     return CL_INFO_AUGMENT_OK;
+}
+
+CLInfoAugmentResult cl_info_copy_lab_server_info(
+    const CLCFAPI *api, const CLInfoSessionView *owner,
+    const struct CLReceiverDisplayOwnerContext *context, uint64_t generation,
+    CLCFTypeRef stock, CLCFMutableDictionaryRef (*copy_mutable)(CLCFTypeRef),
+    void **out_info) {
+    CLReceiverDisplayState *state;
+    CLCFTypeRef key, primary, secondary;
+    void *copy = 0, *array = 0;
+    CLInfoAugmentResult result = CL_INFO_AUGMENT_DICTIONARY_FAILED;
+
+    if (!out_info) return CL_INFO_AUGMENT_INVALID_ARGUMENT;
+    *out_info = 0;
+    if (!api_is_complete(api) || !owner || !context || !context->state ||
+        owner->profile != &context->profile || !stock || !copy_mutable ||
+        context->profile.augmentation_policy != CL_INFO_AUGMENT_POLICY_LAB_OWNER_DESCRIPTOR)
+        return CL_INFO_AUGMENT_INVALID_ARGUMENT;
+    state = context->state;
+    primary = owner->displays;
+    secondary = state->secondary_descriptor;
+    if (!generation || !primary || !secondary ||
+        !owner_copy_state_is_current(state, owner, generation, primary, &context->profile))
+        return CL_INFO_AUGMENT_STALE_SESSION;
+    if (!api->is_dictionary(stock)) return CL_INFO_AUGMENT_INVALID_ARGUMENT;
+    key = api->string_create_utf8("displays");
+    if (!key) return CL_INFO_AUGMENT_ALLOCATION_FAILED;
+    if (api->dictionary_get_value(stock, key) != primary) goto done;
+    copy = copy_mutable(stock);
+    if (!copy || copy == stock || !api->is_dictionary(copy) ||
+        api->dictionary_get_value(copy, key) != primary || !api->equal(copy, stock))
+        goto done;
+    if (state->secondary_descriptor != secondary) {
+        result = CL_INFO_AUGMENT_STALE_SESSION;
+        goto done;
+    }
+    result = copy_owner_displays(api, owner, context, generation, primary,
+                                 0, 0, &array, secondary);
+    if (result != CL_INFO_AUGMENT_OK) goto done;
+    api->dictionary_set_value(copy, key, array);
+    if (api->dictionary_get_value(copy, key) != array)
+        result = CL_INFO_AUGMENT_DICTIONARY_FAILED;
+
+done:
+    release_if(api, array);
+    api->release(key);
+    if (result == CL_INFO_AUGMENT_OK &&
+        (state->secondary_descriptor != secondary ||
+         !owner_copy_state_is_current(state, owner, generation, primary, &context->profile)))
+        result = CL_INFO_AUGMENT_STALE_SESSION;
+    if (result == CL_INFO_AUGMENT_OK) *out_info = copy;
+    else release_if(api, copy);
+    return result;
 }

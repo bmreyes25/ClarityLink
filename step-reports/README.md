@@ -1,3 +1,7 @@
+## Campaign 71 — native receiver response assembly
+
+[Engineering result](CL-T111-ASTRA-RECEIVER-ENGINEERING-71.md) — explicit lab frame rate, stock-preserving response copy and Android ARMv7 execution.
+
 ## Cycle 14 — Stage B connected-state delta preparation (offline)
 
 - [CL-STAGEB-JMCS-CONNECTED-DELTA preparation](CL-STAGEB-JMCS-CONNECTED-DELTA-preparation.md) — reconciles existing evidence and Type111 prior art; fixed owner-gated reader and offline simulation added; no Honda contact; live collection disabled; NO-GO pending publication and hosted Offline CI, API 17 navigation regression, and CodeQL checks.

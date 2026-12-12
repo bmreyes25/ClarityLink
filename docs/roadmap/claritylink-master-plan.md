@@ -35,6 +35,8 @@ retained below for provenance and is not an active task list.
    comparative receiver evidence and the existing host model; it demonstrates
    that Honda need not have preexisting Type111 constructor code. It still
    does not establish Honda wire compatibility or a JMCS call site.
+   Campaign 71 validates lab frame rate and copies the response without
+   changing stock. Host plist checks and Android ARMv7 execution pass.
    The previous
    status record already used 0.0.1.15 for a distinct evidence iteration, so
    Campaign 65 maps descriptor factory, initialized integration, and generated

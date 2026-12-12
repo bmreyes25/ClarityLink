@@ -51,6 +51,8 @@ CL_JMCS_NATIVE_41 {
     cl_honda_setup_bridge_delivery;
     cl_honda_setup_bridge_parent_ended;
     cl_info_copy_session_displays_with_owner_context;
+    cl_info_copy_lab_server_info;
+    cl_receiver_display_set_lab_max_fps;
     cl_receiver_display_state_init;
     cl_receiver_display_begin_session;
     cl_receiver_display_set_capabilities;

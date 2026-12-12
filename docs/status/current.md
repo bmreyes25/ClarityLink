@@ -2,6 +2,13 @@
 
 This is the authoritative current project status. The [master roadmap](../roadmap/claritylink-master-plan.md) holds project milestones; [next action](next-action.md) holds the receiver work order.
 
+## Campaign 71 — [native receiver response assembly](../../step-reports/CL-T111-ASTRA-RECEIVER-ENGINEERING-71.md)
+
+The lab owner can now prepare a separate server-info response with a
+generation-bound frame rate and preserve the original for fallback. Host
+binary plist display checks and the Android API17 ARMv7 companion pass.
+Genuine receiver compatibility and publication remain open at **0.0.1.16**.
+
 ## CL-T111-FACTORY-RECEIVER-INTEGRATION-70 — service-boundary feasibility
 
 **QUESTION →** Can the reviewed CarPlay and Mitsubishi ExternalDisplay

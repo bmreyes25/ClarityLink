@@ -109,12 +109,22 @@ static void *api_dictionary_create(long capacity, const void *keys,
     return allocate_object(OBJ_DICTIONARY);
 }
 
+static int api_equal(const void *left, const void *right);
+
 static void api_dictionary_set(void *opaque, const void *key,
                                const void *value) {
     TestObject *dictionary = (TestObject *)opaque;
     uint32_t slot;
     ++dictionary_set_calls;
     if (dictionary_set_calls == fail_dictionary_set_at) return;
+    for (slot = 0; slot < dictionary->count && slot < 12u; ++slot) {
+        if (api_equal(dictionary->keys[slot], key)) {
+            retain_object((TestObject *)value);
+            release_object(dictionary->values[slot]);
+            dictionary->values[slot] = (TestObject *)value;
+            return;
+        }
+    }
     slot = dictionary->count++;
     if (slot >= 12u) return;
     dictionary->keys[slot] = (TestObject *)key;
@@ -232,6 +242,11 @@ static int api_equal(const void *left, const void *right) {
             if (!a->string[i]) return 1;
         }
     }
+    if (a->kind == OBJ_DICTIONARY && a->count == b->count && a->count <= 12u) {
+        for (i = 0; i < a->count; ++i)
+            if (api_dictionary_get(b, a->keys[i]) != a->values[i]) return 0;
+        return 1;
+    }
     return a == b;
 }
 
@@ -319,6 +334,16 @@ static int32_t run_append_success(void) {
         candidate_number->number != 111)
         return 4;
     return 0;
+}
+
+static void *copy_info(const void *stock) {
+    const TestObject *source = (const TestObject *)stock;
+    TestObject *copy = allocate_object(OBJ_DICTIONARY);
+    uint32_t i;
+    if (copy)
+        for (i = 0; i < source->count; ++i)
+            api_dictionary_set(copy, source->keys[i], source->values[i]);
+    return copy;
 }
 
 static int32_t run_lab_owner_descriptor(void) {
@@ -428,6 +453,8 @@ static int32_t run_lab_owner_descriptor(void) {
         cl_receiver_display_begin_session(&state, &api, generation,
             &primary_array, &primary_display, &context.profile) !=
             CL_RECEIVER_DISPLAY_OK ||
+        cl_receiver_display_set_lab_max_fps(&state, generation, 30) !=
+            CL_RECEIVER_DISPLAY_OK ||
         cl_receiver_display_set_geometry(&state, generation, &geometry) !=
             CL_RECEIVER_DISPLAY_OK ||
         cl_receiver_display_set_capabilities(&state, generation,
@@ -445,7 +472,13 @@ static int32_t run_lab_owner_descriptor(void) {
         return 202;
     descriptor = (TestObject *)state.secondary_descriptor;
     first_descriptor = descriptor;
-    if (!descriptor || descriptor->kind != OBJ_DICTIONARY || descriptor->count != 8u)
+    {
+        const void *key = api_string("maxFPS");
+        field = (TestObject *)api_dictionary_get(descriptor, key);
+        if (!field || field->kind != OBJ_NUMBER || field->number != 30) return 228;
+        api_release(key);
+    }
+    if (!descriptor || descriptor->kind != OBJ_DICTIONARY || descriptor->count != 9u)
         return 203;
     field = (TestObject *)api_dictionary_get(descriptor, &type_key);
     if (!field || field->kind != OBJ_NUMBER || field->number != 111)
@@ -491,6 +524,23 @@ static int32_t run_lab_owner_descriptor(void) {
     }
     api_release(output);
 
+    {
+        TestObject *stock = allocate_object(OBJ_DICTIONARY);
+        const void *key = api_string("displays");
+        void *response = 0;
+        api_dictionary_set(stock, key, &primary_array);
+        status = cl_info_copy_lab_server_info(&api, &owner, &context,
+            generation, stock, copy_info, &response);
+        if (status != CL_INFO_AUGMENT_OK || !response ||
+            api_dictionary_get(stock, key) != &primary_array) return 229;
+        output = (TestObject *)api_dictionary_get(response, key);
+        if (!output || output->count != 2u || output->values[0] != &primary_display ||
+            output->values[1] != descriptor) return 230;
+        api_release(response);
+        api_release(stock);
+        api_release(key);
+    }
+
     /* A capability withdrawal must make another advertisement ineligible;
      * the caller retains the untouched stock primary array for fallback. */
     if (cl_receiver_display_set_capabilities(&state, generation,
@@ -518,6 +568,8 @@ static int32_t run_lab_owner_descriptor(void) {
      * publish through the same callback table or primary array. */
     if (cl_receiver_display_begin_session(&state, &api, replacement_generation,
             &primary_array, &primary_display, &context.profile) !=
+            CL_RECEIVER_DISPLAY_OK ||
+        cl_receiver_display_set_lab_max_fps(&state, replacement_generation, 30) !=
             CL_RECEIVER_DISPLAY_OK ||
         cl_receiver_display_set_geometry(&state, replacement_generation,
             &geometry) != CL_RECEIVER_DISPLAY_OK ||

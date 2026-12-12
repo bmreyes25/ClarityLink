@@ -1,6 +1,7 @@
 #include <CoreFoundation/CoreFoundation.h>
 #include <assert.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <limits.h>
 
 #include "../../../src/claritylink-jmcs/native/info_augmentation.h"
@@ -504,6 +505,12 @@ static void test_owner_descriptor(CFArrayRef primary,
         CL_RECEIVER_DISPLAY_OK);
 }
 
+static void *copy_info(CLCFTypeRef stock) {
+    CFMutableDictionaryRef copy = CFDictionaryCreateMutableCopy(NULL, 0, stock);
+    if (copy) ++api_created;
+    return copy;
+}
+
 static void test_lab_owner_descriptor(CFArrayRef primary,
                                       CFDictionaryRef duplicate_descriptor,
                                       const CLDisplayProfile *accepted) {
@@ -538,6 +545,16 @@ static void test_lab_owner_descriptor(CFArrayRef primary,
         CL_RECEIVER_CAP_ALT_SCREEN, CL_RECEIVER_CAP_ALT_SCREEN) ==
         CL_RECEIVER_DISPLAY_OK);
 
+    assert(cl_receiver_display_register_secondary(&state, &api, &owner,
+        generation, NULL, NULL) == CL_RECEIVER_DISPLAY_INVALID_GEOMETRY);
+    assert(cl_receiver_display_set_lab_max_fps(&state, generation - 1, 24) ==
+           CL_RECEIVER_DISPLAY_STALE_GENERATION);
+    assert(cl_receiver_display_set_lab_max_fps(&state, generation, 121) ==
+           CL_RECEIVER_DISPLAY_INVALID_GEOMETRY);
+    assert(cl_receiver_display_set_lab_max_fps(&state, generation, 24) ==
+           CL_RECEIVER_DISPLAY_OK);
+    assert(cl_receiver_display_set_lab_max_fps(&state, generation, 30) ==
+           CL_RECEIVER_DISPLAY_INVALID_STATE);
     created_before = api_created;
     released_before = api_released;
     assert(cl_info_copy_session_displays_with_owner_context(
@@ -550,6 +567,30 @@ static void test_lab_owner_descriptor(CFArrayRef primary,
     assert(state.secondary_descriptor == CFArrayGetValueAtIndex(
         augmented, CFArrayGetCount(augmented) - 1));
     secondary = (CFDictionaryRef)state.secondary_descriptor;
+    CFMutableDictionaryRef stock = CFDictionaryCreateMutable(NULL, 0,
+        &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
+    CFDictionarySetValue(stock, CFSTR("displays"), primary);
+    CFDictionarySetValue(stock, CFSTR("name"), CFSTR("unchanged"));
+    void *response = NULL;
+    assert(cl_info_copy_lab_server_info(&api, &owner, &context, generation,
+        stock, copy_info, &response) == CL_INFO_AUGMENT_OK);
+    assert(CFDictionaryGetValue(stock, CFSTR("displays")) == primary);
+    assert(CFEqual(CFDictionaryGetValue(response, CFSTR("displays")), augmented));
+    if (getenv("CL_TEST_PLIST")) {
+        CFDataRef wire = serialize(response);
+        FILE *f = fopen(getenv("CL_TEST_PLIST"), "wb");
+        assert(f && wire);
+        size_t size = (size_t)CFDataGetLength(wire);
+        assert(fwrite(CFDataGetBytePtr(wire), 1, size, f) == size);
+        assert(fclose(f) == 0);
+        CFRelease(wire);
+    }
+    api.release(response);
+    fail_dictionary_set_at = dictionary_set_calls + 1;
+    assert(cl_info_copy_lab_server_info(&api, &owner, &context, generation,
+        stock, copy_info, &response) == CL_INFO_AUGMENT_DICTIONARY_FAILED && !response);
+    fail_dictionary_set_at = 0;
+    assert(CFDictionaryGetValue(stock, CFSTR("displays")) == primary);
     assert(CFNumberGetValue(CFDictionaryGetValue(secondary, CFSTR("type")),
         kCFNumberSInt64Type, &(int64_t){0}));
     {
@@ -607,6 +648,10 @@ static void test_lab_owner_descriptor(CFArrayRef primary,
     assert(!state.secondary_descriptor &&
            state.lifecycle == CL_RECEIVER_DISPLAY_CAPABILITIES_READY &&
            state.primary_descriptor == primary_descriptor);
+    assert(cl_info_copy_lab_server_info(&api, &owner, &context, generation,
+        stock, copy_info, &response) == CL_INFO_AUGMENT_STALE_SESSION && !response);
+    assert(!state.secondary_descriptor);
+    CFRelease(stock);
     assert(cl_receiver_display_set_capabilities(&state, generation,
         CL_RECEIVER_CAP_ALT_SCREEN, 0) == CL_RECEIVER_DISPLAY_OK);
     out = (void *)primary;
@@ -641,6 +686,8 @@ static void test_lab_owner_descriptor(CFArrayRef primary,
             duplicate_generation,
             &(CLReceiverDisplayGeometry){100, 60, 800, 480, 0, 0, 800, 480}) ==
             CL_RECEIVER_DISPLAY_OK);
+        assert(cl_receiver_display_set_lab_max_fps(&duplicate_state, duplicate_generation, 24)
+               == CL_RECEIVER_DISPLAY_OK);
         assert(cl_receiver_display_set_capabilities(&duplicate_state,
             duplicate_generation, CL_RECEIVER_CAP_ALT_SCREEN,
             CL_RECEIVER_CAP_ALT_SCREEN) == CL_RECEIVER_DISPLAY_OK);

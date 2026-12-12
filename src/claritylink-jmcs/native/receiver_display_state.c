@@ -125,6 +125,12 @@ static CLReceiverDisplayResult lab_validate_descriptor(
         return CL_RECEIVER_DISPLAY_STALE_GENERATION;
     if (!state->geometry_initialized || !valid_geometry(&state->secondary_geometry))
         return CL_RECEIVER_DISPLAY_INVALID_GEOMETRY;
+    /* Match valid_lab_geometry in the independent host plist reader. */
+    if (!state->lab_max_fps || state->secondary_geometry.logical_width_px > 4096 ||
+        state->secondary_geometry.logical_height_px > 4096 ||
+        state->secondary_geometry.physical_width_mm > 1000 ||
+        state->secondary_geometry.physical_height_mm > 1000)
+        return CL_RECEIVER_DISPLAY_INVALID_GEOMETRY;
     if (!lab_api_is_complete(api, state) ||
         !cl_info_uuid_is_canonical(state->profile->uuid) ||
         !primary_displays || !api->is_array(primary_displays))
@@ -171,7 +177,8 @@ static CLReceiverDisplayResult lab_validate_descriptor(
         CLCFTypeRef value = api->dictionary_get_value(descriptor, keys[i]);
         if (!value || !api->equal(value, expected[i])) goto done;
     }
-    if (!lab_expect_number(api, descriptor, "widthPhysical",
+    if (!lab_expect_number(api, descriptor, "maxFPS", state->lab_max_fps) ||
+        !lab_expect_number(api, descriptor, "widthPhysical",
             state->secondary_geometry.physical_width_mm) ||
         !lab_expect_number(api, descriptor, "heightPhysical",
             state->secondary_geometry.physical_height_mm) ||
@@ -236,10 +243,11 @@ static CLReceiverDisplayResult lab_create_descriptor(
         api->array_get_value_at_index(areas, 0) != area)
         goto allocation_failed;
     descriptor = api->dictionary_create_mutable(
-        8, state->profile->dictionary_key_callbacks,
+        9, state->profile->dictionary_key_callbacks,
         state->profile->dictionary_value_callbacks);
     if (!descriptor) goto allocation_failed;
     if (!lab_set_number(api, descriptor, "type", 111) ||
+        !lab_set_number(api, descriptor, "maxFPS", state->lab_max_fps) ||
         !lab_set_object(api, descriptor, "uuid", uuid) ||
         !lab_set_number(api, descriptor, "widthPixels",
             state->secondary_geometry.logical_width_px) ||
@@ -347,6 +355,7 @@ CLReceiverDisplayResult cl_receiver_display_state_init(
     state->receiver_initialized = 0;
     state->capabilities_initialized = 0;
     state->geometry_initialized = 0;
+    state->lab_max_fps = 0;
     state->begin_in_progress = 0;
     state->registration_in_progress = 0;
     state->advertisement_in_progress = 0;
@@ -423,6 +432,7 @@ CLReceiverDisplayResult cl_receiver_display_begin_session(
     state->receiver_initialized = 1;
     state->capabilities_initialized = 0;
     state->geometry_initialized = 0;
+    state->lab_max_fps = 0;
     state->begin_in_progress = 0;
     state->registration_in_progress = 0;
     state->registration_generation = 0;
@@ -457,6 +467,21 @@ CLReceiverDisplayResult cl_receiver_display_set_capabilities(
     state->capabilities_initialized = 1;
     if (!state->secondary_descriptor)
         state->lifecycle = CL_RECEIVER_DISPLAY_CAPABILITIES_READY;
+    return CL_RECEIVER_DISPLAY_OK;
+}
+
+CLReceiverDisplayResult cl_receiver_display_set_lab_max_fps(
+    CLReceiverDisplayState *state, uint64_t generation, int32_t fps) {
+    if (!state) return CL_RECEIVER_DISPLAY_INVALID_ARGUMENT;
+    if (!generation || generation != state->generation)
+        return CL_RECEIVER_DISPLAY_STALE_GENERATION;
+    if (!state->receiver_initialized || !state->profile ||
+        state->profile->augmentation_policy != CL_INFO_AUGMENT_POLICY_LAB_OWNER_DESCRIPTOR ||
+        state->registration_in_progress || state->secondary_descriptor ||
+        (state->lab_max_fps && state->lab_max_fps != fps))
+        return CL_RECEIVER_DISPLAY_INVALID_STATE;
+    if (fps < 1 || fps > 120) return CL_RECEIVER_DISPLAY_INVALID_GEOMETRY;
+    state->lab_max_fps = (unsigned)fps;
     return CL_RECEIVER_DISPLAY_OK;
 }
 
@@ -711,6 +736,7 @@ CLReceiverDisplayResult cl_receiver_display_end_session(
     state->profile = 0;
     state->secondary_geometry = (CLReceiverDisplayGeometry){0};
     state->geometry_initialized = 0;
+    state->lab_max_fps = 0;
     state->capabilities_initialized = 0;
     state->supported_capabilities = 0;
     state->accepted_capabilities = 0;

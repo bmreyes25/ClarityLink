@@ -47,6 +47,7 @@ typedef struct CLReceiverDisplayState {
     unsigned begin_in_progress : 1;
     unsigned registration_in_progress : 1;
     unsigned advertisement_in_progress : 1;
+    unsigned lab_max_fps : 7; /* zero until explicitly configured */
     uint64_t registration_generation;
     uint64_t advertisement_generation;
     CLCFTypeRef deferred_release_descriptor;
@@ -82,6 +83,8 @@ CLReceiverDisplayResult cl_receiver_display_begin_session(
 CLReceiverDisplayResult cl_receiver_display_set_capabilities(
     CLReceiverDisplayState *state, uint64_t generation,
     uint32_t supported, uint32_t accepted);
+CLReceiverDisplayResult cl_receiver_display_set_lab_max_fps(
+    CLReceiverDisplayState *state, uint64_t generation, int32_t fps);
 CLReceiverDisplayResult cl_receiver_display_set_geometry(
     CLReceiverDisplayState *state, uint64_t generation,
     const CLReceiverDisplayGeometry *geometry);

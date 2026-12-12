@@ -216,6 +216,17 @@ CLInfoAugmentResult cl_info_copy_session_displays_with_owner_context(
     CLInfoOwnedDescriptorValidator validate_owner_descriptor,
     void **out_displays);
 
+/* Serialized owner operation. Requires explicit registration and lab FPS.
+ * copy_mutable returns an owned shallow mutable dictionary copy using the
+ * profile's retaining tables. Keep stock and owner inputs immutable/alive
+ * through consumption. On failure serialize only stock. Release success
+ * before leaving the owner's serialization boundary. */
+CLInfoAugmentResult cl_info_copy_lab_server_info(
+    const CLCFAPI *api, const CLInfoSessionView *owner,
+    const struct CLReceiverDisplayOwnerContext *context, uint64_t generation,
+    CLCFTypeRef stock, CLCFMutableDictionaryRef (*copy_mutable)(CLCFTypeRef),
+    void **out_info);
+
 /* Replaces the mutable server-info dictionary's "displays" value with a
  * separately owned array containing every original descriptor plus one
  * candidate. Requires explicit accepted altScreen state as well as the

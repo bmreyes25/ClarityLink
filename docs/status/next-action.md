@@ -4,6 +4,11 @@ This is the one authoritative active roadmap. The project goal remains the origi
 
 ## Active engineering — initialized JMCS contribution boundary
 
+Campaign 71 removes the need for a writable stock response. Test the native
+copy against an authorized receiver encoder with a known primary and explicit
+frame rate. Compare all untouched fields and reject any change to the primary.
+Keep actual initialized invocation and withdrawal as separate gates.
+
 Campaign 69's geometry-bearing secondary descriptor remains in the existing
 lab builder; it does not need a Honda-prewritten Type111 constructor. Campaign
 70 reconciled the prior CarPlayService, ExternalDisplay, JMCS proxy, and
