@@ -68,6 +68,14 @@ retained below for provenance and is not an active task list.
    any conflicts with a new reviewed commit. Run exact-head checks on #213 before
    considering its merge. Do not merge #213 into the still-unmerged stack base
    as a substitute for consolidating #210 first.
+   Campaign 68 rechecked the Step 2–4 source and lab evidence against the
+   comparative receiver model and found no further descriptor responsibility
+   independently implementable from current inputs. Production construction
+   and integration remain blocked on an authorized version-matched JMCS
+   contract for initialized session/primary inputs, accepted capability,
+   descriptor schema/construction/validation and geometry, publication, and
+   same-session withdrawal/termination. No ordinary Honda diagnostic would
+   supply that development contract; see the [Campaign 68 decision](../../step-reports/CL-T111-RECEIVER-EXTENSION-68.md).
 4. **Genuine Type111 media delivery — Blocked.**
    The original JMCS same-session admission, authentication, and media contract
    remain unverified (issue

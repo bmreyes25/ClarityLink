@@ -46,11 +46,31 @@ cleanup. The first SIGILL exposed an unnecessary NEON build setting; VFPv3-D16
 now matches the tested emulator's CPU and the ELF attributes. See the [runtime
 report](../../step-reports/CL-T111-NATIVE-PRODUCER-RUNTIME-67.md) and [Campaign
 66 comparison](../../step-reports/CL-T111-MIB2-COMPARATIVE-ENGINEERING-66.md).
-This demonstrates lab implementation/runtime behavior, not an authorized
-receiver integration. The latest accepted checkpoint remains **0.0.1.16**.
-Do not mark v0.0.1.x complete until an initialized authorized receiver emits
-its secondary advertisement with original Type110 preserved. No additional
-independent lab test can establish the unavailable receiver interface.
+Campaign 68 rechecked the existing code and inputs against the Audi/Škoda
+extension architecture. The existing state and advertisement path already
+cover the project-owned responsibilities for primary preservation, secondary
+identity/role, separate geometry, accepted-capability and generation gates,
+validation, withdrawal, and cleanup. No further lab implementation is
+justified from the available inputs. The exact remaining dependency is an
+authorized, version-matched interface for firmware 1.F1A2.45 that supplies the
+initialized JMCS session/generation and primary objects, accepted Type111
+capability, production descriptor constructor/schema/validator and negotiated
+geometry, a pre-serialization contribution point, and same-session withdrawal
+and termination callbacks. The bounded [Campaign 54 review](../../step-reports/cl-54-receiver-compatibility-authority.md)
+found no such public contract; the Audi/Škoda hooks and QNX ABI are not Honda
+authority. A separately initialized companion is not initialized-JMCS
+integration. See [Campaign 68](../../step-reports/CL-T111-RECEIVER-EXTENSION-68.md).
+
+No additional ordinary Honda read-only diagnostic artifact would materially
+change this decision: the missing datum is an authorized development API/source
+contract, not another observation of the shipped binary or display topology.
+Do not repeat the producer runtime, broad artifact inventory, or sessionless
+`/info` experiment. If the version-matched contract becomes available, test a
+minimal adapter through the existing owner with primary-preserving and
+capability-withdrawal negative controls, then compile API17 ARMv7. The latest
+accepted checkpoint remains **0.0.1.16**. Do not mark v0.0.1.x complete until
+an authorized initialized receiver emits its secondary advertisement with
+original Type110 preserved.
 
 # Campaign 65 — receiver-side advertisement engineering
 

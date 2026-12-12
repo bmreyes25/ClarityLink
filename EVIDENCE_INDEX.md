@@ -1,5 +1,9 @@
 > **Historical log.** This file accumulates dated records and is kept for provenance. For current status read [docs/status/README.md](docs/status/README.md).
 
+# Campaign 68 receiver extension feasibility — 2026-12-12
+
+- [Campaign 68 decision](step-reports/CL-T111-RECEIVER-EXTENSION-68.md) — rechecks the Step 2–4 gap against the existing owner, the pinned Audi/Škoda extension model, and the bounded authorized-interface review. No new code is justified without a version-matched JMCS session/descriptor/publication/withdrawal contract; ordinary vehicle diagnostics do not provide that input.
+
 # Campaign 67 native producer runtime — 2026-12-12
 
 - [Campaign 67 runtime report](step-reports/CL-T111-NATIVE-PRODUCER-RUNTIME-67.md) — the compiled API17 ARMv7 companion executes the lab descriptor producer and lifecycle in an ARM emulator; NEON incompatibility found by SIGILL was corrected. Production receiver integration remains open.
