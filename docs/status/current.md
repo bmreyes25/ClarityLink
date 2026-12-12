@@ -1,6 +1,43 @@
-# Current status — 2026-12-11
+# Current status — 2026-12-12
 
 This is the authoritative current project status. The [master roadmap](../roadmap/claritylink-master-plan.md) holds project milestones; [next action](next-action.md) holds the receiver work order.
+
+## CL-T111-MIB2-COMPARATIVE-ENGINEERING-66 — factory receiver comparison
+
+**QUESTION →** Which responsibilities of the Audi `dio_manager` secondary-
+display extension are general receiver work, and what can ClarityLink implement
+and test on Android API 17 without importing QNX or Audi internals?
+
+**OBSERVATION →** Pinned Audi source documents an independent Type111 producer
+inside the existing CarPlay receiver process, a preflighted `/info` advert,
+accepted-feature handling, secondary-only SETUP/teardown, and separate platform
+display integration. ClarityLink already owns the session-state model,
+primary-preserving copy, capability/generation gates, withdrawal, transport
+model and downstream display host. It lacked a concrete in-project descriptor
+creator and a native-companion build containing that producer path.
+
+**IMPLEMENTATION →** Commit [`8991a56`](https://github.com/bmreyes25/ClarityLink/commit/8991a56997a73c1677b4ad2c3bc7b76a3174706b)
+adds a policy-gated lab descriptor producer inside the existing receiver state
+and tests it through the existing advertisement path. Campaign 66 also adds
+those existing display/advertisement C entry points to the guarded API17 ARMv7
+shared-object build. The comparative matrix pins four source repositories and
+separates developer vehicle reports, community reports, build/runtime evidence
+and target-specific assumptions. See the [campaign report](../../step-reports/CL-T111-MIB2-COMPARATIVE-ENGINEERING-66.md).
+
+**LIMIT →** The descriptor is a project lab format. It does not establish a
+Honda descriptor schema, initialized JMCS integration, production capability
+acceptance, genuine receiver-generated advertisement or iPhone acceptance.
+Audi QNX ARMv7 evidence does not establish Android Bionic/API17 compatibility;
+ClarityLink's API17 build checks are separate. Production `.17` remains open,
+and **0.0.1.16 remains the latest accepted numerical checkpoint**. The
+independent Clusters host project declares no license at its pinned revision;
+Campaign 66 copied no third-party source. `safeForHonda() == false`.
+
+**NEXT ACTION →** Continue offline work only where it advances the existing
+project-owned receiver producer or its API17 companion. Connect it to a receiver
+only through a documented/authorized interface that supplies the real primary,
+same-session accepted state, production descriptor rules and withdrawal
+notifications. No vehicle operation is authorized.
 
 ## CL-T111-UPSTREAM-BUILD-65 — receiver-side advertisement engineering
 
@@ -14,31 +51,26 @@ Campaign 63–64 project-owned factory/state interfaces. The consolidated
 [receiver input specification](../architecture/receiver-advertisement-inputs.md)
 is the implementation reference.
 
-**OBSERVATION →** The project already owns the single display-state lifecycle,
-generation/accepted-capability checks, geometry validation, reference-preserving
-primary copy, and withdrawal. Honda evidence establishes a one-main-screen
-producer in the reviewed `/info` path and separate physical/logical observations;
-it does not define a production secondary descriptor, initialized-session input
-API, or publication callback. Comparative receiver data is not Honda authority.
-No version-matched authorized Honda/Mitsubishi source, SDK, descriptor schema,
-or call-site specification was identified in the checkout or USB project inputs.
+**OBSERVATION →** Step 1 reconciled the preserved Honda data and identified the
+production receiver inputs that remain unavailable. Campaign 66 confirmed that
+the existing project-owned lifecycle can support an explicit lab-only
+constructor; comparative Audi data is not Honda authority. No authorized Honda
+descriptor schema or initialized-session call-site contract is present.
 
 **CONCLUSION →** The input specification is complete as a bounded statement of
 known and unavailable inputs, not as production protocol semantics. Step 1 is
 published at development checkpoint **0.0.1.16**. Preserve the historical
-0.0.1.15 evidence iteration. Steps 2–4 remain unaccepted; no production factory,
-initialized receiver integration, or receiver-generated advertisement is
-established. Existing Campaign 64 components already contain the project-owned
-factory/state responsibility, so new code without the supplier constructor and
-schema would only duplicate or guess.
+0.0.1.15 evidence iteration. The lab-only factory now exists, but production
+Steps 2–4 remain unaccepted: no Honda schema, initialized receiver integration,
+or receiver-generated advertisement is established.
 
-**NEXT ACTION →** Obtain the exact authorized version-matched receiver
-development input: initialized-session interface, descriptor schema and
-construction/validation rules, accepted-capability source, and publication plus
-withdrawal call points. Until then, stop production-oriented Steps 2–4; do not
-repeat the broad artifact inventory or sessionless `/info` experiment. Version
-mapping and all four step statuses are recorded in the input specification.
-`safeForHonda() == false`; offline only.
+**NEXT ACTION →** Keep the lab producer reusable and production-disabled.
+Obtain only the exact version-matched initialized-receiver contract if an
+authorized development source becomes available: primary/session inputs,
+accepted-capability source, descriptor construction/validation, publication and
+withdrawal call points. Do not repeat broad artifact inventories or sessionless
+`/info` experiments. Version mapping and step status are recorded in the input
+specification. `safeForHonda() == false`; offline only.
 
 ## CL-T111-UPSTREAM-IMPLEMENTATION-64 — receiver-owned display lifecycle (offline implementation)
 

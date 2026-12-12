@@ -16,6 +16,14 @@ EXPORTS = {
     "cl_honda_setup_bridge_complete",
     "cl_honda_setup_bridge_delivery",
     "cl_honda_setup_bridge_parent_ended",
+    "cl_info_copy_session_displays_with_owner_context",
+    "cl_receiver_display_state_init",
+    "cl_receiver_display_begin_session",
+    "cl_receiver_display_set_capabilities",
+    "cl_receiver_display_set_geometry",
+    "cl_receiver_display_register_secondary",
+    "cl_receiver_display_withdraw_secondary",
+    "cl_receiver_display_end_session",
 }
 
 

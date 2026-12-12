@@ -73,24 +73,25 @@ call points. Neither static inspection of the preserved receiver nor a generic
 API 17 build can create that authority. Repeating firmware inventories,
 sessionless requests, or comparative receiver traces will not resolve it.
 
-## Step 2 factory feasibility
+## Step 2 production factory feasibility and lab implementation
 
-Source review of `info_augmentation.c` and `receiver_display_state.c` found no
-production descriptor constructor to complete with the inputs available here.
-The current `cl_info_create_type111_candidate()` is explicitly synthetic: it
-creates only `type=111` and a caller-supplied UUID, uses the synthetic-only
-policy, and does not construct authoritative geometry, role, or the remaining
-Honda descriptor fields. The owner-factory boundary calls a supplied
-constructor/validator; it intentionally contains no fallback schema. Existing
-state code already validates geometry bounds, accepted capability, generation,
-primary membership, and pointer-distinct ownership. It cannot validate unknown
-Honda field names, types, and semantics.
+Honda-specific descriptor construction remains impossible to claim from the
+available inputs. The current `cl_info_create_type111_candidate()` remains
+synthetic-only and creates only `type=111` plus a caller-supplied UUID. The
+owner-factory policy still requires an owner-supplied constructor and validator
+for production. The reviewed Honda field insertion path selects one primary
+Screen and does not establish a second display schema.
 
-Therefore no new production or laboratory constructor is justified by these
-inputs. Wrapping the synthetic candidate would only repackage the already
-implemented two-field test object and would not answer Step 2. The existing
-Campaign 64 test/runtime evidence remains valid for generic ownership and
-lifecycle checks, but does not establish descriptor construction.
+Campaign 66 implemented a separate, explicitly selected
+`CL_INFO_AUGMENT_POLICY_LAB_OWNER_DESCRIPTOR` path inside the existing
+`receiver_display_state` owner. It creates and revalidates a four-field
+comparative lab object (`type`, `uuid`, `widthPixels`, `heightPixels`) using
+project-provided geometry and the existing accepted-capability/generation
+state. `info_augmentation` then copies it after the unchanged primary using its
+existing publication path. The native companion's API17 ARMv7 build now
+includes these existing C entry points. This closes a project-owned laboratory
+construction/build gap; it does not convert those comparative fields into
+Honda production semantics, nor does it establish a JMCS caller.
 
 The missing inputs can legitimately come from one of these authorized sources:
 
@@ -118,7 +119,7 @@ comparative receiver fields as a substitute.
 | Step | Project-owned status | Evidence level | Remaining dependency | Checkpoint |
 |---|---|---|---|---|
 | 1. Authoritative input specification | Specified, production semantics explicitly incomplete | A/B evidence reconciled; no C specification available | Authorized version-matched receiver development specification | 0.0.1.16 |
-| 2. Secondary descriptor factory | Existing factory/validator seam and fail-closed owner lifecycle; no production constructor | Campaign 64 host and ARM/API17 compilation/lab checks | Honda schema, construction authority, geometry and validator contract | 0.0.1.17 |
+| 2. Secondary descriptor factory | Lab-only concrete builder and validator now reuse owner state and advertisement copy; production constructor remains disabled | Host ASan/UBSan, API17 ARMv7 compile and Unicorn execution; native companion ELF build | Honda descriptor schema/role, authoritative geometry and owner construction/validation contract | **Open; 0.0.1.17 not assigned** |
 | 3. Initialized receiver integration | Not implemented | No authorized receiver integration | Source/SDK call site, initialized session input and lifecycle notifications | 0.0.1.18 |
 | 4. Receiver-generated advertisement | Not implemented | No receiver-generated initialized-session output | Authorized publication/serialization and withdrawal contract | 0.0.1.19 |
 

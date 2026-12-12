@@ -20,15 +20,21 @@ retained below for provenance and is not an active task list.
 3. **Original JMCS secondary-display modernization — In Progress.**
    Campaign 64 implements a project-owned receiver display state/lifecycle and
    reuses Campaign 63's owner-factory interface. Campaign 65's authoritative
-   receiver input specification is published at **0.0.1.16**. The previous
+   receiver input specification is published at **0.0.1.16**. Campaign 66
+   adds a policy-gated comparative lab descriptor builder/validator inside the
+   existing state and advertisement path and links it into the existing API17
+   ARMv7 shared-object build. It preserves the primary and supports local
+   withdrawal, but is not Honda production construction or JMCS integration.
+   The previous
    status record already used 0.0.1.15 for a distinct evidence iteration, so
    Campaign 65 maps descriptor factory, initialized integration, and generated
    advertisement to the next available checkpoints 0.0.1.17, .18, and .19.
    Step 1 specifies available/unknown inputs but does not supply production
    descriptor semantics. No version-matched authorized receiver source/SDK or
-   call-site contract was identified. Steps 2–4 remain open; the 0.0.1.x gate
-   remains open until an authorized initialized receiver generates the
-   advertisement while preserving original Type110.
+   call-site contract was identified. Production Steps 2–4 remain open and
+   **0.0.1.17 has not been assigned**. The 0.0.1.x gate remains open until an
+   authorized initialized receiver generates the advertisement while
+   preserving original Type110.
    The lab uses canonical UUIDs to distinguish primary and secondary displays
    across identity loading and capability serialization. The offline
    [observer](../status/current.md#campaign-55--offline-receiver-diagnostics)

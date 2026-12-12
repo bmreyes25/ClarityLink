@@ -4,16 +4,18 @@ This is the one authoritative active roadmap. The project goal remains the origi
 
 ## Active dependency — authorized receiver development interface
 
-Campaign 64's offline implementation and reproduction checkpoint is complete
-in the current branch. The remaining v0.0.1.x acceptance dependency is a
-version-matched, authorized receiver development interface that supplies the
-initialized session's primary descriptor and generation, accepted capability
-state, authoritative descriptor schema/constructor and validator, synchronous
+Campaigns 65–66 retain the single Campaign 64 state owner and add a concrete
+four-field lab descriptor producer, secondary copy and withdrawal path to the
+existing API17 ARMv7 native companion build. The lab path is a project test
+format, not Honda production schema. The remaining production dependency is a
+version-matched authorized receiver interface supplying the initialized
+session's primary descriptor and generation, same-session accepted capability,
+authoritative descriptor schema/constructor and validator, synchronous
 contribution point before response serialization, and withdrawal tied to that
-same session. The Campaign 64 owner context is explicit and preserves the
-existing `CLInfoSessionView` and `CLDisplayProfile` layouts. Until that input is
-available, production descriptor construction stays disabled and no Honda
-compatibility claim is made.
+same session. The owner context preserves existing
+`CLInfoSessionView`/`CLDisplayProfile` layouts. Until such a contract exists,
+production descriptor construction stays disabled and no Honda compatibility
+claim is made.
 
 The full local suite passes **2,930 tests, 29 skipped, 68 subtests**, with
 strict API17 ARM/Unicorn execution. On published commit `9a2d240`, hosted
@@ -36,6 +38,8 @@ causes have not been identified. Repository owner follow-up: inspect organizatio
 and repository Actions policy plus startup logs for this run. Do not rely on
 those failed checks as a safety approval.
 
+Campaign 66's focused native and shared-object checks are reported in its
+[comparative receiver report](../../step-reports/CL-T111-MIB2-COMPARATIVE-ENGINEERING-66.md).
 **Acceptance remains open:** compile and lab tests are not authorized receiver
 integration. Do not mark v0.0.1.x complete until an initialized authorized
 receiver emits its secondary advertisement with original Type110 preserved.
@@ -49,20 +53,20 @@ iteration; preserve that history. Continue the sequence as follows:
 | Step | Checkpoint | Current state | Acceptance gate |
 |---|---:|---|---|
 | 1. Authoritative receiver input specification | 0.0.1.16 | Complete as a bounded input inventory; production semantics remain unavailable | Identify every required input and provenance; separate known values from unknown production rules |
-| 2. Secondary descriptor factory | 0.0.1.17 | Existing owner factory/validator boundary and state lifecycle; no production factory | Authorized Honda descriptor schema, construction authority, and validation rules |
+| 2. Secondary descriptor factory | **Open; 0.0.1.17 not assigned** | Concrete lab-only descriptor builder/validator now reuses owner state and advertisement copy; production construction remains disabled | Authorized Honda descriptor schema/role, construction authority, negotiated geometry and validation rules |
 | 3. Initialized receiver integration | 0.0.1.18 | Not established | Supported source/SDK call site with live session identity, accepted capabilities, and lifecycle notifications |
 | 4. Receiver-generated secondary advertisement | 0.0.1.19 | Not established | Actual authorized receiver output, unchanged primary, supported withdrawal, restored primary-only output, and negative control |
 
 The single authoritative input specification is the
 [receiver advertisement input specification](../architecture/receiver-advertisement-inputs.md).
-The smallest remaining dependency is an authorized, version-matched
-Honda/Mitsubishi receiver development interface that supplies initialized
-session and primary-display inputs, authoritative accepted capabilities,
-secondary descriptor construction/schema and validation, plus publication and
-withdrawal call points. Existing project code already owns display state,
-generation checks, geometry validation, primary preservation, and withdrawal;
-do not create another owner or simulator. Until this dependency is available,
-do not fabricate production values or claim completion of Steps 2–4.
+Campaign 66 added project-owned construction for an explicitly lab-only
+four-field descriptor and included the existing state/advertisement code in the
+API17 ARMv7 shared-object build. The latest accepted numerical checkpoint
+remains **0.0.1.16**; lab construction does not satisfy production Step 2.
+Production Steps 2–4 require a legitimate version-matched receiver interface
+with initialized primary/session inputs, same-session accepted capability,
+descriptor construction/schema/validation, and publication/withdrawal call
+points. Keep the lab policy separate and do not fabricate Honda values.
 
 ## Historical next action — Campaign 58 (superseded)
 

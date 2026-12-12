@@ -1,10 +1,9 @@
 #!/bin/sh
 set -eu
 
-# Build the existing independently authored SETUP bridge and project-owned
-# transport lifecycle as an API17 ARM shared object. This proves compiler/ELF
-# compatibility only; the callback
-# table is deliberately not a recovered Honda ABI and this output is not an
+# Build the existing project-owned SETUP and secondary-display components as
+# an API17 ARM shared object. This proves compiler/ELF compatibility only; the
+# callback tables are not recovered Honda ABIs and this output is not an
 # installable JMCS extension.
 
 script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
@@ -51,6 +50,14 @@ CL_JMCS_NATIVE_41 {
     cl_honda_setup_bridge_complete;
     cl_honda_setup_bridge_delivery;
     cl_honda_setup_bridge_parent_ended;
+    cl_info_copy_session_displays_with_owner_context;
+    cl_receiver_display_state_init;
+    cl_receiver_display_begin_session;
+    cl_receiver_display_set_capabilities;
+    cl_receiver_display_set_geometry;
+    cl_receiver_display_register_secondary;
+    cl_receiver_display_withdraw_secondary;
+    cl_receiver_display_end_session;
   local: *;
 };
 EOF
@@ -63,7 +70,8 @@ native="$repo/src/claritylink-jmcs/native"
   -Wl,-soname,libcl_jmcs_native_41_proof.so \
   -I"$native" "$native/setup_dispatch.c" \
   "$native/honda_setup_bridge.c" "$native/honda_cflite_adapter.c" \
-  "$native/honda_setup_transport.c" \
+  "$native/honda_setup_transport.c" "$native/info_augmentation.c" \
+  "$native/receiver_display_state.c" \
   -o "$out/libcl_jmcs_native_41_proof.so"
 
 "$readelf" -h -A -d --dyn-syms -V -r \

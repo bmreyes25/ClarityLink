@@ -8,6 +8,7 @@ See [R7C3 report](43t1-r7c3-final-android-integration-closure.md): test-only JNI
 
 ## Current / latest milestones
 
+- [CL-T111-MIB2-COMPARATIVE-ENGINEERING-66 — factory receiver comparison](CL-T111-MIB2-COMPARATIVE-ENGINEERING-66.md) — pins the Audi/Skoda receiver projects, compares DIO/ScreenAlt with Honda JMCS and ClarityLink, and records a concrete lab-only descriptor producer plus API17 ARMv7 native-companion build evidence. Production Honda schema and receiver integration remain open.
 - [CL-T111-UPSTREAM-BUILD-65 — Step 1 input specification and Step 2 feasibility](CL-T111-UPSTREAM-BUILD-65.md) — source-backed receiver input matrix; no authoritative production constructor/schema or initialized publication call point is available.
 - [CL-T111-DECISIVE-INTEGRATION-60 — receiver-source integration checkpoint](CL-T111-DECISIVE-INTEGRATION-60.md) — validates project-owned companion initialization in a local API17 ARMv7 process and defines the source-level JMCS call sites; an authorized version-matched receiver source/build package and genuine iPhone bench acceptance remain outstanding.
 - [CL-REPO-MAIN-INTEGRATION-52 — main integration and Campaign 53 handoff](CL-REPO-MAIN-INTEGRATION-52.md) — records the reviewed integration candidate, index corrections, verification, and exact merge/transition state.
