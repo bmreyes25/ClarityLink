@@ -84,7 +84,7 @@
       },
       {
         "path": "docs/status/current.md",
-        "sha256": "121749e686dfac25c7b648f6fb49fe1ff3589fb3508064a6bcfe28ee5290b73a"
+        "sha256": "853257695af868737598e4d41dfd2a750a820096df8a0a1684f4cdd08a3f1c05"
       },
       {
         "path": "docs/status/milestones.json",
@@ -485,5 +485,6 @@
   "cl_t111_jmcs_transport_54_02_integrity_note": "CL-T111-JMCS-TRANSPORT-54-02: refreshed the current status digest for the transport portability correction and future decoder verification requirements. Historical review and approval records remain unchanged.",
   "cl_t111_jmcs_advertise_54_02_integrity_note": "Refreshed the mutable status digest for the receiver-built server-info and stock HTTP control experiments and the sequential Campaign 54 work order. Historical review records are unchanged.",
   "campaign60_checkpoint_integrity_note": "CL-T111-DECISIVE-INTEGRATION-60 (2026-12-11): refreshed exact-content hashes for current status, active blockers, and dependency map after recording the authorized source-level JMCS integration direction and bounded API17 ARMv7 process result. Integrity only; historical review ranges, review_status, and approval_claimed remain unchanged.",
-  "cl_t111_upstream_implementation_64_integrity_note": "CL-T111-UPSTREAM-IMPLEMENTATION-64 follow-up (2026-12-12): refreshed the exact-content hash for docs/status/current.md after recording successful hosted Offline CI, CodeQL, and API17 runtime recovery on commit 9a2d240 plus the remaining public-safety workflow startup blocker. Integrity refresh only; historical CL-R0 review ranges, review_status, and approval_claimed are unchanged."
+  "cl_t111_upstream_implementation_64_integrity_note": "CL-T111-UPSTREAM-IMPLEMENTATION-64 follow-up (2026-12-12): refreshed the exact-content hash for docs/status/current.md after recording successful hosted Offline CI, CodeQL, and API17 runtime recovery on commit 9a2d240 plus the remaining public-safety workflow startup blocker. Integrity refresh only; historical CL-R0 review ranges, review_status, and approval_claimed are unchanged.",
+  "cl_t111_upstream_build_65_integrity_note": "Campaign 65 Step 1 (2026-12-12): refreshed only the current-content SHA-256 for docs/status/current.md after its bounded receiver input status update. This is an integrity refresh, does not change historical scope hashes, review status, reviewer identity, or approval_claimed, and extends no review."
 }

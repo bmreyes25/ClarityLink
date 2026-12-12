@@ -1,5 +1,11 @@
 # Receiver owned display state and advertisement boundary
 
+## Advertisement input specification
+
+Campaign 65 input provenance, requirements, and the current production blocker are
+maintained in the single [receiver advertisement input specification](receiver-advertisement-inputs.md).
+This document describes the project-owned state and lifecycle implementation.
+
 ## Implemented project boundary
 
 `src/claritylink-jmcs/native/receiver_display_state.{h,c}` owns one in-memory

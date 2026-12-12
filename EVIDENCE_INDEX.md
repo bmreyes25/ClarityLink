@@ -1,5 +1,10 @@
 > **Historical log.** This file accumulates dated records and is kept for provenance. For current status read [docs/status/README.md](docs/status/README.md).
 
+# Campaign 65 receiver advertisement input specification — 2026-12-12
+
+- [Authoritative receiver input specification](docs/architecture/receiver-advertisement-inputs.md) — provenance matrix for session ownership, primary/secondary identity, physical/logical/presentation geometry, capabilities, descriptor construction/validation, publication, and withdrawal. Step 1 meets its evidence-specification acceptance but leaves production semantics unavailable.
+- [Campaign 65 Step 1 experiment record](step-reports/CL-T111-UPSTREAM-BUILD-65.md) — bounded source comparison and Step 2 feasibility result; no new production constructor is justified by available evidence.
+
 # Report index reconciliation — 2026-12-06
 
 These preserved records were missing from the public report indexes. This entry

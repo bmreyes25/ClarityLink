@@ -40,6 +40,30 @@ those failed checks as a safety approval.
 integration. Do not mark v0.0.1.x complete until an initialized authorized
 receiver emits its secondary advertisement with original Type110 preserved.
 
+# Campaign 65 — receiver-side advertisement engineering
+
+**Current result:** Step 1 input specification is published at **0.0.1.16**.
+The prior current-status record already uses 0.0.1.15 for an earlier evidence
+iteration; preserve that history. Continue the sequence as follows:
+
+| Step | Checkpoint | Current state | Acceptance gate |
+|---|---:|---|---|
+| 1. Authoritative receiver input specification | 0.0.1.16 | Complete as a bounded input inventory; production semantics remain unavailable | Identify every required input and provenance; separate known values from unknown production rules |
+| 2. Secondary descriptor factory | 0.0.1.17 | Existing owner factory/validator boundary and state lifecycle; no production factory | Authorized Honda descriptor schema, construction authority, and validation rules |
+| 3. Initialized receiver integration | 0.0.1.18 | Not established | Supported source/SDK call site with live session identity, accepted capabilities, and lifecycle notifications |
+| 4. Receiver-generated secondary advertisement | 0.0.1.19 | Not established | Actual authorized receiver output, unchanged primary, supported withdrawal, restored primary-only output, and negative control |
+
+The single authoritative input specification is the
+[receiver advertisement input specification](../architecture/receiver-advertisement-inputs.md).
+The smallest remaining dependency is an authorized, version-matched
+Honda/Mitsubishi receiver development interface that supplies initialized
+session and primary-display inputs, authoritative accepted capabilities,
+secondary descriptor construction/schema and validation, plus publication and
+withdrawal call points. Existing project code already owns display state,
+generation checks, geometry validation, primary preservation, and withdrawal;
+do not create another owner or simulator. Until this dependency is available,
+do not fabricate production values or claim completion of Steps 2–4.
+
 ## Historical next action — Campaign 58 (superseded)
 
 **Campaign 58 keeps 0.0.1.x open.** Obtain a version-matched supplier contract or authorized source build for the initialized display producer. The [recovered init declaration](../../step-reports/41c-jmcs-init-service.md) and Android 4.2 loader support show that an authorized service build can load a separate library through LD_PRELOAD. This establishes a platform loading seam, not the receiver callback or session-data access. After startup, reviewed Binder interfaces expose application and display controls, while the receiver session, main screen registration, and server-info construction remain internal to JMCS. The checked SETUP path handles Type110 and skips Type111, which establishes behavior in that binary path without establishing intent or a universal product limitation. Static analysis places setup and serialization in the original process but does not prove secondary behavior. The [startup review](../../research/runtime/r6c-carplay-startup-chain.md) places session handling in the native receiver. The [display review](../../research/carplay/honda-altscreen-gap-analysis.md) traces one main screen statically. These observations do not establish an external registration point or deliberate suppression. The missing sessionless property is specific to that state.

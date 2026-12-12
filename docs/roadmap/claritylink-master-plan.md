@@ -19,10 +19,16 @@ retained below for provenance and is not an active task list.
    admission; Presentation remains a lab option, not the required final host.
 3. **Original JMCS secondary-display modernization — In Progress.**
    Campaign 64 implements a project-owned receiver display state/lifecycle and
-   reuses Campaign 63's owner-factory interface for **0.0.1.x
-   secondary-display advertisement**. The 0.0.1.x gate remains open until an
-   authorized initialized receiver generates the advertisement while
-   preserving original Type110.
+   reuses Campaign 63's owner-factory interface. Campaign 65's authoritative
+   receiver input specification is published at **0.0.1.16**. The previous
+   status record already used 0.0.1.15 for a distinct evidence iteration, so
+   Campaign 65 maps descriptor factory, initialized integration, and generated
+   advertisement to the next available checkpoints 0.0.1.17, .18, and .19.
+   Step 1 specifies available/unknown inputs but does not supply production
+   descriptor semantics. No version-matched authorized receiver source/SDK or
+   call-site contract was identified. Steps 2–4 remain open; the 0.0.1.x gate
+   remains open until an authorized initialized receiver generates the
+   advertisement while preserving original Type110.
    The lab uses canonical UUIDs to distinguish primary and secondary displays
    across identity loading and capability serialization. The offline
    [observer](../status/current.md#campaign-55--offline-receiver-diagnostics)

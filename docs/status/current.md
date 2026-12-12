@@ -2,6 +2,44 @@
 
 This is the authoritative current project status. The [master roadmap](../roadmap/claritylink-master-plan.md) holds project milestones; [next action](next-action.md) holds the receiver work order.
 
+## CL-T111-UPSTREAM-BUILD-65 — receiver-side advertisement engineering
+
+**QUESTION →** Which authoritative receiver inputs are needed to construct,
+publish, and withdraw a secondary Navigation descriptor, and does an authorized
+development interface make those inputs available?
+
+**METHOD →** Reconcile the existing JMCS source/runtime findings, display
+observations, comparative 43P evidence, authorized development records, and the
+Campaign 63–64 project-owned factory/state interfaces. The consolidated
+[receiver input specification](../architecture/receiver-advertisement-inputs.md)
+is the implementation reference.
+
+**OBSERVATION →** The project already owns the single display-state lifecycle,
+generation/accepted-capability checks, geometry validation, reference-preserving
+primary copy, and withdrawal. Honda evidence establishes a one-main-screen
+producer in the reviewed `/info` path and separate physical/logical observations;
+it does not define a production secondary descriptor, initialized-session input
+API, or publication callback. Comparative receiver data is not Honda authority.
+No version-matched authorized Honda/Mitsubishi source, SDK, descriptor schema,
+or call-site specification was identified in the checkout or USB project inputs.
+
+**CONCLUSION →** The input specification is complete as a bounded statement of
+known and unavailable inputs, not as production protocol semantics. Step 1 is
+published at development checkpoint **0.0.1.16**. Preserve the historical
+0.0.1.15 evidence iteration. Steps 2–4 remain unaccepted; no production factory,
+initialized receiver integration, or receiver-generated advertisement is
+established. Existing Campaign 64 components already contain the project-owned
+factory/state responsibility, so new code without the supplier constructor and
+schema would only duplicate or guess.
+
+**NEXT ACTION →** Obtain the exact authorized version-matched receiver
+development input: initialized-session interface, descriptor schema and
+construction/validation rules, accepted-capability source, and publication plus
+withdrawal call points. Until then, stop production-oriented Steps 2–4; do not
+repeat the broad artifact inventory or sessionless `/info` experiment. Version
+mapping and all four step statuses are recorded in the input specification.
+`safeForHonda() == false`; offline only.
+
 ## CL-T111-UPSTREAM-IMPLEMENTATION-64 — receiver-owned display lifecycle (offline implementation)
 
 **QUESTION →** Can the project implement the receiver-owned display state and advertisement lifecycle behind Campaign 63's interface without guessing Honda descriptor fields or sourcing unauthorized receiver internals?
