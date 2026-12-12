@@ -28,6 +28,7 @@ struct MockState {
     int wrong_context_calls;
     int stock_status;
     int extract_count;
+    int foreign_parent;
     int extract_result;
     int build_status;
     int validate_ready;
@@ -78,7 +79,7 @@ static CLHondaExtractStatus extract_type111(
         return (CLHondaExtractStatus)mock->extract_result;
     memset(out_request, 0, sizeof(*out_request));
     out_request->stream_type = 111;
-    out_request->parent_session = mock->session;
+    out_request->parent_session = mock->foreign_parent ? (void *)mock : mock->session;
     out_request->parent_generation = 3;
     out_request->stream_connection = (const void *)(uintptr_t)0x5550;
     out_request->stream_generation = 8;
@@ -366,6 +367,16 @@ static int test_commit_failure_and_duplicate_reject(void) {
     if (cl_honda_setup_bridge_parent_ended(&result) !=
             CL_HONDA_BRIDGE_PARENT_ENDED || mock.stock_release_calls != 0)
         return 4;
+    configure(&mock, &bindings);
+    /* Matching generation and capability must not redirect stock SETUP
+     * into another parent's child validator. */
+    mock.foreign_parent = 1;
+    if (cl_honda_setup_bridge_call(&bindings, 1, mock.session, mock.request,
+                                   &result) != CL_HONDA_BRIDGE_EXTRACT_FAILED ||
+        mock.stock_calls != 1 || mock.extract_calls != 1 ||
+        mock.validate_calls || mock.prepare_calls || mock.build_calls ||
+        result.selected_response != &mock.stock_response)
+        return 5;
     configure(&mock, &bindings);
     mock.extract_count = 2;
     if (cl_honda_setup_bridge_call(&bindings, 1, mock.session, mock.request,

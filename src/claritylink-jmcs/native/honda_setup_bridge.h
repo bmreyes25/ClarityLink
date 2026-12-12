@@ -26,6 +26,11 @@ typedef enum CLHondaExtractStatus {
     CL_HONDA_EXTRACT_BINDING_UNAVAILABLE = 4
 } CLHondaExtractStatus;
 
+/* ONE_TYPE111 must borrow the exact receiver_session passed to stock SETUP
+ * as out_request->parent_session. Normalize any supplier-specific handles
+ * before entering this bridge. Identity alone grants no authority. The
+ * validator must still check the live generation, negotiated capability
+ * and child association against the receiver's own session state. */
 typedef CLHondaExtractStatus (*CLHondaExtractType111Fn)(
     void *context, void *receiver_session, const void *request_dictionary,
     CLNativeSetupRequest *out_request, size_t *out_type111_count);

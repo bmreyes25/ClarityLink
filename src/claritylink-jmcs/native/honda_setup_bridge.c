@@ -143,7 +143,8 @@ CLHondaBridgeCode cl_honda_setup_bridge_call(
         return out_result->code;
     }
     if (extracted != CL_HONDA_EXTRACT_ONE_TYPE111 || type111_count != 1 ||
-        child_request.stream_type != 111 || !child_request.opaque_request) {
+        child_request.stream_type != 111 || !child_request.opaque_request ||
+        child_request.parent_session != receiver_session) {
         out_result->code = CL_HONDA_BRIDGE_EXTRACT_FAILED;
         return out_result->code;
     }
