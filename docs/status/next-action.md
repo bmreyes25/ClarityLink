@@ -15,18 +15,18 @@ existing `CLInfoSessionView` and `CLDisplayProfile` layouts. Until that input is
 available, production descriptor construction stays disabled and no Honda
 compatibility claim is made.
 
-The API17 workflow's allow-listed v2.34.0 emulator-runner pin has now scheduled
-a real hosted job. Run 48945172021 stopped before emulator execution because the
-workflow installed build-tools 35.0.0 while two helper scripts defaulted to
-36.1.0; the workflow now sets the helper version to 35.0.0. Offline CI run
-48945171985 stopped because the existing CL-R0 integrity record still held old
-hashes for README.md and this status page; those digests are being refreshed
-without changing historical review fields. The prior v2.38.0 selected-action
-mismatch remains a candidate for the older zero-job failures, not a proven
-cause. The protected-baseline safety workflow's checkout alias is allowed, but
-its repeated zero-job failures remain unexplained. Verify the next hosted run
-reaches the authentic Android 4.2.2/API 17 x86 emulator scenario and executes
-the tests.
+The API17 workflow pin now schedules a hosted job, and run
+48945557289 completed the authentic API 17 x86 runtime scenario with
+`CL_R12_API17_RUNTIME_PASS`; its bounded artifact is attached to the run.
+The earlier build-tools 35.0.0/36.1.0 mismatch was corrected. Offline CI run
+48945557309 exposed an ARM harness source-list omission (`receiver_display_state.c`);
+the source list is corrected and the full local regression suite now passes
+with the configured NDK. Publish this correction and verify the hosted rerun.
+CodeQL run 48945557291 passed. The earlier stale CL-R0 hashes for README and
+current status were refreshed. The older selected-action policy mismatch is a
+candidate explanation, not a proven cause, for zero-job R12 runs. The
+protected-baseline public-safety workflow's repeated zero-job failures remain
+unexplained. The API17 runtime scenario is already verified; the remaining hosted check is the corrected Offline CI regression job.
 
 **Acceptance remains open:** compile and lab tests are not authorized receiver
 integration. Do not mark v0.0.1.x complete until an initialized authorized

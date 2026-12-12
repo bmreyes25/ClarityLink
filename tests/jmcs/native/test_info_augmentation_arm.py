@@ -22,6 +22,7 @@ except ImportError as exc:
 
 ROOT = Path(__file__).resolve().parents[3]
 SOURCE = ROOT / "src/claritylink-jmcs/native/info_augmentation.c"
+STATE_SOURCE = ROOT / "src/claritylink-jmcs/native/receiver_display_state.c"
 HARNESS = ROOT / "tests/jmcs/native/arm_info_harness.c"
 BASE = 0x10000
 STACK = 0x80000
@@ -83,7 +84,8 @@ def test_api17_thumb_candidate_builder_executes_with_synthetic_cf(tmp_path):
                "-fno-unwind-tables", "-fno-asynchronous-unwind-tables",
                "-fno-jump-tables", "-O1", "-nostdlib", "-Wl,--no-undefined",
                "-Wl,--build-id=none", "-Wl,-no-pie", "-Wl,-Ttext=0x10000",
-               "-Wl,-e,cl_native_info_test_entry", str(SOURCE), str(HARNESS),
+               "-Wl,-e,cl_native_info_test_entry", str(SOURCE), str(STATE_SOURCE),
+               str(HARNESS),
                "-o", str(executable)]
     checked(command)
     symbols = checked([str(readelf), "-s", str(executable)]).stdout

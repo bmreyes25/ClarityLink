@@ -84,7 +84,7 @@
       },
       {
         "path": "docs/status/current.md",
-        "sha256": "573718256fedb9bf179351e917398abbf474e2b773c1fb653500a0f847053448"
+        "sha256": "52f3c9f3112981e95415e536b6314f1e7fea10c5d5d00f133723ca2002ffef98"
       },
       {
         "path": "docs/status/milestones.json",
@@ -485,5 +485,5 @@
   "cl_t111_jmcs_transport_54_02_integrity_note": "CL-T111-JMCS-TRANSPORT-54-02: refreshed the current status digest for the transport portability correction and future decoder verification requirements. Historical review and approval records remain unchanged.",
   "cl_t111_jmcs_advertise_54_02_integrity_note": "Refreshed the mutable status digest for the receiver-built server-info and stock HTTP control experiments and the sequential Campaign 54 work order. Historical review records are unchanged.",
   "campaign60_checkpoint_integrity_note": "CL-T111-DECISIVE-INTEGRATION-60 (2026-12-11): refreshed exact-content hashes for current status, active blockers, and dependency map after recording the authorized source-level JMCS integration direction and bounded API17 ARMv7 process result. Integrity only; historical review ranges, review_status, and approval_claimed remain unchanged.",
-  "cl_t111_upstream_implementation_64_integrity_note": "CL-T111-UPSTREAM-IMPLEMENTATION-64 follow-up (2026-12-12): refreshed exact-content hashes for README.md and docs/status/current.md after recording the receiver display lifecycle, reproducible setup, and hosted workflow diagnosis. Integrity refresh only; historical CL-R0 review ranges, review_status, and approval_claimed are unchanged."
+  "cl_t111_upstream_implementation_64_integrity_note": "CL-T111-UPSTREAM-IMPLEMENTATION-64 follow-up (2026-12-12): refreshed exact-content hashes for README.md and docs/status/current.md after recording the hosted API17 runtime pass and the ARM test source-list correction. Integrity refresh only; historical CL-R0 review ranges, review_status, and approval_claimed are unchanged."
 }

@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import tempfile
 
 import pytest
 
@@ -35,7 +36,14 @@ def test_api17_armv7_extension_elf_and_export_contract(tmp_path: Path) -> None:
     root = Path(os.environ.get("CLARITYLINK_STUDIO_ALIAS", Path.home() / "ClarityLinkStudio"))
     if not root.is_dir():
         pytest.skip("guarded USB Studio alias is unavailable")
-    output = tmp_path / "native-proof"
+    # The builder intentionally rejects artifacts outside the guarded Studio.
+    # Keep this test's temporary output inside that same boundary.
+    build_root = root / "build"
+    build_root.mkdir(exist_ok=True)
+    output_parent = tempfile.TemporaryDirectory(
+        prefix="pytest-jmcs-extension-proof-", dir=build_root
+    )
+    output = Path(output_parent.name) / "native-proof"
     env = os.environ.copy()
     env["ANDROID_NDK_HOME"] = str(Path(ndk))
     env["TMPDIR"] = str(tmp_path)
