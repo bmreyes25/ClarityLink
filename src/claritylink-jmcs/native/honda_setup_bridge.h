@@ -155,8 +155,12 @@ CLHondaBridgeCode cl_honda_setup_bridge_delivery(
 CLHondaBridgeCode cl_honda_setup_bridge_socket_write_status(
     CLHondaSetupBridgeResult *result, int32_t socket_write_status);
 
-/* Session teardown rolls back pending state or withdraws committed state using
- * the captured callback context. Repeated calls are idempotent. */
+/* Serialize with the transaction on its owner queue. Only signal closure of
+ * this exact parent, never a child stop or a generic device disconnect.
+ * After successful preparation, close rolls back any pending child and
+ * revokes the parent generation even if the child already failed. Captured
+ * contexts must remain live through cleanup. Repeated calls are idempotent
+ * and the owner must tolerate revocation after rollback or withdrawal. */
 CLHondaBridgeCode cl_honda_setup_bridge_parent_ended(
     CLHondaSetupBridgeResult *result);
 

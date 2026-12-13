@@ -2,6 +2,15 @@
 
 This is the authoritative current project status. The [master roadmap](../roadmap/claritylink-master-plan.md) holds project milestones; [next action](next-action.md) holds the receiver work order.
 
+## Campaign 72 — [receiver lifecycle integration](../../step-reports/CL-T111-RECEIVER-INTEGRATION-72.md)
+
+The native bridge now revokes a prepared parent even before serialization.
+A PlayPort control connection exercised close-only cleanup of a synthetic
+child. An unrelated close left it pending. An OPTIONS-only flush also fired
+the apparent SETUP completion callback, so that signal cannot enable media.
+Host and API17 ARMv7 tests passed. No reviewed interface supplies the same
+operation under JMCS. **0.0.1.16** remains accepted and `safeForHonda() == false`.
+
 ## Campaign 71 — [native receiver response assembly](../../step-reports/CL-T111-ASTRA-RECEIVER-ENGINEERING-71.md)
 
 The lab owner can now prepare a separate server-info response with a

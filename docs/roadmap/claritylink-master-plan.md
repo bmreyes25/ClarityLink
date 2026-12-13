@@ -37,6 +37,9 @@ retained below for provenance and is not an active task list.
    does not establish Honda wire compatibility or a JMCS call site.
    Campaign 71 validates lab frame rate and copies the response without
    changing stock. Host plist checks and Android ARMv7 execution pass.
+   [Campaign 72](../../step-reports/CL-T111-RECEIVER-INTEGRATION-72.md) connects
+   a public receiver close to a native test and fixes pending parent revocation.
+   Supported JMCS session delegation remains open.
    The previous
    status record already used 0.0.1.15 for a distinct evidence iteration, so
    Campaign 65 maps descriptor factory, initialized integration, and generated

@@ -149,6 +149,7 @@ struct BridgeFixture {
   CLNativeSetupOps provider_ops{};
   CLNativeSetupOps transport_ops{};
   int child_withdraw_calls = 0;
+  int parent_withdraw_calls = 0;
   int stock_response_release_calls = 0;
   int candidate_response_release_calls = 0;
   Response stock_response{};
@@ -418,7 +419,7 @@ struct BridgeFixture {
                                          uint64_t parent_generation) {
     auto* self = static_cast<BridgeFixture*>(context);
     if (!self || parent_generation != self->parent_generation) return -1;
-    ++self->child_withdraw_calls;
+    ++self->parent_withdraw_calls;
     const bool closed = self->provider.withdraw_parent_type111(parent_generation);
     if (closed) self->child_bound = false;
     return closed ? 0 : -1;
@@ -620,6 +621,57 @@ void run_reentrant_authorizer_parent_end() {
   receiver.close();
 }
 
+// The optional host probe supplies only a terminal event. The local fixture
+// owns all synthetic state. No receiver identity, admission or media crosses.
+void run_pending_parent_close(bool wait_for_close) {
+  auto authority = std::make_shared<SyntheticTestAuthenticationAuthority>();
+  auto primary = std::make_shared<DecoderProbe>();
+  auto child = std::make_shared<DecoderProbe>();
+  ReceiverGeneration receiver(42, std::make_shared<MemoryFrameSink>(),
+      std::make_shared<MemoryFrameSink>(), authority,
+      std::make_shared<TestDecoderFactory>(primary, child));
+  CHECK(receiver.exchange_info(42));
+  CHECK(receiver.setup(42, {{StreamType::Type110, 10, false, 32, 32}}));
+  AuthorizedMediaProvider provider(receiver, 7, 42, *authority, true);
+  CHECK(provider.bind(StreamType::Type110, 10, 1, 32, 32));
+  CHECK(provider.enqueue(media_unit(StreamType::Type110, 10, 1)) ==
+        AuthorizedMediaProvider::Result::Accepted);
+  BridgeFixture fixture(receiver, provider, *authority);
+  fixture.enable_transport_adapter();
+  CLHondaSetupBridgeResult result{};
+  CHECK(cl_honda_setup_bridge_call(&fixture.bindings, 1, &fixture,
+      &fixture.request_token, &result) == CL_HONDA_BRIDGE_TYPE111_PENDING);
+  const int listener = fixture.transport_adapter.transport.listener_fd;
+  CHECK(listener >= 0 && receiver.resources().streams == 2);
+  if (wait_for_close) {
+    std::cout << "PENDING" << std::endl;
+    CHECK(std::cin.get() == '?');
+    CHECK(result.pending && !result.parent_ended && !result.delivery_confirmed);
+    CHECK(!fixture.transport_adapter.parent_revoked && fcntl(listener, F_GETFD, 0) >= 0);
+    std::cout << "STILL_PENDING" << std::endl;
+    CHECK(std::cin.get() == 'C');
+  }
+  CHECK(cl_honda_setup_bridge_parent_ended(&result) == CL_HONDA_BRIDGE_PARENT_ENDED);
+  CHECK(cl_honda_setup_bridge_parent_ended(&result) == CL_HONDA_BRIDGE_PARENT_ENDED);
+  CHECK(fixture.parent_withdraw_calls == 1 && fixture.child_withdraw_calls == 0);
+  CHECK(fcntl(listener, F_GETFD, 0) == -1 && errno == EBADF);
+  CHECK(!result.pending && !result.selected_response && !result.resources_may_remain);
+  CHECK(fixture.stock_response_release_calls == 1 &&
+        fixture.candidate_response_release_calls == 1);
+  CHECK(cl_honda_setup_bridge_complete(&result, 1) == CL_HONDA_BRIDGE_INVALID_ARGUMENT);
+  CHECK(cl_honda_setup_bridge_delivery(&result, CL_HONDA_DELIVERY_SENT) ==
+        CL_HONDA_BRIDGE_INVALID_ARGUMENT);
+  CHECK(provider.drain_one() == AuthorizedMediaProvider::Result::Accepted);
+  CHECK(primary->decode_count == 1 && primary->close_count == 0);
+  CHECK(child->close_count == 1 && child->decode_count == 0);
+  CHECK(!provider.stage_type111(42, 3, 12, 64, 64));
+  CHECK(fixture.transport_adapter.parent_revoked &&
+        fixture.transport_adapter.revoked_parent_generation == 42);
+  CHECK(receiver.resources().streams == 1);
+  provider.close();
+  receiver.close();
+}
+
 void run_composed_lifecycle() {
   auto authority = std::make_shared<SyntheticTestAuthenticationAuthority>();
   auto primary_probe = std::make_shared<DecoderProbe>();
@@ -738,10 +790,12 @@ void run_composed_lifecycle() {
   CHECK(provider.enqueue(std::move(pending_secondary)) ==
         AuthorizedMediaProvider::Result::Accepted);
   CHECK(provider.pending() == 2);
+  CHECK(fixture.parent_withdraw_calls == 0);
   const int32_t withdrawals_before_parent_end = fixture.child_withdraw_calls;
   CHECK(cl_honda_setup_bridge_parent_ended(&replacement_result) ==
         CL_HONDA_BRIDGE_PARENT_ENDED);
-  CHECK(fixture.child_withdraw_calls == withdrawals_before_parent_end + 1);
+  CHECK(fixture.parent_withdraw_calls == 1);
+  CHECK(fixture.child_withdraw_calls == withdrawals_before_parent_end);
   CHECK(!provider.stage_type111(42, 6, 15, 64, 64));
   CHECK(cl_honda_setup_transport_setup_accept(
             &fixture.transport_adapter, 42, 5, 0) ==
@@ -756,7 +810,8 @@ void run_composed_lifecycle() {
   CHECK(secondary_probe->decode_count == 2);
   CHECK(cl_honda_setup_bridge_parent_ended(&replacement_result) ==
         CL_HONDA_BRIDGE_PARENT_ENDED);
-  CHECK(fixture.child_withdraw_calls == withdrawals_before_parent_end + 1);
+  CHECK(fixture.parent_withdraw_calls == 1);
+  CHECK(fixture.child_withdraw_calls == withdrawals_before_parent_end);
   CHECK(provider.withdraw_parent_type111(42));
 
   // The outer parent-session owner closes the provider and receiver after the
@@ -805,7 +860,7 @@ void run_reentrant_commit_parent_end() {
         !result.selected_response && !result.stock_response &&
         !result.candidate_response && result.withdrawal_attempted &&
         result.withdrawal_status == 0 && !result.resources_may_remain);
-  CHECK(fixture.child_withdraw_calls == 1);
+  CHECK(fixture.parent_withdraw_calls == 1 && fixture.child_withdraw_calls == 0);
   CHECK(fixture.stock_response_release_calls == 1);
   CHECK(fixture.candidate_response_release_calls == 1);
   CHECK(cl_honda_setup_bridge_delivery(&result, CL_HONDA_DELIVERY_SENT) ==
@@ -852,8 +907,10 @@ void run_reentrant_rollback_parent_end() {
         !result.pending && !result.awaiting_delivery &&
         result.child.code == CL_NATIVE_SETUP_TYPE111_COMMIT_FAILED &&
         !result.selected_response && !result.stock_response &&
-        !result.candidate_response && !result.withdrawal_attempted);
-  CHECK(fixture.child_withdraw_calls == 0);
+        !result.candidate_response && result.withdrawal_attempted &&
+        result.withdrawal_status == 0 && !result.resources_may_remain);
+  CHECK(fixture.parent_withdraw_calls == 1 && fixture.child_withdraw_calls == 0);
+  CHECK(!provider.stage_type111(42, 3, 12, 64, 64));
   CHECK(fixture.stock_response_release_calls == 1);
   CHECK(fixture.candidate_response_release_calls == 1);
   CHECK(receiver.resources().streams == 1);
@@ -896,7 +953,7 @@ void run_reentrant_withdraw_parent_end() {
         !result.selected_response && !result.stock_response &&
         !result.candidate_response && result.withdrawal_attempted &&
         result.withdrawal_status == 0 && !result.resources_may_remain);
-  CHECK(fixture.child_withdraw_calls == 1);
+  CHECK(fixture.parent_withdraw_calls == 1 && fixture.child_withdraw_calls == 1);
   CHECK(fixture.stock_response_release_calls == 1);
   CHECK(fixture.candidate_response_release_calls == 1);
   CHECK(receiver.resources().streams == 1);
@@ -943,7 +1000,7 @@ void run_reentrant_enable_parent_end() {
         result.withdrawal_status == 0 && !result.resources_may_remain);
   CHECK(cl_honda_setup_bridge_delivery(&result, CL_HONDA_DELIVERY_SENT) ==
         CL_HONDA_BRIDGE_INVALID_ARGUMENT);
-  CHECK(fixture.child_withdraw_calls == 1);
+  CHECK(fixture.parent_withdraw_calls == 1 && fixture.child_withdraw_calls == 0);
   CHECK(fixture.stock_response_release_calls == 1);
   CHECK(fixture.candidate_response_release_calls == 1);
   CHECK(provider.enqueue(media_unit(StreamType::Type111, 11, 2)) ==
@@ -963,8 +1020,15 @@ void run_reentrant_enable_parent_end() {
 
 }  // namespace
 
-int main() {
+int main(int argc, char** argv) {
   try {
+    if (argc == 2 && std::string(argv[1]) == "--wait-for-close") {
+      run_pending_parent_close(true);
+      std::cout << "REVOKED" << std::endl;
+      return 0;
+    }
+    CHECK(argc == 1);
+    run_pending_parent_close(false);
     run_composed_lifecycle();
     run_external_primary();
     run_reentrant_decoder_creation();

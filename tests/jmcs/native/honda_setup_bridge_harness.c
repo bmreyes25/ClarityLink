@@ -36,6 +36,12 @@ struct MockState {
     int commit_status;
     int withdraw_status;
     int withdraw_parent_status;
+    CLHondaSetupBridgeResult *close_on_release;
+    void *close_response;
+    CLHondaSetupBridgeResult *close_on_stock;
+    CLHondaSetupBridgeResult *close_on_extract;
+    CLHondaSetupBridgeResult *close_on_prepare;
+    CLHondaSetupBridgeResult *close_on_build;
     void *session;
     const void *request;
     const void *stream_descriptor;
@@ -59,6 +65,8 @@ static int32_t stock_setup(void *session, const void *request, void **response) 
     mock->stock_response.stock_marker = 42;
     mock->stock_response.type110_entry = (const void *)(uintptr_t)0x4440;
     *response = &mock->stock_response;
+    if (mock->close_on_stock)
+        (void)cl_honda_setup_bridge_parent_ended(mock->close_on_stock);
     return mock->stock_status;
 }
 
@@ -71,6 +79,8 @@ static CLHondaExtractStatus extract_type111(
         return CL_HONDA_EXTRACT_INVALID;
     }
     ++mock->extract_calls;
+    if (mock->close_on_extract)
+        (void)cl_honda_setup_bridge_parent_ended(mock->close_on_extract);
     if (session != mock->session || request != mock->request || !out_request ||
         !out_count)
         return CL_HONDA_EXTRACT_INVALID;
@@ -102,6 +112,8 @@ static int32_t build_candidate(void *context, const void *stock_response,
     mock->candidate_response = mock->stock_response;
     mock->candidate_response.type111_entry = entry;
     *out_candidate = &mock->candidate_response;
+    if (mock->close_on_build)
+        (void)cl_honda_setup_bridge_parent_ended(mock->close_on_build);
     if (mock->build_status != 0) return mock->build_status;
     return 0;
 }
@@ -114,6 +126,11 @@ static void release_candidate(void *context, void *response) {
     }
     if (response == &mock->candidate_response) ++mock->release_calls;
     else if (response == &mock->stock_response) ++mock->stock_release_calls;
+    if (mock->close_on_release && mock->close_response == response) {
+        CLHondaSetupBridgeResult *result = mock->close_on_release;
+        mock->close_on_release = 0;
+        (void)cl_honda_setup_bridge_parent_ended(result);
+    }
 }
 
 static CLNativeReadiness validate_child(void *context,
@@ -142,6 +159,8 @@ static CLNativePrepareStatus prepare_child(void *context,
         return CL_NATIVE_PREPARE_ERROR;
     *transaction = &mock->child_resource;
     *entry = &mock->child_entry;
+    if (mock->close_on_prepare)
+        (void)cl_honda_setup_bridge_parent_ended(mock->close_on_prepare);
     return CL_NATIVE_PREPARE_READY;
 }
 
@@ -297,7 +316,8 @@ static int test_missing_binding_and_no_capability_fall_back(void) {
         mock.stock_calls != 1 || result.selected_response != &mock.stock_response)
         return 1;
     if (cl_honda_setup_bridge_parent_ended(&result) !=
-            CL_HONDA_BRIDGE_PARENT_ENDED || mock.stock_release_calls != 0)
+            CL_HONDA_BRIDGE_PARENT_ENDED || mock.stock_release_calls != 0 ||
+        mock.withdraw_parent_calls != 0 || result.withdrawal_attempted)
         return 3;
     configure(&mock, &bindings);
     mock.extract_result = CL_HONDA_EXTRACT_NONE;
@@ -466,10 +486,11 @@ static int test_delivery_failure_and_parent_loss_cleanup(void) {
         mock.withdraw_calls != 1 || mock.release_calls != 1 ||
         result.selected_response != &mock.stock_response ||
         result.stock_response != 0 || mock.stock_release_calls != 0 ||
-        mock.wrong_context_calls != 0)
+        mock.wrong_context_calls != 0 || mock.withdraw_parent_calls != 0)
         return 2;
     if (cl_honda_setup_bridge_parent_ended(&result) !=
-            CL_HONDA_BRIDGE_PARENT_ENDED || mock.withdraw_parent_calls != 0)
+            CL_HONDA_BRIDGE_PARENT_ENDED || mock.withdraw_parent_calls != 1 ||
+        mock.withdraw_calls != 1 || mock.stock_release_calls != 0)
         return 3;
 
     configure(&mock, &bindings);
@@ -515,6 +536,13 @@ static int test_failed_withdrawal_is_not_reported_as_clean(void) {
             CL_HONDA_BRIDGE_INVALID_ARGUMENT)
         return 2;
 
+    if (mock.withdraw_parent_calls != 0 ||
+        cl_honda_setup_bridge_parent_ended(&result) !=
+            CL_HONDA_BRIDGE_CLEANUP_FAILED ||
+        mock.withdraw_parent_calls != 1 || result.withdrawal_status != -41 ||
+        !result.resources_may_remain || mock.withdraw_calls != 1)
+        return 4;
+
     configure(&mock, &bindings);
     mock.withdraw_parent_status = -42;
     if (cl_honda_setup_bridge_call(&bindings, 1, mock.session, mock.request,
@@ -531,6 +559,84 @@ static int test_failed_withdrawal_is_not_reported_as_clean(void) {
         cl_honda_setup_bridge_parent_ended(&result) !=
             CL_HONDA_BRIDGE_CLEANUP_FAILED || mock.withdraw_parent_calls != 1)
         return 3;
+    return 0;
+}
+
+static int test_close_before_serialization(void) {
+    MockState mock;
+    CLHondaSetupBridgeBindings bindings;
+    CLHondaSetupBridgeResult result;
+    configure(&mock, &bindings);
+    mock.withdraw_parent_status = -42;
+    if (cl_honda_setup_bridge_call(&bindings, 1, mock.session, mock.request,
+                                   &result) != CL_HONDA_BRIDGE_TYPE111_PENDING)
+        return 1;
+    mock.session = 0;
+    if (cl_honda_setup_bridge_parent_ended(&result) != CL_HONDA_BRIDGE_CLEANUP_FAILED ||
+        cl_honda_setup_bridge_parent_ended(&result) != CL_HONDA_BRIDGE_CLEANUP_FAILED ||
+        result.withdrawal_status != -42 || !result.resources_may_remain ||
+        !result.parent_end_cleanup_complete || result.pending || result.selected_response ||
+        mock.rollback_calls != 1 || mock.withdraw_parent_calls != 1 ||
+        mock.withdraw_calls != 0 || mock.enable_calls != 0 || mock.commit_calls != 0 ||
+        mock.release_calls != 1 || mock.stock_release_calls != 1 ||
+        mock.wrong_context_calls != 0)
+        return 2;
+    return 0;
+}
+
+static int test_close_during_response_release(void) {
+    MockState mock;
+    CLHondaSetupBridgeBindings bindings;
+    CLHondaSetupBridgeResult result;
+    for (int sent = 0; sent <= 1; ++sent) {
+        configure(&mock, &bindings);
+        if (cl_honda_setup_bridge_call(&bindings, 1, mock.session, mock.request,
+                                       &result) != CL_HONDA_BRIDGE_TYPE111_PENDING ||
+            cl_honda_setup_bridge_complete(&result, 1) != CL_HONDA_BRIDGE_PENDING_DELIVERY)
+            return 1;
+        mock.close_on_release = &result;
+        mock.close_response = sent ? &mock.stock_response : &mock.candidate_response;
+        if (cl_honda_setup_bridge_delivery(&result, sent ? CL_HONDA_DELIVERY_SENT :
+                CL_HONDA_DELIVERY_NOT_PUBLISHED) != CL_HONDA_BRIDGE_PARENT_ENDED ||
+            !result.parent_end_cleanup_complete || result.delivery_confirmed ||
+            result.selected_response || mock.withdraw_parent_calls != 1 ||
+            mock.withdraw_calls != 1 - sent || mock.release_calls != 1 ||
+            mock.stock_release_calls != 1)
+            return 2 + sent;
+    }
+    return 0;
+}
+
+static int test_close_during_prepare(void) {
+    MockState mock;
+    CLHondaSetupBridgeBindings bindings;
+    CLHondaSetupBridgeResult result;
+    /* An unprepared request has no verified generation to revoke. Stock is
+       caller-owned until the extension takes responsibility for its release. */
+    for (int extract = 0; extract <= 1; ++extract) {
+        configure(&mock, &bindings);
+        if (extract) mock.close_on_extract = &result;
+        else mock.close_on_stock = &result;
+        if (cl_honda_setup_bridge_call(&bindings, 1, mock.session, mock.request,
+                                       &result) != CL_HONDA_BRIDGE_PARENT_ENDED ||
+            result.pending || result.parent_generation || !result.parent_end_cleanup_complete ||
+            mock.extract_calls != extract || mock.prepare_calls || mock.withdraw_parent_calls ||
+            mock.stock_release_calls != extract ||
+            result.selected_response != (extract ? 0 : &mock.stock_response))
+            return 3 + extract;
+    }
+    for (int build = 0; build <= 1; ++build) {
+        configure(&mock, &bindings);
+        if (build) mock.close_on_build = &result;
+        else mock.close_on_prepare = &result;
+        if (cl_honda_setup_bridge_call(&bindings, 1, mock.session, mock.request,
+                                       &result) != CL_HONDA_BRIDGE_PARENT_ENDED ||
+            result.pending || result.selected_response || !result.parent_end_cleanup_complete ||
+            mock.prepare_calls != 1 || mock.build_calls != build || mock.release_calls != build ||
+            mock.stock_release_calls != 1 || mock.rollback_calls != 1 ||
+            mock.withdraw_parent_calls != 1 || mock.withdraw_calls != 0)
+            return 1 + build;
+    }
     return 0;
 }
 
@@ -551,6 +657,12 @@ int main(void) {
     if (result) return 60 + result;
     result = test_failed_withdrawal_is_not_reported_as_clean();
     if (result) return 70 + result;
+    result = test_close_before_serialization();
+    if (result) return 80 + result;
+    result = test_close_during_response_release();
+    if (result) return 90 + result;
+    result = test_close_during_prepare();
+    if (result) return 100 + result;
     puts("HONDA_SETUP_BRIDGE_PASS stock_once=PASS type111_gate=PASS rollback=PASS");
     return 0;
 }

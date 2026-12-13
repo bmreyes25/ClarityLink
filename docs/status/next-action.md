@@ -4,10 +4,17 @@ This is the one authoritative active roadmap. The project goal remains the origi
 
 ## Active engineering — initialized JMCS contribution boundary
 
-Campaign 71 removes the need for a writable stock response. Test the native
-copy against an authorized receiver encoder with a known primary and explicit
-frame rate. Compare all untouched fields and reject any change to the primary.
-Keep actual initialized invocation and withdrawal as separate gates.
+[Campaign 72](../../step-reports/CL-T111-RECEIVER-INTEGRATION-72.md)
+separates session closure from child admission and delivery. The first usable
+JMCS input can be a scoped owner callback. It need not expose a raw pointer,
+a writable stock response or the entire SETUP handler. For a supported close
+callback, bind its lifetime to the prepared parent on the owning queue.
+Test an unrelated close, the matching close before commit and late delivery.
+Never enable a child from a generic flush, USB event or display state.
+
+The reviewed JMCS interfaces lack even that correlated close subscription.
+A separate public receiver cannot act for JMCS. Keep the Campaign 71 response
+copy unchanged until a compatible encoder can compare it with stock.
 
 Campaign 69's geometry-bearing secondary descriptor remains in the existing
 lab builder; it does not need a Honda-prewritten Type111 constructor. Campaign
@@ -28,12 +35,10 @@ serialization. The Audi/Škoda precedent supports this owner arrangement, not
 their QNX ABI or hooks. Do not implement an adapter against synthetic Binder
 objects or repurpose display control as receiver authority.
 
-**Next experiment:** only after identifying a concrete version-matched,
-authorized JMCS contribution contract, map its session/generation, unchanged
-primary, accepted-capability, pre-serialization publication/withdrawal and
-child teardown inputs onto the existing owner API; then test Type110-preserving
-positive and negative controls. No ordinary Honda service/lifecycle capture
-can supply the missing development contract. Keep production policy disabled,
+For full integration, map the version-matched JMCS contribution contract
+to the existing owner API. Verify the original primary, accepted capability,
+publication before serialization, withdrawal and child teardown independently.
+No ordinary Honda lifecycle capture can supply the missing development contract. Keep production policy disabled,
 accepted version at **0.0.1.16**, and `safeForHonda() == false`. Step 4 still
 requires genuine initialized receiver output, primary continuity, supported
 withdrawal, primary-only restoration and meaningful negative controls.
