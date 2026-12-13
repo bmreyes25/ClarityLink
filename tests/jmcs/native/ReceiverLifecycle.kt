@@ -1,0 +1,168 @@
+package org.claritylink.lab
+
+import com.shilapi.xcertplay.airplay.*
+import java.io.File
+import java.net.*
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
+
+private val local = InetAddress.getByName("127.0.0.1")
+private fun now() = System.nanoTime() / 1000000L
+private fun fds() = checkNotNull(File("/proc/self/fd").list()).size
+private fun running() = Thread.getAllStackTraces().keys.filter {
+    it.isAlive && it.name in listOf("airplay-control", "airplay-screen", "airplay-ntp-rx")
+}
+
+private fun sample(label: String) {
+    val vm = Runtime.getRuntime()
+    val stat = File("/proc/self/stat").readText().substringAfterLast(") ").split(" ")
+    val rss = File("/proc/self/status").readLines().first { it.startsWith("VmRSS:") }
+        .substringAfter(':').trim().substringBefore(' ')
+    println("CL78 $label ms=${now()} ticks=${stat[11].toLong()+stat[12].toLong()} " +
+        "heap=${vm.totalMemory()-vm.freeMemory()} rssKiB=$rss threads=${stat[17]} fd=${fds()}")
+}
+
+private enum class Fault { NONE, INVALID, BUSY, CANCEL, WORKER, RELEASE }
+private class Stop(val fault: Fault) : Exception(fault.name)
+
+// Single caller owns startup and shutdown. Only notification counters cross threads.
+private class Owner(val identity: AirPlayIdentity, val fault: Fault) : AirPlaySessionListener {
+    private val cleanup = ArrayList<() -> Unit>()
+    private val ended = CountDownLatch(1)
+    private val ends = AtomicInteger()
+    private val active = AtomicInteger()
+    private var stopped = false
+    private var tcp = 0
+    private var udp = 0
+    private var session: AirPlaySession? = null
+    private var peer: Socket? = null
+
+    override fun onSessionEnded(session: AirPlaySession) {
+        ends.incrementAndGet()
+        ended.countDown()
+    }
+    override fun onSessionActive(session: AirPlaySession) { active.incrementAndGet() }
+
+    fun start(seq: Int) {
+        check(!stopped && cleanup.isEmpty())
+        val config = AirPlayConfig("lab", "test", "test", "test",
+            AirPlayDisplayConfig(if (fault == Fault.INVALID) 0 else 800, 480))
+        require(config.main.widthPixels > 0)
+        val media = CarPlayMediaEngine(object : MediaSink {})
+        val timing = NtpClock()
+        cleanup.add { timing.close() }
+        udp = timing.listen()
+        if (fault == Fault.CANCEL) {
+            close()
+            throw Stop(fault)
+        }
+        val screen = ScreenStream(ByteArray(32))
+        cleanup.add { screen.close() }
+        tcp = screen.listen(object : ScreenStream.Listener {})
+        val server = ServerSocket()
+        cleanup.add { server.close() }
+        server.bind(InetSocketAddress(local, if (fault == Fault.BUSY) tcp else 0))
+        server.soTimeout = 5000
+        val client = Socket()
+        cleanup.add { client.close() }
+        client.soTimeout = 5000
+        client.connect(server.localSocketAddress, 5000)
+        peer = client
+        val accepted = server.accept()
+        cleanup.add { accepted.close() }
+        val owner = AirPlaySession(accepted, config, identity, PairingStore(), null, this, media)
+        session = owner
+        cleanup.add { owner.close() }
+        // Fail at the owner-controlled launch boundary before creating the worker.
+        if (fault == Fault.WORKER) throw Stop(fault)
+        owner.start()
+        client.getOutputStream().write("OPTIONS * RTSP/1.0\r\nCSeq: $seq\r\n\r\n".toByteArray(Charsets.US_ASCII))
+        val reader = client.getInputStream().bufferedReader(Charsets.US_ASCII)
+        check(reader.readLine().startsWith("RTSP/1.0 200 "))
+        var matched = false
+        while (true) {
+            val line = checkNotNull(reader.readLine())
+            if (line.isEmpty()) break
+            if (line.equals("CSeq: $seq", true)) matched = true
+        }
+        check(matched && running().size == 3 && ends.get() == 0)
+        if (fault == Fault.RELEASE) cleanup.add { throw Stop(fault) }
+    }
+
+    fun disconnect() {
+        checkNotNull(peer).close()
+        check(ended.await(5, TimeUnit.SECONDS))
+    }
+
+    fun close() {
+        if (stopped) return
+        stopped = true
+        val failures = ArrayList<Throwable>()
+        for (release in cleanup.asReversed()) {
+            try { release() } catch (t: Throwable) { failures.add(t) }
+        }
+        cleanup.clear()
+        for (worker in running()) worker.join(3000)
+        check(running().isEmpty() && active.get() == 0)
+        check(ends.get() == if (session == null) 0 else 1)
+        if (tcp > 0) ServerSocket(tcp, 1, local).close()
+        if (udp > 0) DatagramSocket(udp, local).close()
+        if (failures.isNotEmpty()) throw failures.single()
+    }
+}
+
+fun main() {
+    sample("baseline")
+    val identity = AirPlayIdentity.generate()
+    sample("identity")
+    var seq = 0
+    var baseline = 0
+    var startup = 0L
+    var shutdown = 0L
+    fun cycle(fault: Fault, index: Int) {
+        val owner = Owner(identity, fault)
+        val begin = now()
+        var observed = Fault.NONE
+        try {
+            try {
+                owner.start(++seq)
+                if (index > 0) startup += now() - begin
+                if (index == 0) {
+                    sample("ready")
+                    check(runCatching { owner.start(seq) }.exceptionOrNull() is IllegalStateException)
+                    Thread.sleep(5000)
+                    sample("idle")
+                }
+            } finally {
+                val stop = now()
+                try {
+                    if (index >= 0 && index % 2 == 0) owner.disconnect()
+                } finally {
+                    owner.close()
+                }
+                owner.close()
+                if (index > 0) shutdown += now() - stop
+            }
+        } catch (error: Exception) {
+            observed = when (error) {
+                is Stop -> error.fault
+                is BindException -> Fault.BUSY
+                is IllegalArgumentException -> Fault.INVALID
+                else -> throw error
+            }
+        }
+        check(observed == fault) { "expected=$fault observed=$observed" }
+        if (index == 0) baseline = fds()
+        check(fds() == baseline) { "cycle=$seq fd=${fds()} baseline=$baseline" }
+        if (index >= 0 && index % 10 == 0) sample("cycle=$index")
+    }
+    cycle(Fault.NONE, 0)
+    for (fault in Fault.values().drop(1)) {
+        cycle(fault, -1)
+        cycle(Fault.NONE, -1)
+        println("CL78 recovered=$fault")
+    }
+    for (i in 1..50) cycle(Fault.NONE, i)
+    println("CL78_PASS cycles=50 recovered=5 startupMs=$startup shutdownMs=$shutdown fd=$baseline")
+}

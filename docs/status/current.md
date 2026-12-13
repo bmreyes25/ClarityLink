@@ -2,6 +2,14 @@
 
 This is the authoritative current project status. The [master roadmap](../roadmap/claritylink-master-plan.md) holds project milestones; [next action](next-action.md) holds the receiver work order.
 
+## [Campaign 78](next-action.md)
+
+Architecture C coordinated control, timing and screen startup on the
+Android 4.2.2 ARMv7 guest. Debug and release each passed 50 cycles and
+five rollback cases. Authorized connectivity remains open at C6. No
+authenticated media or deployment. Architecture A remains preferred,
+accepted version **0.0.1.16**, `safeForHonda() == false`.
+
 ## [Campaign 77](next-action.md)
 
 All 60 adapted PlayPort protocol sources compiled against API 17.

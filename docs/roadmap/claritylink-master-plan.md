@@ -13,6 +13,27 @@ Receiver-owned invocation remains open at **0.0.1.16**.
 research. ARM listener lifecycle passed. Active JMCS remains preferred
 and factory session compatibility remains unverified.
 
+## Architecture C development evidence
+
+These internal labels track the [Campaign 78 experiment](../status/next-action.md)
+independently of the product versions below. Architecture A stays preferred.
+
+| Stage | Evidence and remaining gate |
+|---|---|
+| C0 | Pinned source and dependency inventory reviewed for local development. Redistribution review remains open. |
+| C1 | All 60 protocol sources compiled with API 17 adaptations. |
+| C2 | Selected components executed on the ARMv7 guest. |
+| C3 | Coordinated loopback initialization demonstrated through a control reply. |
+| C4 | Local rollback, peer EOF and repeated shutdown demonstrated for tested paths. |
+| C5 | Idle and cycle costs sampled. Loaded device budget remains unknown. |
+| C6 | Partial requirements only. Need approved accessory transport, provider and integration rights. |
+| C7 | Pending authenticated session. |
+| C8 | Pending genuine primary and auxiliary media. |
+| C9 | Pending authorized ClarityLink ingress. |
+| C10 | Pending factory display integration. |
+| C11 | Pending factory behavior and restoration evidence. |
+| C12 | Pending independent offline release review. |
+
 ## Current milestones
 
 1. **Native JMCS and media-processing foundation — synthetic foundation demonstrated.**

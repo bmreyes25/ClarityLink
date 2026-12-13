@@ -2,6 +2,73 @@
 
 This is the one authoritative active roadmap. The project goal remains the original Honda JMCS architecture with factory Type110 preserved. No vehicle work is authorized, and `safeForHonda() == false`.
 
+## Campaign 78 — coordinated initialization
+
+Can the development receiver answer control traffic and release resources
+as one unit on Dalvik? Repeat the Campaign 77 command and inputs below.
+Each D8 mode runs the listener regression and [coordinated owner](../../tests/jmcs/native/ReceiverLifecycle.kt)
+in separate processes on the guarded Android 4.2.2 ARMv7 guest.
+
+The owner creates a temporary identity once per process and a fresh
+PairingStore, AirPlaySession and CarPlayMediaEngine with inert sink per
+valid startup. Readiness requires a loopback OPTIONS 200 with matching
+CSeq and three workers. ScreenStream and NtpClock listen independently
+under that owner. No negotiated streams, pairing, accessory provider,
+active session callback or media traffic. No private inputs or key output.
+
+| Measurement | Debug | Release |
+|---|---:|---:|
+| Single DEX bytes | 7804764 | 7325688 |
+| Baseline to first ready including identity (ms) | 4115 | 3667 |
+| Identity phase (ms) | 2269 | 2148 |
+| Mean start / stop over 50 cycles (ms) | 59.06 / 21.14 | 56.38 / 19.84 |
+| Process CPU tick increase over roughly five idle seconds | 3 | 5 |
+| RSS KiB baseline / ready / cycle 50 | 7104 / 12496 / 13068 | 7108 / 12500 / 12996 |
+| Used VM heap bytes ready / cycle 50 | 1650416 / 1092216 | 1650128 / 1091336 |
+
+Prefer release for further lab runs. It saved 479076 bytes without
+shrinking classes. Timing includes checks and sampling overhead. Cold
+measurements start inside main. Neither idle CPU nor sampled RSS gives
+a decoder budget. Threads went 7 → 10 → 7. Descriptors rose from 16 to
+18 during identity setup, reached 23 ready and returned to 18 after each
+cycle. The two persistent descriptors are unattributed. No progressive
+descriptor growth observed. Heap fluctuated and RSS samples at cycles
+10–50 stayed between 12996 and 13124 KiB. No long-duration leak claim.
+
+Alternate peer EOF and local close. Require one end notification per
+constructed session, worker exit, TCP/UDP rebind and repeatable close.
+Reject duplicate start. Both modes recovered immediately after each of
+invalid width, occupied port, cancellation after UDP startup, injected
+pre-launch stop and injected release exception. Reverse cleanup continues
+after the exception. This tests single-owner rollback, not concurrent
+cancellation or actual VM thread exhaustion.
+
+All 60 adapted sources use JVM 8 output. Local inputs are Kotlin stdlib
+2.4.20 (Apache 2.0), SLF4J API 2.0.20 (MIT, no provider) and bcprov-jdk18on
+1.79 (Bouncy Castle license). Retain the provider for identity generation.
+D8 warnings for newer library paths including java.nio.file, functional
+interfaces, AutoCloseable and PKIXRevocationChecker remain unresolved
+outside exercised paths. No APK, native library, modern UI, browser,
+application server or second renderer needed for this test. Review GPL
+and dependency distribution obligations before shipping anything.
+
+**Next decision.** C6 requires a documented permitted accessory transport
+and authorized authentication provider with lifecycle and error contracts.
+Until then keep active JMCS preferred. The Audi and Škoda comparisons
+below motivate distinct presentation ownership and explicit restoration.
+Keep existing descriptor and SETUP logic separate until genuine receiver
+callbacks establish invocation, confirmation and withdrawal. After C7–C8,
+map stream configuration, generation and cancellation to ReceiverGeneration
+and AuthorizedMediaProvider before existing JNI, NVIDIA MediaCodec and
+IndependentDisplayWindowHost. Preserve admission checks. No adapter yet.
+
+Factory parity requires separate validation of center surface and touch
+coordinates, cluster geometry, audio focus and AudioTrack routing,
+AudioRecord permission and routing, OEM controls and app handoff.
+Camera and warning preemption must supersede both surfaces and disconnect
+must restore stock ownership. The guest proves none of those contracts.
+No vehicle collection is warranted for C6.
+
 ## Campaign 77 — offline Architecture C feasibility
 
 **Question.** Can the complete protocol source build against API 17 and

@@ -11,7 +11,8 @@ import pytest
 from api17_compat import copy_protocol
 
 
-def test_api17_protocol(tmp_path):
+@pytest.mark.parametrize("mode", ["--debug", "--release"])
+def test_api17_protocol(tmp_path, mode):
     root = os.getenv("CL_PLAYPORT_FULL_SOURCE")
     serial = os.getenv("CL_JMCS_API17_ARM_RUNTIME_SERIAL")
     if not root or not serial:
@@ -36,18 +37,22 @@ def test_api17_protocol(tmp_path):
     jar = tmp_path / "lab.jar"
     subprocess.run(["kotlinc", "-no-stdlib", "-no-reflect", "-jvm-target", "1.8", "-no-jdk",
                     "-cp", os.pathsep.join(map(str, [android, *jars])), source,
-                    Path(__file__).with_name("Api17Lifecycle.kt"), "-d", jar], check=True, timeout=180)
+                    Path(__file__).with_name("Api17Lifecycle.kt"),
+                    Path(__file__).with_name("ReceiverLifecycle.kt"), "-d", jar], check=True, timeout=180)
     subprocess.run(["java", "-cp", sdk / "build-tools/36.1.0/lib/d8.jar",
-                    "com.android.tools.r8.D8", "--min-api", "17", "--lib", android,
+                    "com.android.tools.r8.D8", mode, "--min-api", "17", "--lib", android,
                     "--output", tmp_path, jar, *jars], check=True, timeout=180)
     dex = tmp_path / "classes.dex"
     assert list(tmp_path.glob("*.dex")) == [dex]
-    print("DEX bytes", dex.stat().st_size)
+    print(mode, "DEX bytes", dex.stat().st_size)
     remote = "/data/local/tmp/cl77-" + uuid.uuid4().hex + ".dex"
     try:
         adb("push", dex, remote)
         result = adb("shell", "dalvikvm", "-cp", remote, "org.claritylink.lab.Api17LifecycleKt")
         print(result)
         assert "CL77_PASS cycles=12 workers=0" in result
+        trace = adb("shell", "dalvikvm", "-cp", remote, "org.claritylink.lab.ReceiverLifecycleKt")
+        print(trace)
+        assert "CL78_PASS cycles=50 recovered=5" in trace
     finally:
         assert not adb("shell", "rm", remote)
