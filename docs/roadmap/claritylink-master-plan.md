@@ -42,7 +42,9 @@ retained below for provenance and is not an active task list.
    [Campaign 73](../../step-reports/CL-T111-RECEIVER-LIFECYCLE-INTEGRATION-73.md) verifies
    native response selection, local write confirmation, peer receipt and
    withdrawal in a PlayPort development build with two added callbacks.
-   Supported JMCS session delegation remains open.
+   [Campaign 74](../status/next-action.md) rules out the reviewed primary
+   settings as an additive input. JMCS integration is blocked pending a
+   supported contribution path.
    The previous
    status record already used 0.0.1.15 for a distinct evidence iteration, so
    Campaign 65 maps descriptor factory, initialized integration, and generated

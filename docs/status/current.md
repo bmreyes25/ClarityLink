@@ -2,6 +2,12 @@
 
 This is the authoritative current project status. The [master roadmap](../roadmap/claritylink-master-plan.md) holds project milestones; [next action](next-action.md) holds the receiver work order.
 
+## Campaign 74 — [JMCS integration blocked](next-action.md)
+
+The reviewed configuration can change primary fields only. No supported
+input lets JMCS consume an additional display or select a contributed reply.
+No adapter was built. Steps 2–4 remain open at **0.0.1.16**.
+
 ## Campaign 73 — [receiver publication and shutdown](../../step-reports/CL-T111-RECEIVER-LIFECYCLE-INTEGRATION-73.md)
 
 A host PlayPort development build invoked ClarityLink in the receiver process.

@@ -2,16 +2,34 @@
 
 This is the one authoritative active roadmap. The project goal remains the original Honda JMCS architecture with factory Type110 preserved. No vehicle work is authorized, and `safeForHonda() == false`.
 
-## Active engineering — initialized JMCS contribution boundary
+## Campaign 74 — JMCS integration blocked at 74A
 
-[Campaign 73](../../step-reports/CL-T111-RECEIVER-LIFECYCLE-INTEGRATION-73.md)
-removed the requirement for a session-long primary array. A development
-receiver can bind the exact stock graph for one encode, retain session
-ownership and correlate a completed write with that request. Loading alone
-produced zero calls. Keep the next implementation scoped to a supported
-JMCS result-selection callback with an owner lifetime. Verify cancellation
-and peer receipt separately. No additional generic loader, descriptor or
-standalone receiver work can establish that delegation.
+Could the receiver consume a second display as configuration and keep the
+entire response path private? Compare the input that determines the **number**
+of published displays with inputs that only set fields on one display.
+
+* In GPL-3.0 NexusCP, an [optional cluster](https://github.com/ztecjo/NexusCP/blob/ea4e9a57a7070b6360c8f61e77fcc3cc9631ab31/src/main/java/com/ztec/cplay/airplay/AirPlayConfig.kt#L39)
+  controls both [a second entry](https://github.com/ztecjo/NexusCP/blob/ea4e9a57a7070b6360c8f61e77fcc3cc9631ab31/src/main/java/com/ztec/cplay/airplay/AirPlayInfoPlist.kt#L41-L44)
+  and [feature selection](https://github.com/ztecjo/NexusCP/blob/ea4e9a57a7070b6360c8f61e77fcc3cc9631ab31/src/main/java/com/ztec/cplay/airplay/AirPlaySession.kt#L460).
+  This source comparison establishes a smaller input contract in its own
+  receiver. Its [API 24 minimum](https://github.com/ztecjo/NexusCP/blob/ea4e9a57a7070b6360c8f61e77fcc3cc9631ab31/build.gradle.kts#L30)
+  excludes the app on API 17. A port would still own a separate session.
+* The reviewed [Honda settings](../../research/carplay/honda-screencopymain-property-sources.md)
+  populate one primary. The [display property branch](../../research/carplay/copy-displays-indirect-calls.md)
+  appends once and bypasses the generic property fallback.
+  [Response construction](../../research/carplay/honda-server-info.md) passes the
+  result onward unchanged. Even granting every reviewed setting as an input,
+  none can add an entry while retaining the original. Combining these inputs
+  with a close notification cannot change that result.
+
+Keep factory ownership as in the [Audi and Škoda comparison](../../step-reports/CL-T111-MIB2-COMPARATIVE-ENGINEERING-66.md).
+Resume only with a supported, version-matched way for JMCS to consume an
+additional display before encoding or select a contributed response as in
+[Campaign 73](../../step-reports/CL-T111-RECEIVER-LIFECYCLE-INTEGRATION-73.md).
+The owner can keep the session private. Verify stock, contribution and
+withdrawal on one connection, correlate peer receipt and cancel pending
+work on close. Until then 74B–E remain untested. No new vehicle capture
+or companion change is indicated.
 
 [Campaign 72](../../step-reports/CL-T111-RECEIVER-INTEGRATION-72.md)
 separates session closure from child admission and delivery. The first usable
