@@ -45,6 +45,9 @@ retained below for provenance and is not an active task list.
    [Campaign 74](../status/next-action.md) rules out the reviewed primary
    settings as an additive input. JMCS integration is blocked pending a
    supported contribution path.
+   [Campaign 75](../status/next-action.md) verifies isolated receiver codecs
+   on API 17 ARMv7. Keep the original head unit and active factory Type110.
+   No external processor or replacement session is in scope.
    The previous
    status record already used 0.0.1.15 for a distinct evidence iteration, so
    Campaign 65 maps descriptor factory, initialized integration, and generated

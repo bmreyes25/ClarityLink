@@ -35,7 +35,7 @@ def skip_or_fail(reason: str) -> None:
     pytest.skip(reason)
 
 
-def test_native_augmentation_host_corefoundation(tmp_path, monkeypatch):
+def build_host_response(tmp_path, monkeypatch):
     if sys.platform != "darwin":
         skip_or_fail("host CoreFoundation harness is macOS-only; not Honda CFLite")
     clang = shutil.which("clang")
@@ -54,13 +54,18 @@ def test_native_augmentation_host_corefoundation(tmp_path, monkeypatch):
          str(HARNESS), str(library), "-framework", "CoreFoundation", "-o",
          str(binary)]
     )
+    path = tmp_path / "secondary.plist"
+    monkeypatch.setenv("CL_TEST_PLIST", str(path))
+    result = checked([str(binary)], timeout=10)
+    return path, result
+
+
+def test_native_augmentation_host_corefoundation(tmp_path, monkeypatch):
+    path, result = build_host_response(tmp_path, monkeypatch)
     monkeypatch.syspath_prepend(str(ROOT / "src/claritylink-jmcs"))
     from claritylink_jmcs.capabilities import SecondaryDisplayCapability, host_info
     from claritylink_jmcs.info import validate_info_shape
 
-    path = tmp_path / "secondary.plist"
-    monkeypatch.setenv("CL_TEST_PLIST", str(path))
-    result = checked([str(binary)], timeout=10)
     response = plistlib.loads(path.read_bytes())
     assert response["name"] == "unchanged"
     secondary = response["displays"][-1]

@@ -2,6 +2,13 @@
 
 This is the authoritative current project status. The [master roadmap](../roadmap/claritylink-master-plan.md) holds project milestones; [next action](next-action.md) holds the receiver work order.
 
+## Campaign 75 — [software-only receiver components](next-action.md)
+
+Three unmodified PlayPort sources ran on Android 4.2.2 ARMv7. The guest
+framed the host native response and recovered its exact body at all 558
+split points. JMCS never invoked this code. Version **0.0.1.16** remains
+accepted and `safeForHonda() == false`.
+
 ## Campaign 74 — [JMCS integration blocked](next-action.md)
 
 The reviewed configuration can change primary fields only. No supported

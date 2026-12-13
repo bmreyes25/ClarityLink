@@ -2,6 +2,43 @@
 
 This is the one authoritative active roadmap. The project goal remains the original Honda JMCS architecture with factory Type110 preserved. No vehicle work is authorized, and `safeForHonda() == false`.
 
+## Campaign 75 — software only, original head unit
+
+**Question.** Does a modern receiver app's Android minimum also apply to its
+control framing and binary plist codec?
+
+**Experiment.** The [opt-in test](../../tests/jmcs/native/test_playport_publication.py)
+builds only RtspMessage, BplistCodec and Bytes from the [pinned GPL-3.0
+PlayPort source](https://github.com/youcci/playport/tree/9a0882dd0ffe48e467b59d58b12d81391df55ade/protocol/src/main/java/com/shilapi/xcertplay/airplay).
+No upstream code is vendored. The existing sanitized macOS CoreFoundation
+harness supplies a 508-byte lab response. The [Dalvik probe](../../tests/jmcs/native/PlayPortApi17Probe.kt)
+frames OPTIONS and GET replies in memory. On the API 17 ARMv7 emulator,
+all 558 cuts before completion of reply two yielded only reply one. Resuming
+returned the matching sequence and exact body. Host plistlib independently
+compared the guest's re-encoded values with the original.
+
+D8 packaged unused Java 8 library paths and warned about unavailable APIs.
+R8 first rejected missing annotation types. Adding JetBrains annotations
+as a build library allowed shrinking without suppressing diagnostics.
+The final probe DEX was 30,968 bytes. The existing native ARM producer
+ran separately with its test encoder. No Android JNI connection between
+these two runs, authenticated session or receiver publication is implied.
+
+**Repeat.** Use the guarded legacy ARM guest and Campaign 73 host tools.
+Set CL_JMCS_API17_ARM_RUNTIME_SERIAL to the owned guest, CL_PLAYPORT_SOURCE
+to the pinned source root, CL_KOTLIN_STDLIB and CL_JETBRAINS_ANNOTATIONS
+to the 2.4.20 and 23.0.0 jars respectively. With SDK build tools 36.1.0,
+run `python -m pytest -qs tests/jmcs/native/test_playport_publication.py -k framing`.
+
+**Decision.** Keep JMCS as owner and retain its existing writer. The portable
+codecs require neither a full app port nor a new C++ parser for this test.
+An independent software receiver would change active ownership and remains
+outside scope. The [Porsche comparison](https://github.com/fifthBro/mh2p-cluster/tree/3210362c95f0cd94314becab946acb42179685e0)
+supports separating decoding and restoration from receiver selection.
+Keep the existing NVIDIA and display paths. No result requires added hardware.
+The next implementation needs a supported owner call as described below.
+Moving the same components between libraries cannot supply that call.
+
 ## Campaign 74 — JMCS integration blocked at 74A
 
 Could the receiver consume a second display as configuration and keep the

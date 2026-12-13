@@ -85,3 +85,72 @@ def test_receiver_publication(tmp_path: Path) -> None:
         assert result.returncode == 0 and expected in result.stdout, result.stdout + result.stderr
         assert "Exception in thread" not in result.stderr, result.stderr
         print(result.stdout.strip())
+
+
+def test_playport_api17_framing(tmp_path, monkeypatch):
+    """Run three pinned Kotlin sources on the project ARM guest, without the app."""
+    import json
+    import plistlib
+    import re
+
+    serial = os.environ.get("CL_JMCS_API17_ARM_RUNTIME_SERIAL")
+    root = os.environ.get("CL_PLAYPORT_SOURCE")
+    if not serial or not root or sys.platform != "darwin":
+        pytest.skip("requires pinned PlayPort, host CF and explicit API17 ARM emulator")
+    from test_info_augmentation import build_host_response
+
+    studio = Path.home() / "ClarityLinkStudio"
+    sdk = studio / "tool-cache/android-sdk"
+    state = studio / "android-emulators/legacy-api17/runtime-state.json"
+    assert re.fullmatch(r"emulator-[0-9]+", serial)
+    assert json.loads(state.read_text())["serial"] == serial
+
+    def adb(*args):
+        return subprocess.run([sdk / "platform-tools/adb", "-s", serial, *args],
+                              check=True, timeout=90, capture_output=True, text=True).stdout.strip()
+
+    for prop, expected in (("ro.kernel.qemu", "1"), ("ro.build.version.sdk", "17"),
+                           ("ro.product.cpu.abi", "armeabi-v7a")):
+        assert adb("shell", "getprop", prop) == expected
+
+    body, _ = build_host_response(tmp_path, monkeypatch)
+    package = Path(root) / "protocol/src/main/java/com/shilapi/xcertplay/airplay"
+    pins = {
+        "RtspMessage.kt": "ff1b6cb148f22f792e03be4e0754f83d1391f850cd635067605703ab737fceaa",
+        "BplistCodec.kt": "af2596af810be122c6966179d3891ed5831818a8408955fa09aa037ada748682",
+        "Bytes.kt": "528d41d464e27d71ba3095017dbeb1fe421a5490f4f9f3532a3f3f7abc89b3f6",
+    }
+    sources = []
+    for name, digest in pins.items():
+        source = package / name
+        assert hashlib.sha256(source.read_bytes()).hexdigest() == digest, name
+        sources.append(source)
+    stdlib = os.environ["CL_KOTLIN_STDLIB"]
+    jar = tmp_path / "probe.jar"
+    subprocess.run(["kotlinc", "-jvm-target", "1.8", "-cp", stdlib, "-d", jar,
+                    *sources, HERE / "PlayPortApi17Probe.kt"], check=True, timeout=120)
+    rules = tmp_path / "keep.pro"
+    rules.write_text("-keep class org.claritylink.lab.PlayPortApi17ProbeKt { public static void main(java.lang.String[]); }\n")
+    subprocess.run(["java", "-cp", sdk / "build-tools/36.1.0/lib/d8.jar",
+                    "com.android.tools.r8.R8", "--pg-conf", rules, "--min-api", "17", "--lib",
+                    sdk / "platforms/android-17/android.jar", "--lib",
+                    os.environ["CL_JETBRAINS_ANNOTATIONS"], "--output", tmp_path,
+                    jar, stdlib], check=True, timeout=120)
+    print("DEX bytes:", (tmp_path / "classes.dex").stat().st_size)
+    remote = f"/data/local/tmp/cl-framing-{os.getpid()}"
+    created = adb("shell", "mkdir", remote)
+    assert not created, created
+    try:
+        for path in (tmp_path / "classes.dex", body):
+            adb("push", str(path), remote + "/" + path.name)
+        output = adb("shell", "dalvikvm", "-cp", remote + "/classes.dex",
+                     "org.claritylink.lab.PlayPortApi17ProbeKt",
+                     remote + "/" + body.name, remote + "/result.plist")
+        print(output)
+        assert "API17_FRAMING_PASS" in output
+        result = tmp_path / "result.plist"
+        adb("pull", remote + "/result.plist", str(result))
+        assert plistlib.loads(result.read_bytes()) == plistlib.loads(body.read_bytes())
+    finally:
+        cleanup = adb("shell", "rm", "-r", remote)
+        assert not cleanup, cleanup
