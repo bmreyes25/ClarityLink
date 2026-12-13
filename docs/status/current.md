@@ -2,6 +2,12 @@
 
 This is the authoritative current project status. The [master roadmap](../roadmap/claritylink-master-plan.md) holds project milestones; [next action](next-action.md) holds the receiver work order.
 
+## [Receiver strategy decision](next-action.md)
+
+The full PlayPort protocol module compiled on the host. API 17 compilation
+reported errors in 15 files. Independent receiver ownership remains outside
+the factory session requirement. Further isolated portability work is paused.
+
 ## Campaign 76 — [ARM producer to Dalvik](next-action.md)
 
 A single API 17 ARMv7 process now passes the lab response from native code

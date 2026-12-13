@@ -2,6 +2,63 @@
 
 This is the one authoritative active roadmap. The project goal remains the original Honda JMCS architecture with factory Type110 preserved. No vehicle work is authorized, and `safeForHonda() == false`.
 
+## Receiver strategy after Campaign 76
+
+**Decision.** Pause work that assumes an independent receiver can publish
+into an active JMCS session. The factory constraint applies to session
+ownership as well as hardware. A separate source receiver can remove the
+JMCS software dependency only by taking responsibility for the phone
+connection or through explicit delegation. No such delegation is evidenced.
+Leave 0.0.1.16 accepted. Resume this route only when a new input changes
+who can build or operate the session owner.
+
+**Experiment.** Can the entire [PlayPort protocol module](https://github.com/youcci/playport/tree/9a0882dd0ffe48e467b59d58b12d81391df55ade/protocol)
+compile against API 17 without the desktop server? The earlier local set
+omitted three authentication client sources. Verify all 60 Kotlin blobs
+against the pinned Git tree. Compile source only, without identities or
+network execution. With Kotlin 2.4.20, JDK 25 and CP containing Kotlin
+stdlib 2.4.20, bcprov-jdk18on 1.79 and SLF4J API/simple 2.0.20, run from
+the pinned checkout with OUT pointing at a private temporary directory.
+
+```sh
+kotlinc -no-stdlib -no-reflect -jvm-target 1.8 -cp "$CP" protocol/src/main/java -d "$OUT/host.jar"
+kotlinc -no-stdlib -no-reflect -jvm-target 1.8 -no-jdk -cp "$CP:$ANDROID_HOME/platforms/android-17/android.jar" protocol/src/main/java -d "$OUT/api17.jar"
+```
+
+The host control compiled. API 17 reported errors in 15 files including
+cascading diagnostics. Socket classes fail Closeable assignments and
+AutoCloseable is unavailable. Other failures include JDK extended socket
+options, unsigned formatting, floor division and remainder, java.time,
+computeIfAbsent, StandardCharsets and Base64. Targeting Java 8 bytecode
+alone cannot provide these APIs. This is a source compatibility test.
+Desugaring, library runtime compatibility, DEX, ARM resource limits and
+the complete application remain untested by this experiment.
+
+**Alternatives and exit criteria**
+
+* For an authorized factory source build, reuse the Campaign 73 writer
+  lifecycle and existing ClarityLink display logic. Require a stock build
+  first, then verify one committed publication, cancellation during a
+  pending write and primary continuity. [Native inventory](../../step-reports/CL-JMCS-NATIVE-41.md)
+  explains why debug types alone cannot reproduce that build.
+* For independent ownership only, port socket cleanup, time and platform
+  services across the entire protocol module. The [desktop server](https://github.com/youcci/playport/blob/9a0882dd0ffe48e467b59d58b12d81391df55ade/server/build.gradle.kts)
+  adds Ktor, Netty, WebSockets and discovery. Omit the browser stack.
+  Supply compatible discovery, accessory transport, legitimate authentication,
+  audio, microphone, input, primary presentation and recovery. Require a
+  complete API 17 build and ARM startup/shutdown before considering
+  authorized phone testing. No ownership change is approved.
+* [NexusCP](https://github.com/ztecjo/NexusCP/blob/ea4e9a57a7070b6360c8f61e77fcc3cc9631ab31/build.gradle.kts)
+  starts at API 24 with Compose, AndroidX, JmDNS and Bouncy Castle.
+  A competing port warrants work only if its headless core can clear the
+  same build and lifecycle criteria with fewer platform replacements.
+  Neither GPL source tree establishes accessory authorization.
+
+The Audi and Škoda adaptations retain a platform-specific owner connection.
+Porsche and Civic presentation work can inform downstream rendering.
+None supplies an owner connection for this Honda. Further display or
+codec work cannot decide between the two ownership models.
+
 ## Campaign 76 — can the ARM producer feed Dalvik directly?
 
 **Method.** Repeat Campaign 75 below with ANDROID_NDK_HOME set to r23c.
