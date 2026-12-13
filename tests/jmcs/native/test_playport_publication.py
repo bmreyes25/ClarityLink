@@ -114,6 +114,14 @@ def test_playport_api17_framing(tmp_path, monkeypatch):
         assert adb("shell", "getprop", prop) == expected
 
     body, _ = build_host_response(tmp_path, monkeypatch)
+    from test_info_augmentation import ndk_host_tools
+    tools = ndk_host_tools(os.environ["ANDROID_NDK_HOME"])
+    library = tmp_path / "liblab.so"
+    subprocess.run([tools / "clang", "--target=armv7a-linux-androideabi17", "-mthumb",
+                    "-mfloat-abi=softfp", "-mfpu=vfpv3-d16", "-Os", "-shared", "-fPIC",
+                    "-fvisibility=hidden", "-Wall", "-Wextra", "-Werror", "-Wl,--no-undefined",
+                    HERE / "lab_jni.c", NATIVE / "info_augmentation.c",
+                    NATIVE / "receiver_display_state.c", "-o", library], check=True)
     package = Path(root) / "protocol/src/main/java/com/shilapi/xcertplay/airplay"
     pins = {
         "RtspMessage.kt": "ff1b6cb148f22f792e03be4e0754f83d1391f850cd635067605703ab737fceaa",
@@ -130,7 +138,7 @@ def test_playport_api17_framing(tmp_path, monkeypatch):
     subprocess.run(["kotlinc", "-jvm-target", "1.8", "-cp", stdlib, "-d", jar,
                     *sources, HERE / "PlayPortApi17Probe.kt"], check=True, timeout=120)
     rules = tmp_path / "keep.pro"
-    rules.write_text("-keep class org.claritylink.lab.PlayPortApi17ProbeKt { public static void main(java.lang.String[]); }\n")
+    rules.write_text("-keep class org.claritylink.lab.PlayPortApi17ProbeKt { public static void main(java.lang.String[]); native <methods>; }\n")
     subprocess.run(["java", "-cp", sdk / "build-tools/36.1.0/lib/d8.jar",
                     "com.android.tools.r8.R8", "--pg-conf", rules, "--min-api", "17", "--lib",
                     sdk / "platforms/android-17/android.jar", "--lib",
@@ -141,13 +149,31 @@ def test_playport_api17_framing(tmp_path, monkeypatch):
     created = adb("shell", "mkdir", remote)
     assert not created, created
     try:
-        for path in (tmp_path / "classes.dex", body):
+        for path in (tmp_path / "classes.dex", body, library):
             adb("push", str(path), remote + "/" + path.name)
         output = adb("shell", "dalvikvm", "-cp", remote + "/classes.dex",
                      "org.claritylink.lab.PlayPortApi17ProbeKt",
-                     remote + "/" + body.name, remote + "/result.plist")
+                     remote + "/" + body.name, remote + "/result.plist",
+                     remote + "/liblab.so", remote + "/arm.plist")
         print(output)
-        assert "API17_FRAMING_PASS" in output
+        assert output.count("API17_FRAMING_PASS") == 2
+        arm = tmp_path / "arm.plist"
+        adb("pull", remote + "/arm.plist", str(arm))
+        primary, secondary = plistlib.loads(arm.read_bytes())["displays"]
+        assert primary == {"uuid": "12345678-1234-4234-8234-123456789abc"}
+        assert secondary["type"] == 111 and secondary["maxFPS"] == 30
+        assert (secondary["widthPhysical"], secondary["heightPhysical"]) == (100, 60)
+        assert (secondary["widthPixels"], secondary["heightPixels"]) == (800, 480)
+        assert secondary["initialViewArea"] == 0
+        assert secondary["viewAreas"] == [{
+            "originXPixels": 0, "originYPixels": 0, "widthPixels": 800, "heightPixels": 480,
+            "safeArea": {"originXPixels": 80, "originYPixels": 40,
+                         "widthPixels": 640, "heightPixels": 400},
+        }]
+        snapshot = json.loads(next(line for line in output.splitlines() if line.startswith("{")))
+        snapshot.update(abi="armeabi-v7a", api=17, dex_bytes=(tmp_path / "classes.dex").stat().st_size,
+                        response_bytes=arm.stat().st_size)
+        (tmp_path / "lab-state.json").write_text(json.dumps(snapshot, indent=2) + "\n")
         result = tmp_path / "result.plist"
         adb("pull", remote + "/result.plist", str(result))
         assert plistlib.loads(result.read_bytes()) == plistlib.loads(body.read_bytes())

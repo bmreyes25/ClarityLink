@@ -348,10 +348,17 @@ static void *copy_info(const void *stock) {
 
 /* ARM has no host CF encoder. Return an owned count only to check the
  * callback boundary and cleanup. Actual bytes are checked on the host. */
+#ifdef CL_LAB_JNI
+static int reject_export;
+static int export_response(const TestObject *response);
+#endif
 static const void *encode_display_count(const void *response) {
     const void *key = api_string("displays");
     const TestObject *list = (const TestObject *)api_dictionary_get(response, key);
     api_release(key);
+#ifdef CL_LAB_JNI
+    if (!export_response(response)) return 0;
+#endif
     return list && list->kind == OBJ_ARRAY ? api_number(list->count) : 0;
 }
 
@@ -630,14 +637,21 @@ static int32_t run_lab_owner_descriptor(void) {
                 &input, &data) != CL_INFO_AUGMENT_CAPABILITY_NOT_ACCEPTED || data)
             return 232;
         input.accepted = CL_RECEIVER_CAP_ALT_SCREEN;
-        if (cl_info_encode_lab_response(&api, &owner, &context, replacement_generation,
-                &input, &data) != CL_INFO_AUGMENT_OK || !data ||
-            ((const TestObject *)data)->number != 2 || primary_array.count != 1u ||
+        status = cl_info_encode_lab_response(&api, &owner, &context, replacement_generation,
+                                             &input, &data);
+#ifdef CL_LAB_JNI
+        if (reject_export) {
+            if (status != CL_INFO_AUGMENT_DICTIONARY_FAILED || data) return 235;
+        } else
+#endif
+        if (status != CL_INFO_AUGMENT_OK || !data ||
+            ((const TestObject *)data)->number != 2) return 233;
+        if (primary_array.count != 1u ||
             primary_array.values[0] != &primary_display ||
             scoped.lifecycle != CL_RECEIVER_DISPLAY_TERMINATED ||
             scoped.primary_displays || scoped.secondary_descriptor ||
             scoped.receiver_initialized) return 233;
-        api_release(data);
+        if (data) api_release(data);
         api_release(stock);
         api_release(key);
         if (live_objects != 0 || ownership_errors != 0) return 234;

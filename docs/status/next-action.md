@@ -2,6 +2,50 @@
 
 This is the one authoritative active roadmap. The project goal remains the original Honda JMCS architecture with factory Type110 preserved. No vehicle work is authorized, and `safeForHonda() == false`.
 
+## Campaign 76 — can the ARM producer feed Dalvik directly?
+
+**Method.** Repeat Campaign 75 below with ANDROID_NDK_HOME set to r23c.
+Use a fresh pytest temporary directory. The framing test now builds a
+softfp/VFPv3-D16 JNI library and loads it beside the DEX. The
+[bridge](../../tests/jmcs/native/lab_jni.c) shares the fixed ARM harness.
+It copies the borrowed tree once into ordinary Java collections inside the
+synchronous callback. Dalvik encodes after native teardown. The count return
+still checks native ownership. No host plist feeds this path. The old host
+fixture remains an independent control. The existing media JNI handles a
+different representation and stays untouched.
+
+**Observation.** The 32,080-byte DEX recovered the 520-byte response at
+570 splits and the host control at 558. Host plistlib checked primary UUID,
+physical and pixel sizes, nested safe area and 30 fps. Across 33 successes
+and 32 forced export rejections the first snapshot stayed stable. Stale and
+unaccepted calls never reached export. Each run checked termination, one
+callback, zero live test objects and zero ownership errors. See
+`test_playport_api17_framing0/lab-state.json` under pytest's run directory.
+483 of 1024 monotonic pool slots were used per full harness at peak. This
+includes setup and controls and cannot estimate receiver RSS or decoder load.
+
+**Decision.** Keep serialization independent of composition. The
+[Škoda and Audi references](../../step-reports/CL-T111-RECEIVER-LIFECYCLE-INTEGRATION-73.md)
+share GEN2 lineage with platform-specific presentation. The GPL
+[MU0678 adaptation](https://github.com/joeyQuery/MHI2-altScreen/tree/6ff7ca40107fb27126fef7fb0c5023252d610871)
+also credits Škoda. Test failure and recovery separately from display
+readiness. [Jamespan](https://github.com/jamespan/mib2-carplay-rgi-altscreen/tree/404ccc23450e385a0183d37fc93677a0c9a5637d)
+combines [video](https://github.com/yuedizhibo/MHI2Q-CarPlay-AltScreen/tree/bab2b658c3ef1ea11ba2686499bf38ce032fd609)
+and [GPL guidance](https://github.com/luka-dev/mib2q-carplay-rgi/tree/37b4e8913d0c52cc327a3bf1787bebb41a4024af).
+Keep guidance out of the codec dependency set. Video has mixed terms
+including PolyForm Noncommercial with additional restrictions. Combined
+reuse rights are unclear. No comparative code or binaries were imported.
+
+**Next input.** A supported initialized receiver callback with documented
+ownership, writer completion and cancellation would let us test Campaign 73
+selection against a real owner. The fixture proves neither writer delivery
+nor concurrent sessions. No new Honda collection proposed. Existing mapped
+dependency and lifecycle records (0.0.1.12 and .15) cannot supply that
+contract. Display topology and media availability matter at presentation.
+Memory totals and historical crashes cannot identify a valid callback.
+No new failure warrants crash collection. Avoid broad reports and private
+memory. Modern Android diagnostic flags remain unverified on this unit.
+
 ## Campaign 75 — software only, original head unit
 
 **Question.** Does a modern receiver app's Android minimum also apply to its

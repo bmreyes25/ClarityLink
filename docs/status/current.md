@@ -1,6 +1,13 @@
-# Current status — 2026-12-12
+# Current status — 2026-12-13
 
 This is the authoritative current project status. The [master roadmap](../roadmap/claritylink-master-plan.md) holds project milestones; [next action](next-action.md) holds the receiver work order.
+
+## Campaign 76 — [ARM producer to Dalvik](next-action.md)
+
+A single API 17 ARMv7 process now passes the lab response from native code
+through JNI to the portable plist and framing codecs. All 570 splits passed.
+JMCS invocation and genuine Type111 remain open at **0.0.1.16**.
+`safeForHonda() == false`.
 
 ## Campaign 75 — [software-only receiver components](next-action.md)
 

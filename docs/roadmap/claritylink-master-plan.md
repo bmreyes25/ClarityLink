@@ -6,6 +6,9 @@ inferred. The active receiver work order remains in
 [next action](../status/next-action.md). Historical CL-MASTER-01 material is
 retained below for provenance and is not an active task list.
 
+Campaign 76 joined the ARM lab producer and portable codecs through JNI.
+Receiver-owned invocation remains open at **0.0.1.16**.
+
 ## Current milestones
 
 1. **Native JMCS and media-processing foundation — synthetic foundation demonstrated.**
