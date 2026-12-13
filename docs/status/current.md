@@ -2,6 +2,14 @@
 
 This is the authoritative current project status. The [master roadmap](../roadmap/claritylink-master-plan.md) holds project milestones; [next action](next-action.md) holds the receiver work order.
 
+## Campaign 73 — [receiver publication and shutdown](../../step-reports/CL-T111-RECEIVER-LIFECYCLE-INTEGRATION-73.md)
+
+A host PlayPort development build invoked ClarityLink in the receiver process.
+A loopback client verified three contributed responses and primary-only
+restoration. The unmodified build loaded the library without invoking it.
+The two new callbacks are development code. JMCS integration and genuine
+iPhone behavior remain open at **0.0.1.16**. `safeForHonda() == false`.
+
 ## Campaign 72 — [receiver lifecycle integration](../../step-reports/CL-T111-RECEIVER-INTEGRATION-72.md)
 
 The native bridge now revokes a prepared parent even before serialization.

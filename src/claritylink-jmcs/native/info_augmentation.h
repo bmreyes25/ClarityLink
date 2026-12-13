@@ -227,6 +227,33 @@ CLInfoAugmentResult cl_info_copy_lab_server_info(
     CLCFTypeRef stock, CLCFMutableDictionaryRef (*copy_mutable)(CLCFTypeRef),
     void **out_info);
 
+/* One explicit lab publication from a receiver that rebuilds its stock
+ * objects for every request. The owner associates the live connection and
+ * supplies a fresh zeroed display state plus the exact borrowed stock graph.
+ * Keep inputs alive and serialize through selection for writing. Invalidate
+ * the live view (generation = 0) on closure or withdrawal, never authorize
+ * from a request, and never reuse a generation for a different connection.
+ * No authority is inferred from object equality or encoder completion.
+ *
+ * encode must return an owned, detached data object releasable by api, or
+ * NULL. Only that object escapes the call. The receiver owns framing and
+ * delivery. On failure discard the candidate and retain the stock path. */
+typedef struct CLInfoLabResponse {
+    CLCFTypeRef stock;
+    CLCFTypeRef primary_descriptor;
+    CLReceiverDisplayGeometry geometry;
+    int32_t fps;
+    uint32_t supported;
+    uint32_t accepted;
+    CLCFMutableDictionaryRef (*copy_mutable)(CLCFTypeRef stock);
+    CLCFTypeRef (*encode)(CLCFTypeRef response);
+} CLInfoLabResponse;
+
+CLInfoAugmentResult cl_info_encode_lab_response(
+    const CLCFAPI *api, const CLInfoSessionView *owner,
+    const struct CLReceiverDisplayOwnerContext *context, uint64_t generation,
+    const CLInfoLabResponse *input, CLCFTypeRef *out_data);
+
 /* Replaces the mutable server-info dictionary's "displays" value with a
  * separately owned array containing every original descriptor plus one
  * candidate. Requires explicit accepted altScreen state as well as the

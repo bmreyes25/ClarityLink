@@ -4,6 +4,15 @@ This is the one authoritative active roadmap. The project goal remains the origi
 
 ## Active engineering — initialized JMCS contribution boundary
 
+[Campaign 73](../../step-reports/CL-T111-RECEIVER-LIFECYCLE-INTEGRATION-73.md)
+removed the requirement for a session-long primary array. A development
+receiver can bind the exact stock graph for one encode, retain session
+ownership and correlate a completed write with that request. Loading alone
+produced zero calls. Keep the next implementation scoped to a supported
+JMCS result-selection callback with an owner lifetime. Verify cancellation
+and peer receipt separately. No additional generic loader, descriptor or
+standalone receiver work can establish that delegation.
+
 [Campaign 72](../../step-reports/CL-T111-RECEIVER-INTEGRATION-72.md)
 separates session closure from child admission and delivery. The first usable
 JMCS input can be a scoped owner callback. It need not expose a raw pointer,
@@ -13,8 +22,8 @@ Test an unrelated close, the matching close before commit and late delivery.
 Never enable a child from a generic flush, USB event or display state.
 
 The reviewed JMCS interfaces lack even that correlated close subscription.
-A separate public receiver cannot act for JMCS. Keep the Campaign 71 response
-copy unchanged until a compatible encoder can compare it with stock.
+A separate public receiver cannot act for JMCS. The Campaign 71 response
+copy is reused unchanged.
 
 Campaign 69's geometry-bearing secondary descriptor remains in the existing
 lab builder; it does not need a Honda-prewritten Type111 constructor. Campaign

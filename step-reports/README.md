@@ -1,3 +1,7 @@
+## Campaign 73 — receiver publication and shutdown
+
+[Engineering result](CL-T111-RECEIVER-LIFECYCLE-INTEGRATION-73.md) — a PlayPort development build delivered native responses and restored stock on one connection. Unmodified PlayPort made zero calls. JMCS remains unconnected.
+
 ## Campaign 72 — receiver lifecycle integration
 
 [Engineering result](CL-T111-RECEIVER-INTEGRATION-72.md) — a public receiver close exercises native revocation. A flush alone cannot establish SETUP delivery. JMCS remains unconnected.

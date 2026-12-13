@@ -616,3 +616,69 @@ done:
     else release_if(api, copy);
     return result;
 }
+
+CLInfoAugmentResult cl_info_encode_lab_response(
+    const CLCFAPI *api, const CLInfoSessionView *owner,
+    const CLReceiverDisplayOwnerContext *context, uint64_t generation,
+    const CLInfoLabResponse *input, CLCFTypeRef *out_data) {
+    CLReceiverDisplayState *state;
+    CLCFTypeRef displays, data = 0;
+    void *copy = 0;
+    CLInfoAugmentResult result = CL_INFO_AUGMENT_INVALID_ARGUMENT;
+
+    if (!out_data) return CL_INFO_AUGMENT_INVALID_ARGUMENT;
+    *out_data = 0;
+    if (!api_is_complete(api) || !owner || !context || !context->state ||
+        owner->profile != &context->profile || !owner->displays || !input ||
+        !input->stock || !input->primary_descriptor || !input->copy_mutable ||
+        !input->encode || context->profile.augmentation_policy !=
+            CL_INFO_AUGMENT_POLICY_LAB_OWNER_DESCRIPTOR)
+        return CL_INFO_AUGMENT_INVALID_ARGUMENT;
+    if (!generation || generation != owner->generation)
+        return CL_INFO_AUGMENT_STALE_SESSION;
+    if (require_accepted_alt_screen(owner->profile) != CL_INFO_AUGMENT_OK ||
+        !(input->accepted & CL_RECEIVER_CAP_ALT_SCREEN))
+        return CL_INFO_AUGMENT_CAPABILITY_NOT_ACCEPTED;
+
+    /* Borrow identities only for this call. Never rebind or end an existing
+     * registration, even if this request has an equal primary dictionary. */
+    state = context->state;
+    displays = owner->displays;
+    if (state->lifecycle != CL_RECEIVER_DISPLAY_UNINITIALIZED ||
+        cl_receiver_display_state_init(state) != CL_RECEIVER_DISPLAY_OK ||
+        cl_receiver_display_begin_session(state, api, generation, displays,
+            input->primary_descriptor, owner->profile) != CL_RECEIVER_DISPLAY_OK)
+        return CL_INFO_AUGMENT_INVALID_ARGUMENT;
+    if (cl_receiver_display_set_capabilities(state, generation,
+            input->supported, input->accepted) != CL_RECEIVER_DISPLAY_OK ||
+        cl_receiver_display_set_geometry(state, generation,
+            &input->geometry) != CL_RECEIVER_DISPLAY_OK ||
+        cl_receiver_display_set_lab_max_fps(state, generation,
+            input->fps) != CL_RECEIVER_DISPLAY_OK ||
+        cl_receiver_display_register_secondary(state, api, owner, generation,
+            0, 0) != CL_RECEIVER_DISPLAY_OK)
+        goto done;
+
+    result = cl_info_copy_lab_server_info(api, owner, context, generation,
+        input->stock, input->copy_mutable, &copy);
+    if (result == CL_INFO_AUGMENT_OK) {
+        data = input->encode(copy);
+        api->release(copy);
+        if (!data) result = CL_INFO_AUGMENT_DICTIONARY_FAILED;
+        if (!owner_copy_state_is_current(state, owner, generation, displays,
+                                         &context->profile))
+            result = CL_INFO_AUGMENT_STALE_SESSION;
+    }
+
+done:
+    /* Release can itself notify the owner of shutdown. Recheck the view
+     * after the last callback and discard any now-stale serialized bytes. */
+    if (cl_receiver_display_end_session(state, api, generation) != CL_RECEIVER_DISPLAY_OK ||
+        owner->generation != generation || owner->displays != displays ||
+        owner->profile != &context->profile || state->generation != generation ||
+        state->lifecycle != CL_RECEIVER_DISPLAY_TERMINATED)
+        result = CL_INFO_AUGMENT_STALE_SESSION;
+    if (result == CL_INFO_AUGMENT_OK) *out_data = data;
+    else release_if(api, data);
+    return result;
+}

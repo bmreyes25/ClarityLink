@@ -18,6 +18,7 @@ EXPORTS = {
     "cl_honda_setup_bridge_parent_ended",
     "cl_info_copy_session_displays_with_owner_context",
     "cl_info_copy_lab_server_info",
+    "cl_info_encode_lab_response",
     "cl_receiver_display_set_lab_max_fps",
     "cl_receiver_display_state_init",
     "cl_receiver_display_begin_session",
@@ -146,7 +147,8 @@ def test_api17_armv7_extension_elf_and_export_contract(tmp_path: Path) -> None:
                      if line.split() and line.split()[0].endswith(":")]
     undefined = {fields[-1].split("@")[0] for fields in probe_symbols
                  if "GLOBAL" in fields and "UND" in fields}
-    assert {"cl_info_copy_lab_server_info", "cl_receiver_display_set_lab_max_fps",
+    assert {"cl_info_encode_lab_response", "cl_info_copy_lab_server_info",
+            "cl_receiver_display_set_lab_max_fps",
             "cl_info_copy_session_displays_with_owner_context",
             "cl_receiver_display_state_init"} <= undefined
 

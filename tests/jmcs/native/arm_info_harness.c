@@ -346,6 +346,15 @@ static void *copy_info(const void *stock) {
     return copy;
 }
 
+/* ARM has no host CF encoder. Return an owned count only to check the
+ * callback boundary and cleanup. Actual bytes are checked on the host. */
+static const void *encode_display_count(const void *response) {
+    const void *key = api_string("displays");
+    const TestObject *list = (const TestObject *)api_dictionary_get(response, key);
+    api_release(key);
+    return list && list->kind == OBJ_ARRAY ? api_number(list->count) : 0;
+}
+
 static int32_t run_lab_owner_descriptor(void) {
     const uint64_t generation = ((uint64_t)1 << 32) + 65;
     const uint64_t replacement_generation = generation + 1;
@@ -603,6 +612,36 @@ static int32_t run_lab_owner_descriptor(void) {
         return 215;
     api_release(output);
     if (live_objects != 0 || ownership_errors != 0) return 216;
+
+    /* The next publication uses owner-borrowed storage from one request.
+     * No session pointer or persistent display array is passed into the DSO. */
+    {
+        CLReceiverDisplayState scoped = {0};
+        const void *key = api_string("displays");
+        TestObject *stock = allocate_object(OBJ_DICTIONARY);
+        const void *data = 0;
+        CLInfoLabResponse input = {stock, &primary_display, geometry, 30,
+            CL_RECEIVER_CAP_ALT_SCREEN, 0, copy_info, encode_display_count};
+        context.state = &scoped;
+        api_dictionary_set(stock, key, &primary_array);
+        if (cl_info_encode_lab_response(&api, &owner, &context, generation,
+                &input, &data) != CL_INFO_AUGMENT_STALE_SESSION || data) return 231;
+        if (cl_info_encode_lab_response(&api, &owner, &context, replacement_generation,
+                &input, &data) != CL_INFO_AUGMENT_CAPABILITY_NOT_ACCEPTED || data)
+            return 232;
+        input.accepted = CL_RECEIVER_CAP_ALT_SCREEN;
+        if (cl_info_encode_lab_response(&api, &owner, &context, replacement_generation,
+                &input, &data) != CL_INFO_AUGMENT_OK || !data ||
+            ((const TestObject *)data)->number != 2 || primary_array.count != 1u ||
+            primary_array.values[0] != &primary_display ||
+            scoped.lifecycle != CL_RECEIVER_DISPLAY_TERMINATED ||
+            scoped.primary_displays || scoped.secondary_descriptor ||
+            scoped.receiver_initialized) return 233;
+        api_release(data);
+        api_release(stock);
+        api_release(key);
+        if (live_objects != 0 || ownership_errors != 0) return 234;
+    }
     return 0;
 }
 

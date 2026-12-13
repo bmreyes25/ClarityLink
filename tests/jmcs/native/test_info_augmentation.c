@@ -511,6 +511,134 @@ static void *copy_info(CLCFTypeRef stock) {
     return copy;
 }
 
+static CLCFTypeRef encode_info(CLCFTypeRef response) {
+    CFDataRef data = serialize(response);
+    if (data) ++api_created;
+    return data;
+}
+
+static CLInfoSessionView *closing_view;
+
+static CLCFTypeRef encode_and_close(CLCFTypeRef response) {
+    CLCFTypeRef data = encode_info(response);
+    closing_view->generation = 0;
+    return data;
+}
+
+static CLCFTypeRef reject_encoding(CLCFTypeRef response) {
+    assert(response);
+    return NULL;
+}
+
+static void test_scoped_publication(CFDictionaryRef stock, CFArrayRef other,
+                                    const CLDisplayProfile *accepted) {
+    const uint64_t generation = ((uint64_t)1 << 32) + 73;
+    CFArrayRef displays = CFDictionaryGetValue(stock, CFSTR("displays"));
+    CLInfoLabResponse input = {stock, CFArrayGetValueAtIndex(displays, 0),
+        {100, 60, 800, 480, 80, 40, 640, 400}, 24, CL_RECEIVER_CAP_ALT_SCREEN,
+        CL_RECEIVER_CAP_ALT_SCREEN, copy_info, encode_info};
+    assert(displays != other && CFEqual(displays, other));
+    for (int mode = 0; mode < 5; ++mode) {
+        CLReceiverDisplayState state = {0};
+        CLReceiverDisplayOwnerContext context = {*accepted, &state};
+        CLInfoSessionView view = {generation, displays, &context.profile};
+        CLInfoLabResponse request = input;
+        CLCFTypeRef data = NULL;
+        int created = api_created, released = api_released;
+        CLInfoAugmentResult expected = CL_INFO_AUGMENT_OK;
+        context.profile.augmentation_policy = CL_INFO_AUGMENT_POLICY_LAB_OWNER_DESCRIPTOR;
+        if (mode == 1) {
+            view.displays = other;
+            expected = CL_INFO_AUGMENT_DICTIONARY_FAILED;
+        } else if (mode == 2) {
+            request.encode = reject_encoding;
+            expected = CL_INFO_AUGMENT_DICTIONARY_FAILED;
+        } else if (mode == 3) {
+            request.encode = encode_and_close;
+            closing_view = &view;
+            expected = CL_INFO_AUGMENT_STALE_SESSION;
+        } else if (mode == 4) {
+            context.profile.capability_state = CL_INFO_CAPABILITY_UNNEGOTIATED;
+            expected = CL_INFO_AUGMENT_CAPABILITY_NOT_ACCEPTED;
+        }
+        assert(cl_info_encode_lab_response(&api, &view, &context, generation,
+                                           &request, &data) == expected);
+        closing_view = NULL;
+        if (expected == CL_INFO_AUGMENT_OK) {
+            assert(data);
+            CFDictionaryRef decoded = CFPropertyListCreateWithData(NULL, data,
+                kCFPropertyListImmutable, NULL, NULL);
+            assert(decoded);
+            CFArrayRef list = CFDictionaryGetValue(decoded, CFSTR("displays"));
+            assert(list && CFArrayGetCount(list) == 2 &&
+                CFEqual(CFArrayGetValueAtIndex(list, 0), input.primary_descriptor));
+            CFRelease(decoded);
+            api.release(data);
+        } else assert(!data);
+        assert(!state.receiver_initialized && !state.primary_displays &&
+               !state.secondary_descriptor && !state.profile);
+        assert(CFDictionaryGetValue(stock, CFSTR("displays")) == displays);
+        assert(CFArrayGetCount(displays) == 1);
+        assert_api_balanced(created, released);
+    }
+}
+
+#ifdef CL_PLAYPORT_HOST_JNI
+#include <jni.h>
+
+/* Opt-in, serialized host probe using the CF callbacks above. Only the local
+ * receiver's own stock plist enters JNI. The test grant is never obtained
+ * from a network request or used as proof of a peer capability. */
+JNIEXPORT jbyteArray JNICALL Java_org_claritylink_lab_PublicationProbe_encode(
+    JNIEnv *env, jobject self, jlong generation, jbyteArray stock_bytes, jint fps) {
+    (void)self;
+    if (!stock_bytes || generation <= 0) return NULL;
+    jsize size = (*env)->GetArrayLength(env, stock_bytes);
+    if (size <= 0 || size > 1024 * 1024) return NULL;
+    CFMutableDataRef buffer = CFDataCreateMutable(NULL, size);
+    if (!buffer) return NULL;
+    CFDataSetLength(buffer, size);
+    (*env)->GetByteArrayRegion(env, stock_bytes, 0, size,
+        (jbyte *)CFDataGetMutableBytePtr(buffer));
+    CFPropertyListRef stock = (*env)->ExceptionCheck(env) ? NULL :
+        CFPropertyListCreateWithData(NULL, buffer, kCFPropertyListImmutable, NULL, NULL);
+    CFRelease(buffer);
+    if (!stock) return NULL;
+
+    jbyteArray result = NULL;
+    CFArrayRef list = is_dictionary(stock) ?
+        CFDictionaryGetValue(stock, CFSTR("displays")) : NULL;
+    if (list && is_array(list) && CFArrayGetCount(list) == 1) {
+        CLReceiverDisplayState scoped = {0};
+        CLReceiverDisplayOwnerContext context = {{
+            "abcdefab-cdef-4abc-8def-abcdefabcdef", &kCFTypeDictionaryKeyCallBacks,
+            &kCFTypeDictionaryValueCallBacks, &kCFTypeArrayCallBacks,
+            CL_INFO_AUGMENT_POLICY_LAB_OWNER_DESCRIPTOR,
+            CL_INFO_CAPABILITY_ALT_SCREEN_ACCEPTED}, &scoped};
+        CLInfoSessionView view = {(uint64_t)generation, list, &context.profile};
+        CLInfoLabResponse input = {stock, CFArrayGetValueAtIndex(list, 0),
+            {100, 60, 800, 480, 80, 40, 640, 400}, fps, CL_RECEIVER_CAP_ALT_SCREEN,
+            CL_RECEIVER_CAP_ALT_SCREEN, copy_info, encode_info};
+        CLCFTypeRef data = NULL;
+        int created = api_created, released = api_released;
+        if (cl_info_encode_lab_response(&api, &view, &context, (uint64_t)generation,
+                &input, &data) == CL_INFO_AUGMENT_OK) {
+            CFIndex length = CFDataGetLength(data);
+            if (length > 0 && length <= INT_MAX) {
+                result = (*env)->NewByteArray(env, (jsize)length);
+                if (result) (*env)->SetByteArrayRegion(env, result, 0, (jsize)length,
+                    (const jbyte *)CFDataGetBytePtr(data));
+            }
+            api.release(data);
+        }
+        assert_api_balanced(created, released);
+        assert(!scoped.receiver_initialized && !scoped.secondary_descriptor);
+    }
+    CFRelease(stock);
+    return result;
+}
+#endif
+
 static void test_lab_owner_descriptor(CFArrayRef primary,
                                       CFDictionaryRef duplicate_descriptor,
                                       const CLDisplayProfile *accepted) {
@@ -818,6 +946,7 @@ int main(void) {
     test_session_handoff(receiver_displays, displays, &profile);
     test_owner_descriptor(receiver_displays, owner_secondary, &profile);
     test_lab_owner_descriptor(receiver_displays, owner_secondary, &profile);
+    test_scoped_publication(server_info, failed_displays, &profile);
 
     {
         CFMutableDictionaryRef no_primary = CFDictionaryCreateMutable(

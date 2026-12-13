@@ -39,6 +39,9 @@ retained below for provenance and is not an active task list.
    changing stock. Host plist checks and Android ARMv7 execution pass.
    [Campaign 72](../../step-reports/CL-T111-RECEIVER-INTEGRATION-72.md) connects
    a public receiver close to a native test and fixes pending parent revocation.
+   [Campaign 73](../../step-reports/CL-T111-RECEIVER-LIFECYCLE-INTEGRATION-73.md) verifies
+   native response selection, local write confirmation, peer receipt and
+   withdrawal in a PlayPort development build with two added callbacks.
    Supported JMCS session delegation remains open.
    The previous
    status record already used 0.0.1.15 for a distinct evidence iteration, so
