@@ -2,7 +2,51 @@
 
 This is the one authoritative active roadmap. The project goal remains the original Honda JMCS architecture with factory Type110 preserved. No vehicle work is authorized, and `safeForHonda() == false`.
 
-## Receiver strategy after Campaign 76
+## Campaign 77 — offline Architecture C feasibility
+
+**Question.** Can the complete protocol source build against API 17 and
+run concurrent screen and timing listeners through repeated shutdown?
+The owner authorized independent receiver research offline. Active JMCS
+remains preferred and installed factory software stays untouched.
+
+**Repeat.** Use [the guarded ARM lab](../../tools/legacy_api17_armv7_lab.py)
+and set CL_JMCS_API17_ARM_RUNTIME_SERIAL to its owned guest. Point
+CL_PLAYPORT_FULL_SOURCE at the unmodified GPL-3.0 checkout pinned below.
+Use JDK 25, kotlinc 2.4.20, SDK platform 17 and build tools 36.1.0.
+Set CL_KOTLIN_STDLIB, CL_BCPROV and CL_SLF4J_API to the stdlib 2.4.20,
+bcprov-jdk18on 1.79 and slf4j-api 2.0.20 jars. Run
+`python -m pytest -qs tests/jmcs/native/test_playport_api17_portability.py`.
+The test verifies a digest covering all 60 source files and adapts only
+temporary copies. No upstream binaries or identities are distributed.
+
+**Result.** The source errors below cleared. API 17 rejected the IPv6
+wildcard bind, so this development build confines the tested listeners
+to IPv4 loopback. TCP keepalive uses system timers. Standalone Dalvik
+lacked the framework elapsed-time native binding, so use monotonic JVM
+time and process CPU ticks. One ARM run of the 7,790,728-byte DEX took
+2,600 ms through first startup including compatibility checks, 3,285 ms
+total and 186 CPU ticks. End JVM heap usage was 970,120 bytes. These
+are guest probe measurements, excluding VM launch and DEX installation.
+After warmup, all 12 cycles rejected duplicate timing startup, ended
+both workers, rebound both ports and retained 16 open descriptors.
+The probe also checks leap day, signed division, unsigned formatting,
+strict Base64 rejection and socket closure.
+
+**Limits and decision.** Six additional classes loaded without initialization.
+SLF4J used its no-provider fallback. D8 warns about newer Kotlin JDK and
+Bouncy Castle PKIX APIs. The unexecuted paths need separate verification.
+The desktop server and browser are absent. No accessory authentication,
+phone connection, media decode or Type111 delivery occurred. The next
+decision depends on a legitimate accessory transport and authorized
+authentication provider plus real interface binding and disconnect behavior.
+Prefer the existing media provider, JNI and NVIDIA decoder for authorized
+video. Factory parity requires supported center and cluster presentation,
+audio focus, microphone, touch, steering controls, app coordination, camera
+and warning preemption, and stock restoration on disconnect or failure.
+No factory ownership change is approved. Keep **0.0.1.16** and
+`safeForHonda() == false`.
+
+## Historical receiver strategy after Campaign 76
 
 **Decision.** Pause work that assumes an independent receiver can publish
 into an active JMCS session. The factory constraint applies to session

@@ -2,7 +2,14 @@
 
 This is the authoritative current project status. The [master roadmap](../roadmap/claritylink-master-plan.md) holds project milestones; [next action](next-action.md) holds the receiver work order.
 
-## [Receiver strategy decision](next-action.md)
+## [Campaign 77](next-action.md)
+
+All 60 adapted PlayPort protocol sources compiled against API 17.
+The ARM guest passed 12 TCP screen and UDP timing listener cycles.
+Architecture C is authorized for offline feasibility only. Genuine Type111
+and factory integration remain open at **0.0.1.16**.
+
+## [Earlier receiver strategy decision](next-action.md)
 
 The full PlayPort protocol module compiled on the host. API 17 compilation
 reported errors in 15 files. Independent receiver ownership remains outside
