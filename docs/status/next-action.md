@@ -2,6 +2,11 @@
 
 This is the one authoritative active roadmap. The project goal remains the original Honda JMCS architecture with factory Type110 preserved. No vehicle work is authorized, and `safeForHonda() == false`.
 
+## Campaign 82 — Architecture A only
+
+[A3 — integration unavailable in current evidence](../architecture/receiver-advertisement-inputs.md#campaign-82--initialized-jmcs-boundary).
+Qualify a supplier-supported handoff of the live session and borrowed primary configuration for this exact build. Freeze Architecture C. Resume adapter work only with documented ownership and lifetime. Earlier experiments below are historical.
+
 ## Campaign 81 — factory ownership and publication
 
 **Decision.** Keep the original Honda receiver and hardware. Use the

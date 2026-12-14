@@ -2,6 +2,11 @@
 
 This is the authoritative current project status. The [master roadmap](../roadmap/claritylink-master-plan.md) holds project milestones; [next action](next-action.md) holds the receiver work order.
 
+## Campaign 82
+
+[A3 — integration unavailable in current evidence](../architecture/receiver-advertisement-inputs.md#campaign-82--initialized-jmcs-boundary).
+The archived comparison confirms isolated offline editability. No initialized owner contract was identified. Version 0.0.1.16 remains accepted. No adapter or factory run.
+
 ## [Campaign 81](next-action.md)
 
 Architecture A retains JMCS and factory primary ownership, following the

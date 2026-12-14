@@ -131,3 +131,84 @@ comparative receiver fields as a substitute.
 The existing 0.0.1.15 record is retained as historical evidence. Campaign 65
 uses the next available sequence; these are engineering checkpoints, not vehicle
 readiness or production releases.
+
+## Campaign 82 — initialized JMCS boundary
+
+**A3 — unavailable in current evidence.** Can the original initialized
+receiver own an optional secondary registration without surrendering Type110?
+The test was whether an existing, authorized definition for MY16ADA HMCTRT
+1.F1A2.45 supplies even the first handoff — a live owner and a valid borrow
+of its primary configuration. A matching declaration with documented lifetime
+would reopen adapter qualification. No such definition was identified.
+
+### What editability established
+
+| Operation | Record and environment | Evidence and limit |
+|---|---|---|
+| A–B. Recover and examine | [40](../../research/native/cl-t111-jmcs-direct-40.md), archived ARM32 Android ELF and DWARF | Recorded identity and static structure. Neither supplies a development API. |
+| C. Edit an offline copy | [42](../../research/native/cl-jmcs-native-42.md), private offline reproduction | Recorded deterministic candidate and unchanged original. No vendor rebuild or installed change. |
+| D. Build and load project code | [41](../../research/native/cl-jmcs-native-41.md), NDK r23c ARMv7/API 17, then [42](../../research/native/cl-jmcs-native-42.md), isolated ARM guest | Static import checks followed by separate loader evidence. Reuse the target toolchain. No receiver ABI guarantee. |
+| E. Link a supported receiver interface | [Compatibility review](../../step-reports/cl-54-receiver-compatibility-authority.md) and current input inventory | Unavailable. Platform linkage establishes no supplier contract. |
+| F. Execute modified code | [43](../../research/native/cl-jmcs-functional-integration-43.md), ARMv7 QEMU with archived linker | Actual isolated JMCS routine called project code. No supplier development build or full service startup established. |
+| G. Join an initialized owner | Same probe | Unverified. A synchronous dictionary borrow expires at return. No registration right or session lifetime follows. |
+| H. Preserve stock behavior | Same paired runs | Equivalent returned fields for the tested routine only. Full primary operation, withdrawal and shutdown remain untested. |
+
+Offline archive check — compared the two saved Campaign 43 candidates
+byte for byte and compared the ordered field, numeric and UUID observation
+records in both saved runs. Candidates matched. All 42 observations per
+image matched and three callback returns matched pointer and success status.
+This verifies the archived comparison without replaying either executable.
+The comparison method is reusable for primary preservation.
+
+### Minimum contract and qualification
+
+The [factory application](../../research/honda/cl-factory-01/03-carplay-receiver-architecture.md)
+and [native binding](../../research/honda/cl-factory-01/05-native-decoder-and-video-path.md)
+records describe one sink. [43A](../../step-reports/43a-honda-info-type111-differential.md)
+and [43B](../../step-reports/43b-screencopymain-property-source-trace.md)
+trace primary construction and serialization. These static observations
+cannot grant extension rights. The [Audi comparison](../../step-reports/CL-T111-MIB2-COMPARATIVE-ENGINEERING-66.md)
+supports separating optional resources from factory ownership.
+[67](../../step-reports/CL-T111-NATIVE-PRODUCER-RUNTIME-67.md) and
+[81](../status/next-action.md#campaign-81--factory-ownership-and-publication)
+supply project execution evidence only.
+
+The table separates implemented project operations from missing supplier
+inputs. No row has a qualified public or supplier binding for this build.
+Source names refer to [the native implementation](../../src/claritylink-jmcs/native).
+
+| Operation | Implemented project consumer and invariant | Missing authority and decision |
+|---|---|---|
+| Begin and borrow | receiver_display_state begins with a nonzero uint64_t generation. CLInfoSessionView borrows displays and profile. Keep primary array and descriptor alive and immutable through use. Reject stale or mismatched views. | JMCS must identify the initialized session, supply the exact primary graph and define serialization, validity and invalidation. Do not derive identity from a dictionary. |
+| Establish eligibility | Capability setter checks uint32_t supported and accepted masks, rejects unknown bits and acceptance outside support. | Require owner evidence of independent eligibility. Never infer acceptance from primary support. Negotiation belongs to 0.0.2.0. |
+| Construct and register | CLReceiverDisplayGeometry separates physical mm, logical pixels and presentation rectangle (int32_t). info_augmentation checks eligibility before creation and validates the owned immutable result. Require distinct identity and valid bounds. Release rejected candidates. State owns a successful registration. | Need versioned field types, units, role, identity rules, features, timing, geometry source, validation and retain/release conventions. Keep production disabled. Independent construction is possible if authorized. |
+| Publish | info_augmentation can build an owned candidate from borrowed stock under serialized lab ownership. Discard failure and select stock. | Require receiver selection and write ordering, error contract and ownership through consumption. Only JMCS output qualifies. |
+| Withdraw and end | Generation-checked withdrawal detaches secondary state and permits deferred release. End the matching session before borrowed inputs expire. Never release the factory primary. | Need ordered revocation, in-flight completion and termination notifications. Prevent stale publication and release secondary resources once, including on shutdown. |
+
+The setup bridge uses a synthetic normalized input. Setup transport requires
+separate authorization. ReceiverGeneration consumes generation and authority
+inputs and AuthorizedMediaProvider handles generation-bound media units.
+These downstream consumers cannot supply the initial handoff. Defer them.
+No ordinary adapter defect was isolated.
+
+Logical displays 0 and 1 each report 800×480. EDID prefers 1280×720 at
+60 Hz. The development secondary uses 640×400. None selects production video
+dimensions. For 0.0.1.17 require the applicable licensed protocol schema and
+supplier mapping to the actual display configuration.
+
+**Decision test for 0.0.1.18.** The existing input inventory and a filename
+review of accessible USB research, manifests and ClarityLab identified no
+matching integration kit. Availability from the supplier remains unknown.
+Request a version applicability statement and supported SDK headers or
+authorized source integration guide from Honda or Mitsubishi Electric.
+Can a component borrow primary state after initialization and register,
+publish and revoke a secondary under the same owner? Require ABI and calling
+convention, thread and callback order, failure and release rules, permitted
+use and a supported offline test target. If confirmed, bind only those
+operations on API 17 ARMv7 Bionic. If the supplier rules out extension,
+evaluate authorized source and build access before deciding on modernization.
+
+For 0.0.1.19 compare actual receiver output before registration, with both
+displays and after withdrawal. Require unchanged Type110 throughout, distinct
+Type111 only in the middle and restoration of the original primary-only
+response. Peer acceptance is separate. No factory run was performed.

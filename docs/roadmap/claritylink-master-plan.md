@@ -6,6 +6,13 @@ inferred. The active receiver work order remains in
 [next action](../status/next-action.md). Historical CL-MASTER-01 material is
 retained below for provenance and is not an active task list.
 
+## Campaign 82
+
+[A3 — integration unavailable in current evidence](../architecture/receiver-advertisement-inputs.md#campaign-82--initialized-jmcs-boundary).
+Architecture A is the sole active path. Architecture C is frozen. Descriptor semantics (.17), initialized ownership (.18) and receiver publication with withdrawal (.19) remain open at 0.0.1.16.
+
+## Earlier checkpoints
+
 Campaign 76 joined the ARM lab producer and portable codecs through JNI.
 Receiver-owned invocation remains open at **0.0.1.16**.
 
