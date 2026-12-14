@@ -3,6 +3,8 @@
 #define CL_RECEIVER_KNOWN_CAPABILITIES CL_RECEIVER_CAP_ALT_SCREEN
 
 static int valid_geometry(const CLReceiverDisplayGeometry *geometry);
+static int geometry_equal(const CLReceiverDisplayGeometry *left,
+                          const CLReceiverDisplayGeometry *right);
 static int owner_is_current(const CLReceiverDisplayState *state,
                             const CLInfoSessionView *owner,
                             uint64_t generation);
@@ -87,8 +89,7 @@ static CLCFMutableDictionaryRef lab_create_rect(
 }
 
 static int lab_api_is_complete(const CLCFAPI *api,
-                               const CLReceiverDisplayState *state) {
-    const CLDisplayProfile *profile = state ? state->profile : 0;
+                               const CLDisplayProfile *profile) {
     return api && profile && api->dictionary_create_mutable &&
            api->dictionary_set_value && api->dictionary_get_value &&
            api->is_array && api->is_dictionary && api->uuid_equal &&
@@ -114,11 +115,29 @@ static int within_lab_limits(const CLReceiverDisplayGeometry *geometry) {
            geometry->physical_height_mm <= 1000;
 }
 
+/* Offline inputs have no receiver binding. Only registration supplies one,
+ * and it must survive every callback that can invalidate the generation. */
+typedef struct {
+    const CLDisplayProfile *profile;
+    CLReceiverDisplayGeometry secondary_geometry;
+    unsigned lab_max_fps;
+    const CLReceiverDisplayState *receiver;
+    const CLInfoSessionView *owner;
+    uint64_t generation;
+} LabInputs;
+
+static int lab_inputs_current(const LabInputs *input) {
+    return !input->receiver ||
+        (owner_is_current(input->receiver, input->owner, input->generation) &&
+         input->receiver->profile == input->profile &&
+         input->receiver->lab_max_fps == input->lab_max_fps &&
+         geometry_equal(&input->receiver->secondary_geometry, &input->secondary_geometry));
+}
+
 /* This protocol-informed lab profile carries pixel and presentation geometry.
  * Its field names/shape are comparative evidence, not a Honda contract. */
 static CLReceiverDisplayResult lab_validate_descriptor(
-    const CLReceiverDisplayState *state, const CLCFAPI *api,
-    const CLInfoSessionView *owner, uint64_t generation,
+    const LabInputs *input, const CLCFAPI *api,
     CLCFTypeRef primary_displays, CLCFTypeRef descriptor) {
     static const char *const field_names[] = {
         "type", "uuid", "widthPixels", "heightPixels"
@@ -128,22 +147,23 @@ static CLReceiverDisplayResult lab_validate_descriptor(
     CLCFIndex count, i;
     CLReceiverDisplayResult result = CL_RECEIVER_DISPLAY_INVALID_ARGUMENT;
 
-    if (!owner_is_current(state, owner, generation) ||
-        state->primary_displays != primary_displays)
+    if (!lab_inputs_current(input) ||
+        (input->receiver && input->receiver->primary_displays != primary_displays))
         return CL_RECEIVER_DISPLAY_STALE_GENERATION;
-    if (!state->geometry_initialized || !valid_geometry(&state->secondary_geometry))
+    if (!valid_geometry(&input->secondary_geometry))
         return CL_RECEIVER_DISPLAY_INVALID_GEOMETRY;
-    if (!state->lab_max_fps || !within_lab_limits(&state->secondary_geometry))
+    if (!input->lab_max_fps || input->lab_max_fps > 120 ||
+        !within_lab_limits(&input->secondary_geometry))
         return CL_RECEIVER_DISPLAY_INVALID_GEOMETRY;
-    if (!cl_info_uuid_is_canonical(state->profile->uuid) ||
-        !lab_api_is_complete(api, state) ||
-        !primary_displays || !api->is_array(primary_displays))
+    if (!cl_info_uuid_is_canonical(input->profile->uuid) ||
+        !lab_api_is_complete(api, input->profile) ||
+        !api->is_array(primary_displays))
         return CL_RECEIVER_DISPLAY_INVALID_ARGUMENT;
 
-    if (!owner_is_current(state, owner, generation))
+    if (!lab_inputs_current(input))
         return CL_RECEIVER_DISPLAY_STALE_GENERATION;
     count = api->array_get_count(primary_displays);
-    if (!owner_is_current(state, owner, generation))
+    if (!lab_inputs_current(input))
         return CL_RECEIVER_DISPLAY_STALE_GENERATION;
     if (count < 1 || count > CL_INFO_MAX_EXISTING_DISPLAYS)
         return CL_RECEIVER_DISPLAY_INVALID_ARGUMENT;
@@ -160,10 +180,10 @@ static CLReceiverDisplayResult lab_validate_descriptor(
         if (!keys[i]) goto done;
     }
     expected[0] = api->number_create_i64(111);
-    if (!owner_is_current(state, owner, generation)) goto done;
-    expected[1] = api->string_create_utf8(state->profile->uuid);
-    expected[2] = api->number_create_i64(state->secondary_geometry.logical_width_px);
-    expected[3] = api->number_create_i64(state->secondary_geometry.logical_height_px);
+    if (!lab_inputs_current(input)) goto done;
+    expected[1] = api->string_create_utf8(input->profile->uuid);
+    expected[2] = api->number_create_i64(input->secondary_geometry.logical_width_px);
+    expected[3] = api->number_create_i64(input->secondary_geometry.logical_height_px);
     if (!expected[0] || !expected[1] || !expected[2] || !expected[3])
         goto done;
 
@@ -172,9 +192,9 @@ static CLReceiverDisplayResult lab_validate_descriptor(
         CLCFTypeRef primary_uuid = api->dictionary_get_value(primary, keys[1]);
         CLCFTypeRef primary_type = api->dictionary_get_value(primary, keys[0]);
         /* Absent identity cannot establish that the candidate is distinct. */
-        if (!owner_is_current(state, owner, generation)) goto done;
+        if (!lab_inputs_current(input)) goto done;
         if (!primary_uuid) goto done;
-        if (api->uuid_equal(primary_uuid, state->profile->uuid) ||
+        if (api->uuid_equal(primary_uuid, input->profile->uuid) ||
             (primary_type && api->is_type111(primary_type))) {
             result = CL_RECEIVER_DISPLAY_DUPLICATE;
             goto done;
@@ -189,11 +209,11 @@ static CLReceiverDisplayResult lab_validate_descriptor(
         CLCFTypeRef value = api->dictionary_get_value(descriptor, keys[i]);
         if (!value || !api->equal(value, expected[i])) goto done;
     }
-    if (!lab_expect_number(api, descriptor, "maxFPS", state->lab_max_fps) ||
+    if (!lab_expect_number(api, descriptor, "maxFPS", input->lab_max_fps) ||
         !lab_expect_number(api, descriptor, "widthPhysical",
-            state->secondary_geometry.physical_width_mm) ||
+            input->secondary_geometry.physical_width_mm) ||
         !lab_expect_number(api, descriptor, "heightPhysical",
-            state->secondary_geometry.physical_height_mm) ||
+            input->secondary_geometry.physical_height_mm) ||
         !lab_expect_number(api, descriptor, "initialViewArea", 0))
         goto done;
     areas_key = api->string_create_utf8("viewAreas");
@@ -202,8 +222,8 @@ static CLReceiverDisplayResult lab_validate_descriptor(
         goto done;
     area = api->array_get_value_at_index(areas, 0);
     if (!lab_expect_rect(api, area, 0, 0,
-            state->secondary_geometry.logical_width_px,
-            state->secondary_geometry.logical_height_px))
+            input->secondary_geometry.logical_width_px,
+            input->secondary_geometry.logical_height_px))
         goto done;
     {
         CLCFTypeRef safe_key = api->string_create_utf8("safeArea");
@@ -211,22 +231,21 @@ static CLReceiverDisplayResult lab_validate_descriptor(
         if (safe_key) api->release(safe_key);
     }
     if (!lab_expect_rect(api, safe_area,
-            state->secondary_geometry.presentation_x_px,
-            state->secondary_geometry.presentation_y_px,
-            state->secondary_geometry.presentation_width_px,
-            state->secondary_geometry.presentation_height_px))
+            input->secondary_geometry.presentation_x_px,
+            input->secondary_geometry.presentation_y_px,
+            input->secondary_geometry.presentation_width_px,
+            input->secondary_geometry.presentation_height_px))
         goto done;
     result = CL_RECEIVER_DISPLAY_OK;
 done:
     lab_release_values(api, keys, expected, 4);
     if (areas_key) api->release(areas_key);
-    return owner_is_current(state, owner, generation)
+    return lab_inputs_current(input)
         ? result : CL_RECEIVER_DISPLAY_STALE_GENERATION;
 }
 
 static CLReceiverDisplayResult lab_create_descriptor(
-    CLReceiverDisplayState *state, const CLCFAPI *api,
-    const CLInfoSessionView *owner, uint64_t generation,
+    const LabInputs *input, const CLCFAPI *api,
     CLCFTypeRef primary_displays, CLCFTypeRef *out_descriptor) {
     CLCFTypeRef uuid = 0;
     CLCFMutableDictionaryRef area = 0, safe_area = 0, descriptor = 0;
@@ -235,44 +254,44 @@ static CLReceiverDisplayResult lab_create_descriptor(
 
     if (out_descriptor) *out_descriptor = 0;
     if (!out_descriptor) return CL_RECEIVER_DISPLAY_INVALID_ARGUMENT;
-    result = lab_validate_descriptor(state, api, owner, generation,
+    result = lab_validate_descriptor(input, api,
                                      primary_displays, 0);
     if (result != CL_RECEIVER_DISPLAY_OK) return result;
-    uuid = api->string_create_utf8(state->profile->uuid);
-    if (!owner_is_current(state, owner, generation)) goto stale;
-    safe_area = lab_create_rect(api, state->profile,
-        state->secondary_geometry.presentation_x_px,
-        state->secondary_geometry.presentation_y_px,
-        state->secondary_geometry.presentation_width_px,
-        state->secondary_geometry.presentation_height_px);
-    if (!owner_is_current(state, owner, generation)) goto stale;
-    area = lab_create_rect(api, state->profile, 0, 0,
-        state->secondary_geometry.logical_width_px,
-        state->secondary_geometry.logical_height_px);
-    if (!owner_is_current(state, owner, generation)) goto stale;
-    areas = api->array_create_mutable(1, state->profile->array_callbacks);
+    uuid = api->string_create_utf8(input->profile->uuid);
+    if (!lab_inputs_current(input)) goto stale;
+    safe_area = lab_create_rect(api, input->profile,
+        input->secondary_geometry.presentation_x_px,
+        input->secondary_geometry.presentation_y_px,
+        input->secondary_geometry.presentation_width_px,
+        input->secondary_geometry.presentation_height_px);
+    if (!lab_inputs_current(input)) goto stale;
+    area = lab_create_rect(api, input->profile, 0, 0,
+        input->secondary_geometry.logical_width_px,
+        input->secondary_geometry.logical_height_px);
+    if (!lab_inputs_current(input)) goto stale;
+    areas = api->array_create_mutable(1, input->profile->array_callbacks);
     if (!uuid || !safe_area || !area || !areas) goto allocation_failed;
     if (!lab_set_object(api, area, "safeArea", safe_area) ||
         !api->array_append_value(areas, area) ||
         api->array_get_count(areas) != 1 ||
         api->array_get_value_at_index(areas, 0) != area)
         goto allocation_failed;
-    if (!owner_is_current(state, owner, generation)) goto stale;
+    if (!lab_inputs_current(input)) goto stale;
     descriptor = api->dictionary_create_mutable(
-        9, state->profile->dictionary_key_callbacks,
-        state->profile->dictionary_value_callbacks);
+        9, input->profile->dictionary_key_callbacks,
+        input->profile->dictionary_value_callbacks);
     if (!descriptor) goto allocation_failed;
     if (!lab_set_number(api, descriptor, "type", 111) ||
-        !lab_set_number(api, descriptor, "maxFPS", state->lab_max_fps) ||
+        !lab_set_number(api, descriptor, "maxFPS", input->lab_max_fps) ||
         !lab_set_object(api, descriptor, "uuid", uuid) ||
         !lab_set_number(api, descriptor, "widthPixels",
-            state->secondary_geometry.logical_width_px) ||
+            input->secondary_geometry.logical_width_px) ||
         !lab_set_number(api, descriptor, "heightPixels",
-            state->secondary_geometry.logical_height_px) ||
+            input->secondary_geometry.logical_height_px) ||
         !lab_set_number(api, descriptor, "widthPhysical",
-            state->secondary_geometry.physical_width_mm) ||
+            input->secondary_geometry.physical_width_mm) ||
         !lab_set_number(api, descriptor, "heightPhysical",
-            state->secondary_geometry.physical_height_mm) ||
+            input->secondary_geometry.physical_height_mm) ||
         !lab_set_number(api, descriptor, "initialViewArea", 0) ||
         !lab_set_object(api, descriptor, "viewAreas", areas)) {
         result = CL_RECEIVER_DISPLAY_INVALID_ARGUMENT;
@@ -296,6 +315,36 @@ fail:
     if (area) api->release(area);
     if (areas) api->release(areas);
     if (descriptor) api->release(descriptor);
+    return result;
+}
+
+CLReceiverDisplayResult cl_lab_copy_validated_descriptor(
+    const CLCFAPI *api, CLCFTypeRef primary_displays,
+    const CLDisplayProfile *profile, const CLReceiverDisplayGeometry *geometry,
+    int32_t fps, CLLabImmutableCopy copy_immutable, CLCFTypeRef *out_descriptor) {
+    CLCFTypeRef draft = 0, snapshot;
+    if (!out_descriptor) return CL_RECEIVER_DISPLAY_INVALID_ARGUMENT;
+    *out_descriptor = 0;
+    if (!primary_displays || !profile || !geometry || !copy_immutable ||
+        profile->augmentation_policy != CL_INFO_AUGMENT_POLICY_LAB_OWNER_DESCRIPTOR)
+        return CL_RECEIVER_DISPLAY_INVALID_ARGUMENT;
+    const LabInputs input = {profile, *geometry, (unsigned)fps, 0, 0, 0};
+    CLReceiverDisplayResult result = lab_create_descriptor(
+        &input, api, primary_displays, &draft);
+    if (result != CL_RECEIVER_DISPLAY_OK) return result;
+
+    snapshot = copy_immutable(draft);
+    if (snapshot == draft) {
+        api->release(snapshot);
+        snapshot = 0;
+    }
+    api->release(draft);
+    if (!snapshot) return CL_RECEIVER_DISPLAY_INVALID_ARGUMENT;
+    result = lab_validate_descriptor(&input, api, primary_displays, snapshot);
+    if (result == CL_RECEIVER_DISPLAY_OK)
+        *out_descriptor = snapshot;
+    else
+        api->release(snapshot);
     return result;
 }
 
@@ -550,6 +599,8 @@ CLReceiverDisplayResult cl_receiver_display_register_secondary(
         return state->generation != generation || owner->generation != generation
             ? CL_RECEIVER_DISPLAY_STALE_GENERATION
             : CL_RECEIVER_DISPLAY_NOT_ACCEPTED;
+    const LabInputs input = {state->profile, state->secondary_geometry,
+                             state->lab_max_fps, state, owner, generation};
     if (state->secondary_descriptor ||
         state->lifecycle == CL_RECEIVER_DISPLAY_SECONDARY_REGISTERED) {
         if (!lab_factory || state->lifecycle != CL_RECEIVER_DISPLAY_SECONDARY_REGISTERED)
@@ -558,8 +609,7 @@ CLReceiverDisplayResult cl_receiver_display_register_secondary(
             return CL_RECEIVER_DISPLAY_INVALID_STATE;
         CLCFTypeRef borrowed = state->secondary_descriptor;
         cl_display_begin_borrow(state, generation);
-        result = lab_validate_descriptor(state, api, owner, generation,
-                                         state->primary_displays, borrowed);
+        result = lab_validate_descriptor(&input, api, state->primary_displays, borrowed);
         cl_display_finish_borrow(state, api);
         if (!owner_is_current(state, owner, generation) ||
             state->secondary_descriptor != borrowed)
@@ -603,8 +653,7 @@ CLReceiverDisplayResult cl_receiver_display_register_secondary(
     if (index == count) goto done;
 
     if (lab_factory) {
-        result = lab_validate_descriptor(state, api, owner, generation,
-                                          state->primary_displays, 0);
+        result = lab_validate_descriptor(&input, api, state->primary_displays, 0);
         if (result != CL_RECEIVER_DISPLAY_OK) goto done;
     } else {
         callback_result = validate_owner_descriptor(owner, generation,
@@ -624,8 +673,7 @@ CLReceiverDisplayResult cl_receiver_display_register_secondary(
         !valid_geometry(&state->secondary_geometry))
         { result = CL_RECEIVER_DISPLAY_INVALID_GEOMETRY; goto done; }
     if (lab_factory) {
-        result = lab_create_descriptor(state, api, owner, generation,
-                                       state->primary_displays, &descriptor);
+        result = lab_create_descriptor(&input, api, state->primary_displays, &descriptor);
         if (result != CL_RECEIVER_DISPLAY_OK) goto done;
     } else {
         callback_result = create_owner_descriptor(owner, generation,
@@ -676,8 +724,7 @@ CLReceiverDisplayResult cl_receiver_display_register_secondary(
         goto done;
     }
     if (lab_factory) {
-        result = lab_validate_descriptor(state, api, owner, generation,
-                                         state->primary_displays, descriptor);
+        result = lab_validate_descriptor(&input, api, state->primary_displays, descriptor);
         if (result != CL_RECEIVER_DISPLAY_OK) goto done;
     } else {
         callback_result = validate_owner_descriptor(owner, generation,

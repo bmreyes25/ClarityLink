@@ -2,6 +2,10 @@
 
 This is the authoritative current project status. The [master roadmap](../roadmap/claritylink-master-plan.md) holds project milestones; [next action](next-action.md) holds the receiver work order.
 
+## Offline secondary configuration
+
+A lab caller can now construct and validate a geometry-bearing descriptor without a receiver or peer. Host and ARMv7 fixtures exercise ownership and release. Registration still requires the current initialized owner and accepted capability. The candidate never enters receiver state. **0.0.1.16 remains accepted.** The next .17 input is a versioned field definition with an authoritative geometry mapping and validation cases.
+
 ## December 14 engineering consolidation
 
 [December 14–20 sprint board](https://github.com/bmreyes25/ClarityLink/issues/62#issuecomment-7716610525).

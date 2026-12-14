@@ -8,7 +8,7 @@ retained below for provenance and is not an active task list.
 
 ## December 14 dependency decision
 
-Retain the existing version numbers. Offline descriptor round-trip and restoration are demonstrated subchecks, with [limits recorded separately](../architecture/receiver-advertisement-inputs.md#december-14-evidence-and-limits). No 17a or 17b release is assigned.
+Retain the existing version numbers. Offline geometry-aware construction, validation, descriptor round-trip and restoration are demonstrated lab subchecks, with [limits recorded separately](../architecture/receiver-advertisement-inputs.md#december-14-evidence-and-limits). No 17a or 17b release is assigned.
 
 | Open gate | Evidence required |
 | --- | --- |

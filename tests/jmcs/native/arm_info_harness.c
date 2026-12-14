@@ -364,6 +364,21 @@ static const void *encode_display_count(const void *response) {
     return list && list->kind == OBJ_ARRAY ? api_number(list->count) : 0;
 }
 
+/* Only the directly linked ARM lab has this offline API. The shared
+ * receiver proof intentionally keeps its existing export list. */
+#ifdef CL_TEST_OFFLINE_DESCRIPTOR
+/* The draft has no external aliases. Its release leaves this fixture as
+ * the sole owner of every child. Only const reads follow the handoff. */
+static CLCFTypeRef snapshot_fixture(CLCFTypeRef draft) {
+    const TestObject *source = draft;
+    TestObject *copy = allocate_object(OBJ_DICTIONARY);
+    if (!copy) return 0;
+    for (uint32_t i = 0; i < source->count; ++i)
+        api_dictionary_set(copy, source->keys[i], source->values[i]);
+    return copy;
+}
+#endif
+
 static int32_t run_lab_owner_descriptor(void) {
     const uint64_t generation = ((uint64_t)1 << 32) + 65;
     const uint64_t replacement_generation = generation + 1;
@@ -461,6 +476,16 @@ static int32_t run_lab_owner_descriptor(void) {
     context.profile.array_callbacks = (const void *)1;
     context.profile.augmentation_policy =
         CL_INFO_AUGMENT_POLICY_LAB_OWNER_DESCRIPTOR;
+#ifdef CL_TEST_OFFLINE_DESCRIPTOR
+    CLCFTypeRef snapshot = 0;
+    if (cl_lab_copy_validated_descriptor(&api, &primary_array, &context.profile,
+            &geometry, 30, snapshot_fixture, &snapshot) != CL_RECEIVER_DISPLAY_OK ||
+        !snapshot || state.secondary_descriptor || primary_array.count != 1u)
+        return 301;
+    api_release(snapshot);
+    if (live_objects || ownership_errors) return 302;
+#endif
+
     context.profile.capability_state = CL_INFO_CAPABILITY_ALT_SCREEN_ACCEPTED;
     context.state = &state;
     owner.generation = generation;

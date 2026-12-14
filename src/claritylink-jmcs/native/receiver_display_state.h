@@ -72,6 +72,16 @@ typedef enum CLReceiverDisplayResult {
     CL_RECEIVER_DISPLAY_INVALID_STATE = 7
 } CLReceiverDisplayResult;
 
+/* Project fixtures only. Borrow immutable inputs for this call. The trusted
+ * fixture adapter returns a +1 deeply immutable plist copy or NULL. The
+ * caller releases a successful output with api->release. Use a separate
+ * output slot. No owner, session, registration or publication is involved. */
+typedef CLCFTypeRef (*CLLabImmutableCopy)(CLCFTypeRef descriptor);
+CLReceiverDisplayResult cl_lab_copy_validated_descriptor(
+    const CLCFAPI *api, CLCFTypeRef primary_displays,
+    const CLDisplayProfile *profile, const CLReceiverDisplayGeometry *geometry,
+    int32_t fps, CLLabImmutableCopy copy_immutable, CLCFTypeRef *out_descriptor);
+
 /* Internal serialized borrow. Callers reject nested operations before entry.
  * Withdrawal detaches immediately. Release only after the last callback. */
 static inline void cl_display_begin_borrow(CLReceiverDisplayState *state,

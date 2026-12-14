@@ -193,9 +193,9 @@ Source names refer to [the native implementation](../../src/claritylink-jmcs/nat
 
 | Decision | Existing evidence and independent work | Smallest decisive input or test | Owner and pass condition |
 |---|---|---|---|
-| Ordinary startup | Worker startup and a prior application-only HTTP response cover different endpoints. | Compare launch conditions and readiness evidence in the retained logs. | Gemini identifies the last common step and first unmet dependency. |
+| Ordinary startup | Worker startup and a prior application-only HTTP response cover different endpoints. | Only the earlier control issued a request. | No HTTP regression established. Require a new failure observation before repeating startup. |
 | 0.0.1.17 configuration | Local validation rejects absent primary identity. Production field meanings remain unverified. | Check a versioned definition against one valid and one conflicting descriptor. | Astra verifies identity, units, role, geometry, features, timing and ownership with an authoritative validator. |
-| 0.0.1.18 ownership | Lab callback withdrawal defers release. No live borrow is established. | Review an authorized session callback or equivalent owner API and its lifetime guarantees. | Claude identifies a matching handoff and revocation rule or records the missing operation. Acceptance requires live execution. |
+| 0.0.1.18 ownership | Lab callback withdrawal defers release. No live borrow is established. | Review an authorized session callback or equivalent owner API and its lifetime guarantees. | Astra identifies a matching handoff and revocation rule or records the missing operation. Acceptance requires live execution. |
 | 0.0.1.19 publication | Local restoration preserves primary data. Receiver selection is unresolved. | With the owner bound, withdraw during one outstanding write. | Astra verifies completion, unchanged Type110 and receiver-generated primary-only restoration. |
 | Peer delivery | Synthetic media tests qualify local consumers only. | Observe authorized peer acceptance and separate navigation frames with primary active. | Astra verifies independent iPhone-origin Type111 delivery before claiming the proof of concept. |
 
@@ -206,6 +206,12 @@ Source names refer to [the native implementation](../../src/claritylink-jmcs/nat
 | Construct and register | CLReceiverDisplayGeometry separates physical mm, logical pixels and presentation rectangle (int32_t). info_augmentation checks eligibility before creation and validates the owned immutable result. Require distinct identity and valid bounds. Release rejected candidates. State owns a successful registration. | Need versioned field types, units, role, identity rules, features, timing, geometry source, validation and retain/release conventions. Keep production disabled. Independent construction is possible if authorized. |
 | Publish | info_augmentation can build an owned candidate from borrowed stock under serialized lab ownership. Discard failure and select stock. | Require receiver selection and write ordering, error contract and ownership through consumption. Only JMCS output qualifies. |
 | Withdraw and end | Generation-checked withdrawal detaches secondary state and permits deferred release. End the matching session before borrowed inputs expire. Never release the factory primary. | Need ordered revocation, in-flight completion and termination notifications. Prevent stale publication and release secondary resources once, including on shutdown. |
+
+**Offline ownership.** `cl_lab_copy_validated_descriptor` borrows immutable fixture inputs, builds a private draft, requests an immutable copy from a trusted fixture adapter, releases the draft and validates the copy. Failure releases the copy. Success transfers one reference to the caller for release. No session view or capability is needed. The adapter must freeze nested objects too.
+
+**Activation order.** The existing lab registration path requires an initialized owner, a current generation and accepted alternate-screen capability before constructing its own descriptor. This local eligibility input precedes registration and publication. It does not demonstrate actual iPhone negotiation. Offline results cannot be promoted through this API. Withdrawal detaches the registered object and defers release through outstanding borrows.
+
+**Alternative owner contract.** An authorized owner could keep the live graph private, expose an immutable primary snapshot and accept a generation-bound registration request. This would require an owner-side check that the snapshot is still current, plus explicit write completion, revocation and disconnect rules. A copied plist alone cannot supply those guarantees.
 
 The setup bridge uses a synthetic normalized input. Setup transport requires
 separate authorization. ReceiverGeneration consumes generation and authority

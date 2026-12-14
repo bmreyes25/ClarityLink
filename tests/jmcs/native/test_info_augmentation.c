@@ -751,6 +751,91 @@ JNIEXPORT jbyteArray JNICALL Java_org_claritylink_lab_PublicationProbe_encode(
 }
 #endif
 
+static CLCFTypeRef immutable_copy(CLCFTypeRef draft) {
+    CFPropertyListRef copy = CFPropertyListCreateDeepCopy(NULL, draft,
+                                                         kCFPropertyListImmutable);
+    if (copy) ++api_created;
+    return copy;
+}
+
+static CLCFTypeRef retained_alias(CLCFTypeRef draft) {
+    ++api_created;
+    return CFRetain(draft);
+}
+
+static CLCFTypeRef failed_copy(CLCFTypeRef draft) {
+    (void)draft;
+    return NULL;
+}
+
+static CLCFTypeRef corrupt_copy(CLCFTypeRef draft) {
+    CFMutableDictionaryRef bad = CFDictionaryCreateMutableCopy(NULL, 0, draft);
+    CFDictionaryRemoveValue(bad, CFSTR("maxFPS"));
+    CLCFTypeRef copy = immutable_copy(bad);
+    CFRelease(bad);
+    return copy;
+}
+
+static void test_offline_descriptor(CFArrayRef primary, const CLDisplayProfile *base) {
+    CLDisplayProfile profile = *base;
+    CLReceiverDisplayGeometry geometry = {100, 60, 800, 480, 80, 40, 640, 400};
+    CLCFTypeRef result = primary;
+    int created = api_created, released = api_released;
+    CFPropertyListRef before = CFPropertyListCreateDeepCopy(NULL, primary,
+                                                           kCFPropertyListImmutable);
+    profile.capability_state = CL_INFO_CAPABILITY_UNNEGOTIATED;
+    profile.augmentation_policy = CL_INFO_AUGMENT_POLICY_LAB_OWNER_DESCRIPTOR;
+    int first_string = string_calls;
+    assert(cl_lab_copy_validated_descriptor(&api, primary, &profile, &geometry,
+        24, immutable_copy, &result) == CL_RECEIVER_DISPLAY_OK);
+    assert(result && api_created - created == api_released - released + 1);
+    int allocations = string_calls - first_string;
+    geometry.logical_width_px = 1;
+    assert(api.is_type111(CFDictionaryGetValue(result, CFSTR("type"))));
+    int width = 0;
+    assert(CFNumberGetValue(CFDictionaryGetValue(result, CFSTR("widthPixels")),
+                            kCFNumberIntType, &width) && width == 800);
+    api.release(result);
+    assert(cl_lab_copy_validated_descriptor(&api, primary, &profile, &geometry,
+        24, immutable_copy, &result) == CL_RECEIVER_DISPLAY_INVALID_GEOMETRY && !result);
+    geometry.logical_width_px = 800;
+    assert(cl_lab_copy_validated_descriptor(&api, primary, &profile, &geometry,
+        -1, immutable_copy, &result) == CL_RECEIVER_DISPLAY_INVALID_GEOMETRY && !result);
+    assert(allocations > 0);
+    for (int i = 1; i <= allocations; ++i) {
+        fail_string_at = string_calls + i;
+        assert(cl_lab_copy_validated_descriptor(&api, primary, &profile, &geometry,
+            24, immutable_copy, &result) != CL_RECEIVER_DISPLAY_OK && !result);
+        assert_api_balanced(created, released);
+    }
+    fail_string_at = 0;
+    CLLabImmutableCopy failures[] = {failed_copy, retained_alias, corrupt_copy};
+    for (size_t i = 0; i < sizeof(failures) / sizeof(failures[0]); ++i) {
+        assert(cl_lab_copy_validated_descriptor(&api, primary, &profile, &geometry,
+            24, failures[i], &result) == CL_RECEIVER_DISPLAY_INVALID_ARGUMENT && !result);
+        assert_api_balanced(created, released);
+    }
+    fail_array_create = 1;
+    assert(cl_lab_copy_validated_descriptor(&api, primary, &profile, &geometry,
+        24, immutable_copy, &result) == CL_RECEIVER_DISPLAY_INVALID_ARGUMENT && !result);
+    fail_array_create = 0;
+    CFMutableDictionaryRef conflict = CFDictionaryCreateMutableCopy(NULL, 0,
+        CFArrayGetValueAtIndex(primary, 0));
+    CFDictionarySetValue(conflict, CFSTR("uuid"), CFSTR("ABCDEFAB-CDEF-4ABC-8DEF-ABCDEFABCDEF"));
+    const void *items[] = {conflict};
+    CFArrayRef duplicates = CFArrayCreate(NULL, items, 1, &kCFTypeArrayCallBacks);
+    assert(cl_lab_copy_validated_descriptor(&api, duplicates, &profile, &geometry,
+        24, immutable_copy, &result) == CL_RECEIVER_DISPLAY_DUPLICATE && !result);
+    CFRelease(duplicates);
+    CFRelease(conflict);
+    profile.augmentation_policy = CL_INFO_AUGMENT_POLICY_DISABLED;
+    assert(cl_lab_copy_validated_descriptor(&api, primary, &profile, &geometry,
+        24, immutable_copy, &result) == CL_RECEIVER_DISPLAY_INVALID_ARGUMENT && !result);
+    assert(CFEqual(before, primary));
+    CFRelease(before);
+    assert_api_balanced(created, released);
+}
+
 static void test_lab_owner_descriptor(CFArrayRef primary,
                                       CFDictionaryRef duplicate_descriptor,
                                       const CLDisplayProfile *accepted) {
@@ -795,6 +880,13 @@ static void test_lab_owner_descriptor(CFArrayRef primary,
         &(CLReceiverDisplayGeometry){100, 60, 800, 480, 80, 40, 640, 400}) ==
         CL_RECEIVER_DISPLAY_OK);
     assert(cl_receiver_display_set_capabilities(&state, generation,
+        CL_RECEIVER_CAP_ALT_SCREEN, 0) == CL_RECEIVER_DISPLAY_OK);
+    assert(cl_receiver_display_register_secondary(&state, &api, &owner,
+        generation, NULL, NULL) == CL_RECEIVER_DISPLAY_NOT_ACCEPTED);
+    assert(cl_info_copy_session_displays_with_owner_context(
+        &api, &owner, &context, generation, primary, NULL, NULL, &out) !=
+        CL_INFO_AUGMENT_OK && !out && !state.secondary_descriptor);
+    assert(cl_receiver_display_set_capabilities(&state, generation,
         CL_RECEIVER_CAP_ALT_SCREEN, CL_RECEIVER_CAP_ALT_SCREEN) ==
         CL_RECEIVER_DISPLAY_OK);
 
@@ -806,6 +898,12 @@ static void test_lab_owner_descriptor(CFArrayRef primary,
            CL_RECEIVER_DISPLAY_INVALID_GEOMETRY);
     assert(cl_receiver_display_set_lab_max_fps(&state, generation, 24) ==
            CL_RECEIVER_DISPLAY_OK);
+    CLInfoSessionView unauthorized = {generation, primary, accepted};
+    assert(cl_receiver_display_register_secondary(&state, &api, &unauthorized,
+        generation, NULL, NULL) == CL_RECEIVER_DISPLAY_NOT_ACCEPTED);
+    assert(cl_receiver_display_register_secondary(&state, &api, &owner,
+        generation - 1, NULL, NULL) == CL_RECEIVER_DISPLAY_STALE_GENERATION);
+    assert(!state.secondary_descriptor);
     assert(cl_receiver_display_set_lab_max_fps(&state, generation, 30) ==
            CL_RECEIVER_DISPLAY_INVALID_STATE);
     created_before = api_created;
@@ -820,6 +918,16 @@ static void test_lab_owner_descriptor(CFArrayRef primary,
     assert(state.secondary_descriptor == CFArrayGetValueAtIndex(
         augmented, CFArrayGetCount(augmented) - 1));
     secondary = (CFDictionaryRef)state.secondary_descriptor;
+    CLDisplayProfile offline = context.profile;
+    offline.capability_state = CL_INFO_CAPABILITY_UNNEGOTIATED;
+    CLCFTypeRef independently_built = NULL;
+    assert(cl_lab_copy_validated_descriptor(&api, primary, &offline,
+        &state.secondary_geometry, 24, immutable_copy, &independently_built) ==
+        CL_RECEIVER_DISPLAY_OK);
+    assert(independently_built != secondary && CFEqual(secondary, independently_built));
+    api.release(independently_built);
+    assert(state.secondary_descriptor == secondary);
+
     CFMutableDictionaryRef stock = CFDictionaryCreateMutable(NULL, 0,
         &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
     CFDictionarySetValue(stock, CFSTR("displays"), primary);
@@ -1106,6 +1214,7 @@ int main(void) {
     profile.capability_state = CL_INFO_CAPABILITY_ALT_SCREEN_ACCEPTED;
     test_session_handoff(receiver_displays, displays, &profile);
     test_owner_descriptor(receiver_displays, owner_secondary, &profile);
+    test_offline_descriptor(receiver_displays, &profile);
     test_lab_owner_descriptor(receiver_displays, owner_secondary, &profile);
     test_scoped_publication(server_info, failed_displays, &profile);
 

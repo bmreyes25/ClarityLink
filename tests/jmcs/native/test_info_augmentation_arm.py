@@ -80,7 +80,7 @@ def test_api17_thumb_candidate_builder_executes_with_synthetic_cf(tmp_path):
     command = [str(clang), "--target=armv7a-linux-androideabi17", "-mcpu=cortex-a9",
                "-mthumb", "-mfloat-abi=soft", "-fno-pic", "-fno-pie",
                "-Wall", "-Wextra", "-Werror", "-std=c11",
-               "-ffreestanding", "-fno-builtin", "-fno-stack-protector",
+               "-DCL_TEST_OFFLINE_DESCRIPTOR", "-ffreestanding", "-fno-builtin", "-fno-stack-protector",
                "-fno-unwind-tables", "-fno-asynchronous-unwind-tables",
                "-fno-jump-tables", "-O1", "-nostdlib", "-Wl,--no-undefined",
                "-Wl,--build-id=none", "-Wl,-no-pie", "-Wl,-Ttext=0x10000",
