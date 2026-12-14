@@ -386,57 +386,45 @@ static CLInfoAugmentResult copy_owner_displays(
             return CL_INFO_AUGMENT_STALE_SESSION;
         }
     }
+    /* Any synchronous callback can withdraw the registration. Protect the
+     * borrowed descriptor from allocation through the last append, including
+     * callbacks that copy the primary entries. */
+    state->advertisement_in_progress = 1;
+    state->advertisement_generation = generation;
     candidate = api->array_create_mutable(count + 1, profile->array_callbacks);
-    if (!candidate) {
-        (void)cl_receiver_display_withdraw_secondary(state, api, generation);
-        return CL_INFO_AUGMENT_ALLOCATION_FAILED;
-    }
-    if (!owner_copy_state_is_current(state, owner, generation, request_displays, profile)) {
-        api->release(candidate);
-        return CL_INFO_AUGMENT_STALE_SESSION;
-    }
-    for (i = 0; i < count; ++i) {
-        primary_descriptor = api->array_get_value_at_index(request_displays, i);
+    result = candidate ? CL_INFO_AUGMENT_OK : CL_INFO_AUGMENT_ALLOCATION_FAILED;
+    for (i = 0; result == CL_INFO_AUGMENT_OK && i <= count; ++i) {
+        CLCFTypeRef entry = descriptor;
         if (!owner_copy_state_is_current(state, owner, generation, request_displays, profile)) {
-            api->release(candidate);
-            return CL_INFO_AUGMENT_STALE_SESSION;
+            result = CL_INFO_AUGMENT_STALE_SESSION;
+            break;
         }
-        if (!api->array_append_value(candidate, primary_descriptor)) {
-            api->release(candidate);
+        if (i < count) {
+            entry = api->array_get_value_at_index(request_displays, i);
+            if (!owner_copy_state_is_current(state, owner, generation, request_displays, profile)) {
+                result = CL_INFO_AUGMENT_STALE_SESSION;
+                break;
+            }
+        }
+        if (!api->array_append_value(candidate, entry))
+            result = CL_INFO_AUGMENT_APPEND_FAILED;
+    }
+    if (result == CL_INFO_AUGMENT_OK &&
+        !owner_copy_state_is_current(state, owner, generation, request_displays, profile))
+        result = CL_INFO_AUGMENT_STALE_SESSION;
+    if (result != CL_INFO_AUGMENT_OK) {
+        release_if(api, candidate);
+        if (result != CL_INFO_AUGMENT_STALE_SESSION)
             (void)cl_receiver_display_withdraw_secondary(state, api, generation);
-            return CL_INFO_AUGMENT_APPEND_FAILED;
-        }
     }
-    if (!owner_copy_state_is_current(state, owner, generation, request_displays, profile)) {
-        api->release(candidate);
-        return CL_INFO_AUGMENT_STALE_SESSION;
+    if (state->deferred_release_descriptor) {
+        CLCFTypeRef deferred = state->deferred_release_descriptor;
+        state->deferred_release_descriptor = 0;
+        api->release(deferred);
     }
-    {
-        int append_succeeded;
-        CLCFTypeRef deferred = 0;
-        state->advertisement_in_progress = 1;
-        state->advertisement_generation = generation;
-        append_succeeded = api->array_append_value(candidate, descriptor);
-        if (state->advertisement_in_progress &&
-            state->advertisement_generation == generation) {
-            state->advertisement_in_progress = 0;
-            state->advertisement_generation = 0;
-        }
-        if (state->deferred_release_descriptor == descriptor) {
-            deferred = state->deferred_release_descriptor;
-            state->deferred_release_descriptor = 0;
-        }
-        if (deferred) api->release(deferred);
-        if (!append_succeeded) {
-            api->release(candidate);
-            (void)cl_receiver_display_withdraw_secondary(state, api, generation);
-            return CL_INFO_AUGMENT_APPEND_FAILED;
-        }
-    }
-    if (!owner_copy_state_is_current(state, owner, generation, request_displays, profile)) {
-        api->release(candidate);
-        return CL_INFO_AUGMENT_STALE_SESSION;
-    }
+    state->advertisement_in_progress = 0;
+    state->advertisement_generation = 0;
+    if (result != CL_INFO_AUGMENT_OK) return result;
     if (lab_factory) {
         state_result = cl_receiver_display_register_secondary(
             state, api, owner, generation, 0, 0);

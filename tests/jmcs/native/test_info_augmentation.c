@@ -275,6 +275,20 @@ static CLInfoAugmentResult create_owner_secondary(
     return CL_INFO_AUGMENT_OK;
 }
 
+static const CLInfoSessionView *copying_owner;
+
+static int withdraw_while_copying_primary(void *array, CLCFTypeRef value) {
+    assert(value == owner_test_state->primary_descriptor);
+    assert(cl_receiver_display_withdraw_secondary(
+        owner_test_state, &api, owner_test_generation) == CL_RECEIVER_DISPLAY_OK);
+    assert(owner_test_state->deferred_release_descriptor == owner_factory_result);
+    assert(cl_receiver_display_register_secondary(
+        owner_test_state, &api, copying_owner, owner_test_generation,
+        create_owner_secondary, validate_owner_secondary) ==
+        CL_RECEIVER_DISPLAY_INVALID_STATE);
+    return append_value(array, value);
+}
+
 static int append_and_end(void *array, CLCFTypeRef value) {
     ending_session->generation = 0;
     return append_value(array, value);
@@ -491,8 +505,31 @@ static void test_owner_descriptor(CFArrayRef primary,
     owner.generation = generation;
     owner_validation_calls = 0;
     owner_factory_calls = 0;
-    withdrawing_api.array_append_value = append_and_withdraw_secondary;
     owner_test_generation = generation;
+    int before_create = api_created, before_release = api_released;
+    copying_owner = &owner;
+    withdrawing_api.array_append_value = withdraw_while_copying_primary;
+    assert(cl_info_copy_session_displays_with_owner_context(
+        &withdrawing_api, &owner, &context, generation, primary,
+        create_owner_secondary, validate_owner_secondary, &out) ==
+        CL_INFO_AUGMENT_STALE_SESSION && !out);
+    assert(!state.secondary_descriptor && !state.deferred_release_descriptor &&
+           !state.advertisement_in_progress && state.primary_displays == primary);
+    assert_api_balanced(before_create, before_release);
+    copying_owner = NULL;
+
+    /* A fresh copy may register again once the interrupted copy has unwound. */
+    assert(cl_info_copy_session_displays_with_owner_context(
+        &api, &owner, &context, generation, primary,
+        create_owner_secondary, validate_owner_secondary, &out) ==
+        CL_INFO_AUGMENT_OK && out);
+    assert(CFArrayGetCount(out) == 2 &&
+           CFArrayGetValueAtIndex(out, 0) == state.primary_descriptor &&
+           CFArrayGetValueAtIndex(out, 1) == owner_factory_result);
+    api.release(out);
+    out = NULL;
+
+    withdrawing_api.array_append_value = append_and_withdraw_secondary;
     withdraw_on_secondary_append = 1;
     assert(cl_info_copy_session_displays_with_owner_context(
         &withdrawing_api, &owner, &context, generation, primary,
