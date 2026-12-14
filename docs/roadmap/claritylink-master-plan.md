@@ -15,7 +15,7 @@ and factory session compatibility remains unverified.
 
 ## Architecture C development evidence
 
-These internal labels track the [Campaign 79 experiment](../status/next-action.md)
+These internal labels track the [Campaign 80 experiment](../status/next-action.md)
 independently of the product versions below. Architecture A stays preferred.
 
 | Stage | Evidence and remaining gate |
@@ -24,9 +24,9 @@ independently of the product versions below. Architecture A stays preferred.
 | C1 | All 60 protocol sources compiled with API 17 adaptations. |
 | C2 | Selected components executed on the ARMv7 guest. |
 | C3 | Loopback control and native lab display ownership share a receiver generation. |
-| C4 | Eight recovery paths, stale withdrawal rejection and native cleanup passed on ARMv7. |
-| C5 | Two persistent descriptors classified, no growth over 50 dual cycles. Loaded device budget remains unknown. |
-| C6 | Partial requirements only. Need approved accessory transport, provider and integration rights. |
+| C4 | Primary control continued across rejected secondary registration and live native withdrawal on ARMv7. Receiver advertisement remains unverified. |
+| C5 | Two persistent descriptors classified, no descriptor growth across 25 degraded and 25 withdrawal cycles. Loaded device budget remains unknown. |
+| C6 | Blocked pending approved accessory transport, provider and integration rights. |
 | C7 | Pending authenticated session. |
 | C8 | Pending genuine primary and auxiliary media. |
 | C9 | Pending authorized ClarityLink ingress. |

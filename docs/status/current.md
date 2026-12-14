@@ -1,6 +1,15 @@
-# Current status — 2026-12-13
+# Current status — 2026-12-14
 
 This is the authoritative current project status. The [master roadmap](../roadmap/claritylink-master-plan.md) holds project milestones; [next action](next-action.md) holds the receiver work order.
+
+## [Campaign 80](next-action.md)
+
+Primary control continued after secondary failure and live native withdrawal
+in the same ARMv7 development session. Both builds passed 25 degraded and
+25 withdrawal cycles. Dynamic receiver advertisement remains unverified.
+Next qualify an authorized display and publication contract for 0.0.1.17–19.
+Architecture A remains preferred. C6 is blocked. Accepted **0.0.1.16**,
+`safeForHonda() == false`.
 
 ## [Campaign 79](next-action.md)
 

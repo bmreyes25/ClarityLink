@@ -30,11 +30,12 @@ private fun sample(label: String) {
     val stat = File("/proc/self/stat").readText().substringAfterLast(") ").split(" ")
     val rss = File("/proc/self/status").readLines().first { it.startsWith("VmRSS:") }
         .substringAfter(':').trim().substringBefore(' ')
-    println("CL79 $label ms=${now()} ticks=${stat[11].toLong()+stat[12].toLong()} " +
+    println("CL80 $label ms=${now()} ticks=${stat[11].toLong()+stat[12].toLong()} " +
         "heap=${vm.totalMemory()-vm.freeMemory()} rssKiB=$rss threads=${stat[17]} fd=${fds()}")
 }
 
 private enum class Fault { NONE, INVALID, BUSY, CANCEL, WORKER, RELEASE, DUPLICATE, GEOMETRY, ALLOCATION }
+private val secondaryFaults = listOf(Fault.DUPLICATE, Fault.GEOMETRY, Fault.ALLOCATION)
 private class Stop(val fault: Fault) : Exception(fault.name)
 
 // Single caller owns startup and shutdown. Only notification counters cross threads.
@@ -55,15 +56,13 @@ private class Owner(val identity: AirPlayIdentity, val fault: Fault) : AirPlaySe
     }
     override fun onSessionActive(session: AirPlaySession) { active.incrementAndGet() }
 
-    fun start(seq: Int) {
+    fun start(seq: Int): Boolean {
         check(!stopped && cleanup.isEmpty())
         val gen = (1L shl 32) + seq
         val secondary = if (seq == 1) null else AirPlayDisplayConfig(
             if (fault == Fault.GEOMETRY) 0 else 640, 400, 100, 60, 30)
-        val config = AirPlayConfig("lab", "test", "test", "test",
-            AirPlayDisplayConfig(if (fault == Fault.INVALID) 0 else 800, 480), secondary)
-        require(config.main.widthPixels > 0)
-        val main = config.main
+        val main = AirPlayDisplayConfig(if (fault == Fault.INVALID) 0 else 800, 480)
+        require(main.widthPixels > 0)
         check(beginDisplay(gen, main.widthPixels, main.heightPixels, fault == Fault.DUPLICATE) == 0)
         cleanup.add { check(endDisplay(gen)) }
         fun verify(display: AirPlayDisplayConfig?) {
@@ -71,7 +70,7 @@ private class Owner(val identity: AirPlayIdentity, val fault: Fault) : AirPlaySe
                 display?.widthPixels ?: 0, display?.heightPixels ?: 0))
         }
         verify(null)
-        config.cluster?.let {
+        fun register(it: AirPlayDisplayConfig): AirPlayDisplayConfig? {
             val result = addDisplay(gen, it.widthPixels, it.heightPixels,
                 it.widthPhysicalMm!!, it.heightPhysicalMm!!, it.fps, fault == Fault.ALLOCATION)
             val expected = when (fault) {
@@ -83,7 +82,7 @@ private class Owner(val identity: AirPlayIdentity, val fault: Fault) : AirPlaySe
             check(result == expected) { "display=$result expected=$expected" }
             if (result != 0) {
                 verify(null)
-                throw Stop(fault)
+                return null
             }
             cleanup.add {
                 check(withdrawDisplay(gen) == 0)
@@ -91,7 +90,11 @@ private class Owner(val identity: AirPlayIdentity, val fault: Fault) : AirPlaySe
             }
             check(withdrawDisplay(gen - 1) == 2)
             verify(it)
+            return it
         }
+        // Only successfully registered displays enter the immutable session config.
+        val config = AirPlayConfig("lab", "test", "test", "test", main, secondary?.let(::register))
+        check((config.cluster == null) == (secondary == null || fault in secondaryFaults))
         val media = CarPlayMediaEngine(object : MediaSink {})
         val timing = NtpClock()
         cleanup.add { timing.close() }
@@ -120,18 +123,39 @@ private class Owner(val identity: AirPlayIdentity, val fault: Fault) : AirPlaySe
         // Fail at the owner-controlled launch boundary before creating the worker.
         if (fault == Fault.WORKER) throw Stop(fault)
         owner.start()
-        client.getOutputStream().write("OPTIONS * RTSP/1.0\r\nCSeq: $seq\r\n\r\n".toByteArray(Charsets.US_ASCII))
         val reader = client.getInputStream().bufferedReader(Charsets.US_ASCII)
-        check(reader.readLine().startsWith("RTSP/1.0 200 "))
-        var matched = false
-        while (true) {
-            val line = checkNotNull(reader.readLine())
-            if (line.isEmpty()) break
-            if (line.equals("CSeq: $seq", true)) matched = true
+        var cseq = seq * 10
+        fun probe(display: AirPlayDisplayConfig?) {
+            val request = "OPTIONS * RTSP/1.0\r\nCSeq: ${++cseq}\r\n\r\n"
+            client.getOutputStream().write(request.toByteArray(Charsets.US_ASCII))
+            check(reader.readLine().startsWith("RTSP/1.0 200 "))
+            var matched = false
+            while (true) {
+                val line = checkNotNull(reader.readLine())
+                if (line.isEmpty()) break
+                if (line.equals("CSeq: $cseq", true)) matched = true
+            }
+            check(matched && running().size == 3 && ends.get() == 0 && active.get() == 0)
+            verify(display)
         }
-        check(matched && running().size == 3 && ends.get() == 0)
-        verify(config.cluster)
+        probe(config.cluster)
+        if (secondary != null) {
+            val workers = running().toSet()
+            if (config.cluster == null) {
+                // Repeat the rejected registration between replies on the same connection.
+                check(register(secondary) == null)
+            } else {
+                // Native lab withdrawal only. PlayPort's immutable config cannot change here.
+                check(withdrawDisplay(gen) == 0)
+            }
+            probe(null)
+            check(withdrawDisplay(gen - 1) == 2)
+            check(withdrawDisplay(gen) == 0)
+            probe(null)
+            check(running().toSet() == workers)
+        }
         if (fault == Fault.RELEASE) cleanup.add { throw Stop(fault) }
+        return config.cluster != null
     }
 
     fun disconnect() {
@@ -158,13 +182,15 @@ private class Owner(val identity: AirPlayIdentity, val fault: Fault) : AirPlaySe
 
 fun main(args: Array<String>) {
     System.load(args.single())
-    println("CL79 before=" + categories())
+    println("CL80 before=" + categories())
     sample("baseline")
     val identity = AirPlayIdentity.generate()
     sample("identity")
-    println("CL79 identity=" + categories())
+    println("CL80 identity=" + categories())
     var seq = 0
     var baseline = 0
+    var withdrawn = 0
+    var degraded = 0
     var startup = 0L
     var shutdown = 0L
     fun cycle(fault: Fault, index: Int) {
@@ -173,8 +199,11 @@ fun main(args: Array<String>) {
         var observed = Fault.NONE
         try {
             try {
-                owner.start(++seq)
-                if (index > 0) startup += now() - begin
+                val hadSecondary = owner.start(++seq)
+                if (index > 0) {
+                    startup += now() - begin
+                    if (hadSecondary) withdrawn++ else degraded++
+                }
                 if (index == 0) {
                     sample("ready")
                     check(runCatching { owner.start(seq) }.exceptionOrNull() is IllegalStateException)
@@ -184,7 +213,7 @@ fun main(args: Array<String>) {
             } finally {
                 val stop = now()
                 try {
-                    if (index >= 0 && index % 2 == 0) owner.disconnect()
+                    if (index >= 0 && index % 4 < 2) owner.disconnect()
                 } finally {
                     owner.close()
                 }
@@ -199,7 +228,7 @@ fun main(args: Array<String>) {
                 else -> throw error
             }
         }
-        check(observed == fault) { "expected=$fault observed=$observed" }
+        check(observed == if (fault in secondaryFaults) Fault.NONE else fault) { "expected=$fault observed=$observed" }
         if (index == 0) baseline = fds()
         check(fds() == baseline) { "cycle=$seq fd=${fds()} baseline=$baseline" }
         if (index >= 0 && index % 10 == 0) sample("cycle=$index")
@@ -208,8 +237,11 @@ fun main(args: Array<String>) {
     for (fault in Fault.values().drop(1)) {
         cycle(fault, -1)
         cycle(Fault.NONE, -1)
-        println("CL79 recovered=$fault")
+        println("CL80 recovered=$fault")
     }
-    for (i in 1..50) cycle(Fault.NONE, i)
-    println("CL79_PASS cycles=50 recovered=8 categories=${categories()} startupMs=$startup shutdownMs=$shutdown fd=$baseline")
+    // Pair rejected starts with valid restarts, varying which peer closes first.
+    for (i in 1..50) {
+        cycle(if (i % 2 == 1) secondaryFaults[(i / 2) % secondaryFaults.size] else Fault.NONE, i)
+    }
+    println("CL80_PASS cycles=50 degraded=$degraded withdrawn=$withdrawn recovered=8 categories=${categories()} startAndProbeMs=$startup shutdownMs=$shutdown fd=$baseline")
 }

@@ -2,6 +2,66 @@
 
 This is the one authoritative active roadmap. The project goal remains the original Honda JMCS architecture with factory Type110 preserved. No vehicle work is authorized, and `safeForHonda() == false`.
 
+## Campaign 80 — primary continuity
+
+Can the current receiver continue after losing its secondary display?
+Campaign 79 threw on registration failure and added withdrawal before
+session close to a reverse-order cleanup list. The native API already
+allowed withdrawal while running. PlayPort's immutable cluster setting
+still feeds its feature list, so releasing the native descriptor alone
+cannot update a running session's advertisement.
+
+Repeat Campaign 79 with the same guarded guest and dependencies.
+The [Kotlin owner](../../tests/jmcs/native/ReceiverLifecycle.kt) now
+omits a rejected cluster before creating the session. Between successive
+loopback OPTIONS replies it retries a rejected registration or withdraws
+a registered secondary. It then rejects a stale withdrawal and repeats
+current-generation cleanup. Each of three replies must have status 200
+and the new CSeq on the original socket. Check the same three workers,
+no active or ended callbacks, intact primary and zero live secondary
+fixture objects after removal. Alternate peer EOF and local shutdown.
+
+Both Android 4.2.2 ARMv7 builds passed all eight recovery cases and
+25 degraded starts paired with 25 valid restarts and live withdrawals.
+Each measured cycle ended with 18 descriptors and no receiver workers.
+Threads went 7 → 10 → 7. Descriptors went 16 → 18 → 23 → 18.
+The 10-cycle RSS samples stayed within 13084–13288 KiB across both
+runs. No progressive growth was evident over this interval.
+
+| Measurement | Debug | Release |
+|---|---:|---:|
+| DEX / JNI bytes | 7811896 / 39268 | 7331772 / 39268 |
+| Baseline to first primary readiness (ms) | 3867 | 3449 |
+| 50 starts including three probes / shutdowns (ms total) | 4216 / 894 | 4499 / 832 |
+| CPU ticks baseline to cycle 50 / five seconds idle | 729 / 2 | 829 / 2 |
+| Final RSS KiB / used heap bytes | 13260 / 997296 | 13184 / 1284784 |
+
+Timing includes extra exchanges compared with Campaign 79. These results
+establish primary control continuity only. No media or display output.
+
+D8's missing types map to Kotlin 2.4.20 JDK adapters (AutoCloseable,
+Function, Supplier), Kotlin path helpers (SimpleFileVisitor and
+FileSystemException) and bcprov 1.79 (PKIXRevocationChecker). javap
+found no direct references to those types in Owner or ReceiverLifecycleKt.
+Execution only qualifies the tested paths. Leave cryptographic behavior
+unchanged and revisit compatibility when a required call reaches one.
+
+### Critical path at 0.0.1.16
+
+| Gate | Required input | Implementation and evidence after that input |
+|---|---|---|
+| 0.0.1.17 | Authoritative secondary fields, identity, geometry, capability and validation rules | Map the existing descriptor builder and test accepted and rejected configurations. |
+| 0.0.1.18 | Supported initialization and ownership contract for a legitimate receiver | Bind generation, callbacks, withdrawal and release to that owner. |
+| 0.0.1.19 | Receiver-owned publication and update interface | Compare stock, dual and restored output from that same initialized receiver, including unchanged Type110. |
+
+Next, qualify an authorized receiver interface against these requirements.
+Prefer Architecture A. For C, require explicit support for changing or
+rebuilding immutable session configuration before claiming live publication.
+No demonstrated API 17 defect blocks this decision. More OPTIONS cycles
+cannot supply these contracts. Accessory transport and authentication
+remain separate C6 dependencies. Genuine media and physical Honda display,
+warning priority and restoration checks remain later gates. No deployment.
+
 ## Campaign 79 — integrated display ownership
 
 Can the development receiver own two displays through restart and rollback?

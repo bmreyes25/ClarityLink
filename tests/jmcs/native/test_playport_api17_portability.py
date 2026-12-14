@@ -55,7 +55,7 @@ def test_api17_protocol(tmp_path, mode):
     dex = tmp_path / "classes.dex"
     assert list(tmp_path.glob("*.dex")) == [dex]
     print(mode, "DEX bytes", dex.stat().st_size)
-    remote = "/data/local/tmp/cl79-" + uuid.uuid4().hex + ".dex"
+    remote = "/data/local/tmp/cl80-" + uuid.uuid4().hex + ".dex"
     so = remote + ".so"
     try:
         adb("push", library, so)
@@ -65,6 +65,6 @@ def test_api17_protocol(tmp_path, mode):
         assert "CL77_PASS cycles=12 workers=0" in result
         trace = adb("shell", "dalvikvm", "-cp", remote, "org.claritylink.lab.ReceiverLifecycleKt", so)
         print(trace)
-        assert "CL79_PASS cycles=50 recovered=8" in trace
+        assert "CL80_PASS cycles=50 degraded=25 withdrawn=25 recovered=8" in trace
     finally:
         assert not adb("shell", "rm", "-f", remote, so)
