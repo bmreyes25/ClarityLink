@@ -13,7 +13,7 @@ Retain the existing version numbers. Offline descriptor round-trip and restorati
 | Open gate | Evidence required |
 | --- | --- |
 | 0.0.1.17 | Construct and validate the secondary descriptor against authoritative semantics. Peer acceptance is not an input to this gate. |
-| 0.0.1.18 | Exercise an authorized, initialized receiver owner and its lifetime contract. Qualify the contract in parallel with descriptor work. |
+| 0.0.1.18 | Exercise an authorized, initialized receiver owner and its lifetime contract. Review lifetime and revocation before binding the lab descriptor to a receiver. |
 | 0.0.1.19 | Observe receiver-generated publication, primary preservation and withdrawal with both prerequisites. |
 | 0.0.2.0 | Establish actual peer negotiation independently. Genuine media and physical presentation require their own evidence. |
 

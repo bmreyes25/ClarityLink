@@ -12,7 +12,7 @@
       },
       {
         "path": "AGENTS.md",
-        "sha256": "2146470f9b48a90b5dd2cbfb96ee2382308f5e208c32b74611e0667b78d462f9"
+        "sha256": "3bfc87987c375c5f17060a4f01823c7cc443c47b95119c878e33da2951d60d3d"
       },
       {
         "path": "CONTRIBUTING.md",
@@ -84,7 +84,7 @@
       },
       {
         "path": "docs/status/current.md",
-        "sha256": "7abd2d9d37506c0ed492cbad5ffde886f34912abbca243293c017b52e16cacfe"
+        "sha256": "f7b01fc1b27b88c72e591cc12e9bc81d28d5ea38c24b025b43137ac05b42f201"
       },
       {
         "path": "docs/status/milestones.json",

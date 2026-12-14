@@ -212,6 +212,40 @@ static CLReceiverDisplayState *owner_test_state;
 static int withdraw_on_secondary_append;
 static uint64_t owner_test_generation;
 
+static void withdraw_during_validation(CLCFTypeRef borrowed) {
+    assert(borrowed && borrowed == owner_test_state->secondary_descriptor);
+    assert(cl_receiver_display_withdraw_secondary(
+        owner_test_state, &api, owner_test_generation) == CL_RECEIVER_DISPLAY_OK);
+    assert(!owner_test_state->secondary_descriptor);
+    assert(owner_test_state->deferred_release_descriptor == borrowed);
+}
+
+static CLCFIndex count_and_end_session(CLCFTypeRef array) {
+    CLCFIndex count = array_count(array);
+    assert(cl_receiver_display_end_session(owner_test_state, &api,
+        owner_test_generation) == CL_RECEIVER_DISPLAY_OK);
+    return count;
+}
+
+static CLCFIndex count_new_array_and_end(CLCFTypeRef array) {
+    return array == owner_test_state->primary_displays
+        ? array_count(array) : count_and_end_session(array);
+}
+
+static int compare_and_withdraw(CLCFTypeRef left, CLCFTypeRef right) {
+    if (owner_test_state->secondary_descriptor)
+        withdraw_during_validation(owner_test_state->secondary_descriptor);
+    return values_equal(left, right);
+}
+
+static CLInfoAugmentResult validate_and_withdraw(
+    const CLInfoSessionView *owner, uint64_t generation,
+    CLCFTypeRef primary, CLCFTypeRef secondary) {
+    assert(owner->generation == generation && owner->displays == primary);
+    withdraw_during_validation(secondary);
+    return CL_INFO_AUGMENT_OK;
+}
+
 static int append_and_withdraw_secondary(void *array, CLCFTypeRef value) {
     if (withdraw_on_secondary_append && value == owner_factory_result) {
         withdraw_on_secondary_append = 0;
@@ -416,6 +450,12 @@ static void test_owner_descriptor(CFArrayRef primary,
     assert(cl_receiver_display_register_secondary(&state, &api, &owner, generation,
         create_owner_secondary, validate_owner_secondary) ==
         CL_RECEIVER_DISPLAY_DUPLICATE);
+    assert(cl_info_copy_session_displays_with_owner_context(
+        &api, &owner, &context, generation, primary, create_owner_secondary,
+        validate_and_withdraw, &out) == CL_INFO_AUGMENT_STALE_SESSION && !out);
+    assert(!state.deferred_release_descriptor && !state.advertisement_in_progress);
+    assert(cl_receiver_display_register_secondary(&state, &api, &owner, generation,
+        create_owner_secondary, validate_owner_secondary) == CL_RECEIVER_DISPLAY_OK);
     assert(cl_receiver_display_set_capabilities(&state, generation,
         CL_RECEIVER_CAP_ALT_SCREEN, 0) == CL_RECEIVER_DISPLAY_OK);
     assert(cl_info_copy_session_displays_with_owner_descriptor(
@@ -856,6 +896,15 @@ static void test_lab_owner_descriptor(CFArrayRef primary,
     api.release(out);
     assert(api_created - created_before == api_released - released_before + 1);
 
+    CLCFAPI reentrant = api;
+    reentrant.equal = compare_and_withdraw;
+    assert(cl_receiver_display_register_secondary(&state, &reentrant, &owner,
+        generation, NULL, NULL) == CL_RECEIVER_DISPLAY_STALE_GENERATION);
+    assert(!state.secondary_descriptor && !state.deferred_release_descriptor &&
+           !state.advertisement_in_progress && state.primary_descriptor == primary_descriptor);
+    assert(api_created - created_before == api_released - released_before);
+    assert(cl_receiver_display_register_secondary(&state, &api, &owner, generation,
+        NULL, NULL) == CL_RECEIVER_DISPLAY_OK);
     assert(cl_receiver_display_withdraw_secondary(&state, &api, generation) ==
         CL_RECEIVER_DISPLAY_OK);
     assert(!state.secondary_descriptor &&
@@ -875,6 +924,33 @@ static void test_lab_owner_descriptor(CFArrayRef primary,
            state.primary_descriptor == primary_descriptor);
     assert(cl_receiver_display_end_session(&state, &api, generation) ==
         CL_RECEIVER_DISPLAY_OK);
+
+    for (int constructing = 0; constructing <= 1; ++constructing) {
+        /* End during revalidation or during construction of the view array. */
+        owner.generation = generation + 1 + constructing;
+        owner_test_generation = owner.generation;
+        assert(cl_receiver_display_begin_session(&state, &api, owner.generation,
+            primary, primary_descriptor, &context.profile) == CL_RECEIVER_DISPLAY_OK);
+        assert(cl_receiver_display_set_geometry(&state, owner.generation,
+            &(CLReceiverDisplayGeometry){100, 60, 800, 480, 80, 40, 640, 400}) ==
+            CL_RECEIVER_DISPLAY_OK);
+        assert(cl_receiver_display_set_capabilities(&state, owner.generation,
+            CL_RECEIVER_CAP_ALT_SCREEN, CL_RECEIVER_CAP_ALT_SCREEN) == CL_RECEIVER_DISPLAY_OK);
+        assert(cl_receiver_display_set_lab_max_fps(&state, owner.generation, 24) ==
+            CL_RECEIVER_DISPLAY_OK);
+        if (!constructing) {
+            assert(cl_receiver_display_register_secondary(&state, &api, &owner,
+                owner.generation, NULL, NULL) == CL_RECEIVER_DISPLAY_OK);
+        }
+        reentrant = api;
+        reentrant.array_get_count = constructing ? count_new_array_and_end : count_and_end_session;
+        assert(cl_receiver_display_register_secondary(&state, &reentrant, &owner,
+            owner.generation, NULL, NULL) == CL_RECEIVER_DISPLAY_STALE_GENERATION);
+        assert(!state.receiver_initialized && !state.primary_displays &&
+               !state.secondary_descriptor && !state.deferred_release_descriptor &&
+               !state.advertisement_in_progress);
+        assert(api_created - created_before == api_released - released_before);
+    }
 
     {
         CLReceiverDisplayState duplicate_state = {0};

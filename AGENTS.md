@@ -14,7 +14,7 @@ public Git. Preserve existing worktrees and unrelated changes.
 
 For each experiment, state briefly:
 
-`QUESTION → METHOD → IMPLEMENTATION → TEST → OBSERVATION → CONCLUSION → NEXT ACTION`
+`QUESTION → METHOD → OBSERVATION → CONCLUSION → NEXT ACTION`
 
 Measure whether the method answers the question. Command or test counts alone
 are not success. Do not repeat a campaign when its evidence source cannot
@@ -109,6 +109,8 @@ A blocked merge, reviewer, or live dependency must not stop independent offline
 work. State the specific dependency, continue unblocked engineering within the active assignment.
 
 ## One active engineering owner
+
+For software experiments include implementation and test between method and observation.
 
 Astra, Gemini and Claude follow this file. Only one agent may modify the
 project, including private experiments, unless the owner explicitly approves

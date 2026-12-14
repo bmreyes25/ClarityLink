@@ -4,6 +4,8 @@ This is the one authoritative active roadmap. The project goal remains the origi
 
 ## December 14 handoff
 
+Claude reviews the owner contract first. Gemini then compares the earlier application-only HTTP 200 response with the worker startup logs, identifying the first difference in inputs before proposing any rerun. Astra owns integration, tests and publication. Keep one editor at a time. No Honda observation is requested because display continuity cannot establish borrow lifetime.
+
 Seek one version-matched, authorized declaration for obtaining an initialized session and borrowing the original primary configuration. Verify the borrow lifetime, invalidation on disconnect and release rules before writing an adapter. Reject a handoff that cannot preserve primary ownership. The [lab boot](../../tests/jmcs/arm_lab/README.md) and property-list round trip cover different questions and need no repeat for this dependency.
 
 An [owner-only observation](owner-display-check.md) is optional if existing captures cannot resolve display continuity. It cannot supply the receiver contract. Keep Gemini's runtime experiments isolated and submit reviewed changes through the same integration PR.

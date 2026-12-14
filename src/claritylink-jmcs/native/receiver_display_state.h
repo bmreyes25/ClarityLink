@@ -72,6 +72,25 @@ typedef enum CLReceiverDisplayResult {
     CL_RECEIVER_DISPLAY_INVALID_STATE = 7
 } CLReceiverDisplayResult;
 
+/* Internal serialized borrow. Callers reject nested operations before entry.
+ * Withdrawal detaches immediately. Release only after the last callback. */
+static inline void cl_display_begin_borrow(CLReceiverDisplayState *state,
+                                           uint64_t generation) {
+    state->advertisement_in_progress = 1;
+    state->advertisement_generation = generation;
+}
+
+static inline void cl_display_finish_borrow(CLReceiverDisplayState *state,
+                                            const CLCFAPI *api) {
+    if (state->deferred_release_descriptor) {
+        CLCFTypeRef deferred = state->deferred_release_descriptor;
+        state->deferred_release_descriptor = 0;
+        api->release(deferred);
+    }
+    state->advertisement_in_progress = 0;
+    state->advertisement_generation = 0;
+}
+
 /* State storage must be zero-initialized before first use. Initialization is
  * rejected while a session is active and is safe to repeat after termination. */
 CLReceiverDisplayResult cl_receiver_display_state_init(

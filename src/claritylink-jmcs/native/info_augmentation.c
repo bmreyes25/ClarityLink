@@ -369,8 +369,10 @@ static CLInfoAugmentResult copy_owner_displays(
                 state, api, owner, generation, 0, 0);
             result = map_display_result(state_result);
         } else {
+            cl_display_begin_borrow(state, generation);
             result = validate_owner_descriptor(owner, generation, request_displays,
                                                descriptor);
+            cl_display_finish_borrow(state, api);
         }
         if (!owner_copy_state_is_current(state, owner, generation,
                                          request_displays, profile)) {
@@ -389,8 +391,7 @@ static CLInfoAugmentResult copy_owner_displays(
     /* Any synchronous callback can withdraw the registration. Protect the
      * borrowed descriptor from allocation through the last append, including
      * callbacks that copy the primary entries. */
-    state->advertisement_in_progress = 1;
-    state->advertisement_generation = generation;
+    cl_display_begin_borrow(state, generation);
     candidate = api->array_create_mutable(count + 1, profile->array_callbacks);
     result = candidate ? CL_INFO_AUGMENT_OK : CL_INFO_AUGMENT_ALLOCATION_FAILED;
     for (i = 0; result == CL_INFO_AUGMENT_OK && i <= count; ++i) {
@@ -417,21 +418,17 @@ static CLInfoAugmentResult copy_owner_displays(
         if (result != CL_INFO_AUGMENT_STALE_SESSION)
             (void)cl_receiver_display_withdraw_secondary(state, api, generation);
     }
-    if (state->deferred_release_descriptor) {
-        CLCFTypeRef deferred = state->deferred_release_descriptor;
-        state->deferred_release_descriptor = 0;
-        api->release(deferred);
-    }
-    state->advertisement_in_progress = 0;
-    state->advertisement_generation = 0;
+    cl_display_finish_borrow(state, api);
     if (result != CL_INFO_AUGMENT_OK) return result;
     if (lab_factory) {
         state_result = cl_receiver_display_register_secondary(
             state, api, owner, generation, 0, 0);
         result = map_display_result(state_result);
     } else {
+        cl_display_begin_borrow(state, generation);
         result = validate_owner_descriptor(owner, generation, request_displays,
                                            descriptor);
+        cl_display_finish_borrow(state, api);
     }
     if (result != CL_INFO_AUGMENT_OK) {
         api->release(candidate);

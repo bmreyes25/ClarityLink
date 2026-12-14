@@ -4,6 +4,9 @@ This is the authoritative current project status. The [master roadmap](../roadma
 
 ## December 14 engineering consolidation
 
+[December 14–20 sprint board](https://github.com/bmreyes25/ClarityLink/issues/62#issuecomment-7716610525).
+Lab registration now rejects a missing primary UUID key. Validation keeps a borrowed secondary alive until the callback returns, including withdrawal during validation. Ending a session during revalidation or construction rejects the stale result and releases temporary objects. These tests exercise serialized callbacks only. Neither authoritative configuration nor initialized session access has been demonstrated.
+
 **Accepted version 0.0.1.16.** The isolated ARM lab now boots with built-in networking and Binder protocol 7. The unchanged application reached worker startup. The [evidence record](../architecture/receiver-advertisement-inputs.md#december-14-evidence-and-limits) separates this from session ownership. [Reproduction instructions](../../tests/jmcs/arm_lab/README.md) cover the retained kernel workspace.
 
 The native lab encoder preserves duplicate and capability errors. API17 decoders drain output under input pressure within a deadline. Synthetic warning withdrawal remains fail-closed on the platform. D8 consumes one class archive per build, including on paths containing spaces. The [owner procedure](owner-display-check.md) is prepared only. No vehicle connection or deployment.

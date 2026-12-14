@@ -191,6 +191,14 @@ The table separates implemented project operations from missing supplier
 inputs. No row has a qualified public or supplier binding for this build.
 Source names refer to [the native implementation](../../src/claritylink-jmcs/native).
 
+| Decision | Existing evidence and independent work | Smallest decisive input or test | Owner and pass condition |
+|---|---|---|---|
+| Ordinary startup | Worker startup and a prior application-only HTTP response cover different endpoints. | Compare launch conditions and readiness evidence in the retained logs. | Gemini identifies the last common step and first unmet dependency. |
+| 0.0.1.17 configuration | Local validation rejects absent primary identity. Production field meanings remain unverified. | Check a versioned definition against one valid and one conflicting descriptor. | Astra verifies identity, units, role, geometry, features, timing and ownership with an authoritative validator. |
+| 0.0.1.18 ownership | Lab callback withdrawal defers release. No live borrow is established. | Review an authorized session callback or equivalent owner API and its lifetime guarantees. | Claude identifies a matching handoff and revocation rule or records the missing operation. Acceptance requires live execution. |
+| 0.0.1.19 publication | Local restoration preserves primary data. Receiver selection is unresolved. | With the owner bound, withdraw during one outstanding write. | Astra verifies completion, unchanged Type110 and receiver-generated primary-only restoration. |
+| Peer delivery | Synthetic media tests qualify local consumers only. | Observe authorized peer acceptance and separate navigation frames with primary active. | Astra verifies independent iPhone-origin Type111 delivery before claiming the proof of concept. |
+
 | Operation | Implemented project consumer and invariant | Missing authority and decision |
 |---|---|---|
 | Begin and borrow | receiver_display_state begins with a nonzero uint64_t generation. CLInfoSessionView borrows displays and profile. Keep primary array and descriptor alive and immutable through use. Reject stale or mismatched views. | JMCS must identify the initialized session, supply the exact primary graph and define serialization, validity and invalidation. Do not derive identity from a dictionary. |
