@@ -473,6 +473,9 @@ static int32_t run_lab_owner_descriptor(void) {
             CL_RECEIVER_DISPLAY_OK ||
         cl_receiver_display_set_lab_max_fps(&state, generation, 30) !=
             CL_RECEIVER_DISPLAY_OK ||
+        cl_receiver_display_set_geometry(&state, generation,
+            &(CLReceiverDisplayGeometry){1000, 1000, 4096, 4097, 0, 0, 4096, 4096}) !=
+            CL_RECEIVER_DISPLAY_INVALID_GEOMETRY || state.geometry_initialized ||
         cl_receiver_display_set_geometry(&state, generation, &geometry) !=
             CL_RECEIVER_DISPLAY_OK ||
         cl_receiver_display_set_capabilities(&state, generation,

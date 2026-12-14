@@ -106,6 +106,14 @@ static int lab_api_is_complete(const CLCFAPI *api,
            api->array_callbacks_are_verified_retaining(profile->array_callbacks);
 }
 
+/* Match valid_lab_geometry in the independent host plist reader. */
+static int within_lab_limits(const CLReceiverDisplayGeometry *geometry) {
+    return geometry->logical_width_px <= 4096 &&
+           geometry->logical_height_px <= 4096 &&
+           geometry->physical_width_mm <= 1000 &&
+           geometry->physical_height_mm <= 1000;
+}
+
 /* This protocol-informed lab profile carries pixel and presentation geometry.
  * Its field names/shape are comparative evidence, not a Honda contract. */
 static CLReceiverDisplayResult lab_validate_descriptor(
@@ -125,11 +133,7 @@ static CLReceiverDisplayResult lab_validate_descriptor(
         return CL_RECEIVER_DISPLAY_STALE_GENERATION;
     if (!state->geometry_initialized || !valid_geometry(&state->secondary_geometry))
         return CL_RECEIVER_DISPLAY_INVALID_GEOMETRY;
-    /* Match valid_lab_geometry in the independent host plist reader. */
-    if (!state->lab_max_fps || state->secondary_geometry.logical_width_px > 4096 ||
-        state->secondary_geometry.logical_height_px > 4096 ||
-        state->secondary_geometry.physical_width_mm > 1000 ||
-        state->secondary_geometry.physical_height_mm > 1000)
+    if (!state->lab_max_fps || !within_lab_limits(&state->secondary_geometry))
         return CL_RECEIVER_DISPLAY_INVALID_GEOMETRY;
     if (!lab_api_is_complete(api, state) ||
         !cl_info_uuid_is_canonical(state->profile->uuid) ||
@@ -496,6 +500,10 @@ CLReceiverDisplayResult cl_receiver_display_set_geometry(
         (state->lifecycle != CL_RECEIVER_DISPLAY_PRIMARY_ONLY &&
          state->lifecycle != CL_RECEIVER_DISPLAY_CAPABILITIES_READY))
         return CL_RECEIVER_DISPLAY_INVALID_STATE;
+    if (state->profile &&
+        state->profile->augmentation_policy == CL_INFO_AUGMENT_POLICY_LAB_OWNER_DESCRIPTOR &&
+        !within_lab_limits(geometry))
+        return CL_RECEIVER_DISPLAY_INVALID_GEOMETRY;
     if (state->geometry_initialized &&
         !geometry_equal(&state->secondary_geometry, geometry))
         return CL_RECEIVER_DISPLAY_INVALID_STATE;

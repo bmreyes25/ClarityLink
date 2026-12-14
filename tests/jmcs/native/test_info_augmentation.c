@@ -702,6 +702,19 @@ static void test_lab_owner_descriptor(CFArrayRef primary,
     assert(cl_receiver_display_set_geometry(&state, generation,
         &(CLReceiverDisplayGeometry){100, 60, 800, 480, 799, 0, 2, 480}) ==
         CL_RECEIVER_DISPLAY_INVALID_GEOMETRY);
+    /* A rejected lab descriptor must leave this generation retryable. */
+    const CLReceiverDisplayGeometry rejected[] = {
+        {1001, 60, 800, 480, 0, 0, 800, 480},
+        {100, 1001, 800, 480, 0, 0, 800, 480},
+        {100, 60, 4097, 480, 0, 0, 800, 480},
+        {100, 60, 800, 4097, 0, 0, 800, 480},
+        {100, 60, 800, 480, 1, 0, INT32_MAX, 480},
+    };
+    for (size_t i = 0; i < sizeof(rejected) / sizeof(rejected[0]); ++i) {
+        assert(cl_receiver_display_set_geometry(&state, generation, &rejected[i]) ==
+               CL_RECEIVER_DISPLAY_INVALID_GEOMETRY);
+        assert(!state.geometry_initialized);
+    }
     assert(!state.geometry_initialized);
     assert(cl_receiver_display_set_geometry(&state, generation,
         &(CLReceiverDisplayGeometry){100, 60, 800, 480, 80, 40, 640, 400}) ==
