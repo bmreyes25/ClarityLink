@@ -38,8 +38,18 @@ private enum class Fault { NONE, INVALID, BUSY, CANCEL, WORKER, RELEASE, DUPLICA
 private val secondaryFaults = listOf(Fault.DUPLICATE, Fault.GEOMETRY, Fault.ALLOCATION)
 private class Stop(val fault: Fault) : Exception(fault.name)
 
-// Single caller owns startup and shutdown. Only notification counters cross threads.
-private class Owner(val identity: AirPlayIdentity, val fault: Fault) : AirPlaySessionListener {
+internal interface LabInfoOwner {
+    fun infoConfig(session: AirPlaySession, config: AirPlayConfig): AirPlayConfig
+}
+
+// Only the lifecycle thread touches native state. The worker reads one
+// session-bound publication decision per request, never a descriptor pointer.
+private class Owner(val identity: AirPlayIdentity, val fault: Fault) : AirPlaySessionListener, LabInfoOwner {
+    @Volatile private var published: AirPlaySession? = null
+
+    override fun infoConfig(session: AirPlaySession, config: AirPlayConfig) =
+        if (published === session) config else config.copy(cluster = null)
+
     private val cleanup = ArrayList<() -> Unit>()
     private val ended = CountDownLatch(1)
     private val ends = AtomicInteger()
@@ -51,14 +61,21 @@ private class Owner(val identity: AirPlayIdentity, val fault: Fault) : AirPlaySe
     private var peer: Socket? = null
 
     override fun onSessionEnded(session: AirPlaySession) {
+        published = null
         ends.incrementAndGet()
         ended.countDown()
     }
     override fun onSessionActive(session: AirPlaySession) { active.incrementAndGet() }
 
-    fun start(seq: Int): Boolean {
+    fun start(seq: Int, publication: Boolean = false): Boolean {
         check(!stopped && cleanup.isEmpty())
         val gen = (1L shl 32) + seq
+        fun withdraw(requested: Long): Int {
+            // Stop offering the optional display before releasing it. A stale
+            // caller must never clear the current generation's publication.
+            if (requested == gen) published = null
+            return withdrawDisplay(requested)
+        }
         val secondary = if (seq == 1) null else AirPlayDisplayConfig(
             if (fault == Fault.GEOMETRY) 0 else 640, 400, 100, 60, 30)
         val main = AirPlayDisplayConfig(if (fault == Fault.INVALID) 0 else 800, 480)
@@ -85,10 +102,10 @@ private class Owner(val identity: AirPlayIdentity, val fault: Fault) : AirPlaySe
                 return null
             }
             cleanup.add {
-                check(withdrawDisplay(gen) == 0)
+                check(withdraw(gen) == 0)
                 verify(null)
             }
-            check(withdrawDisplay(gen - 1) == 2)
+            check(withdraw(gen - 1) == 2)
             verify(it)
             return it
         }
@@ -123,6 +140,59 @@ private class Owner(val identity: AirPlayIdentity, val fault: Fault) : AirPlaySe
         // Fail at the owner-controlled launch boundary before creating the worker.
         if (fault == Fault.WORKER) throw Stop(fault)
         owner.start()
+        if (publication) {
+            var cseq = 0
+            fun readInfo(): ByteArray {
+                val request = "GET /info RTSP/1.0\r\nCSeq: ${++cseq}\r\n\r\n"
+                client.getOutputStream().write(request.toByteArray(Charsets.US_ASCII))
+                val part = ByteArray(4096)
+                var buffer = ByteArray(0)
+                while (true) {
+                    val length = client.getInputStream().read(part)
+                    check(length > 0 && buffer.size + length <= 65536)
+                    val parsed = RtspMessage.parseMessages(buffer + part.copyOf(length))
+                    buffer = parsed.rest
+                    if (parsed.messages.isEmpty()) continue
+                    val reply = parsed.messages.single()
+                    check(buffer.isEmpty() && reply.method == "RTSP/1.0" && reply.path == "200")
+                    check(reply.headers["cseq"] == cseq.toString())
+                    check(reply.headers["content-length"]?.toInt() == reply.body.size)
+                    return reply.body
+                }
+            }
+            val stock = readInfo()
+            val primaryOnly = config.copy(cluster = null)
+            check(stock.contentEquals(BplistCodec.encode(AirPlayInfoPlist.build(primaryOnly))))
+            val workers = running().toSet()
+            check(workers.size == 3)
+            verify(config.cluster)
+            if (config.cluster != null) published = owner
+            val body = readInfo()
+            if (config.cluster == null) {
+                check(stock.contentEquals(body))
+            } else {
+                val info = BplistCodec.decode(body) as Map<*, *>
+                val displays = info["displays"] as List<*>
+                check(displays.size == 2)
+                val primary = displays[0] as Map<*, *>
+                val cluster = displays[1] as Map<*, *>
+                check((primary["type"] as Number).toInt() == 110)
+                check((cluster["type"] as Number).toInt() == 111)
+                check(cluster["uuid"] != primary["uuid"])
+                check((cluster["widthPixels"] as Number).toInt() == config.cluster.widthPixels)
+                check((cluster["heightPixels"] as Number).toInt() == config.cluster.heightPixels)
+                val original = BplistCodec.decode(stock) as Map<*, *>
+                check((original["displays"] as List<*>).single() == primary)
+                check(withdraw(gen - 1) == 2)
+                verify(config.cluster)
+                check(readInfo().contentEquals(body))
+            }
+            check(withdraw(gen) == 0)
+            verify(null)
+            check(readInfo().contentEquals(stock))
+            check(running().toSet() == workers && ends.get() == 0 && active.get() == 0)
+            return config.cluster != null
+        }
         val reader = client.getInputStream().bufferedReader(Charsets.US_ASCII)
         var cseq = seq * 10
         fun probe(display: AirPlayDisplayConfig?) {
@@ -146,11 +216,11 @@ private class Owner(val identity: AirPlayIdentity, val fault: Fault) : AirPlaySe
                 check(register(secondary) == null)
             } else {
                 // Native lab withdrawal only. PlayPort's immutable config cannot change here.
-                check(withdrawDisplay(gen) == 0)
+                check(withdraw(gen) == 0)
             }
             probe(null)
-            check(withdrawDisplay(gen - 1) == 2)
-            check(withdrawDisplay(gen) == 0)
+            check(withdraw(gen - 1) == 2)
+            check(withdraw(gen) == 0)
             probe(null)
             check(running().toSet() == workers)
         }
@@ -165,6 +235,7 @@ private class Owner(val identity: AirPlayIdentity, val fault: Fault) : AirPlaySe
 
     fun close() {
         if (stopped) return
+        published = null
         stopped = true
         val failures = ArrayList<Throwable>()
         for (release in cleanup.asReversed()) {
@@ -181,7 +252,22 @@ private class Owner(val identity: AirPlayIdentity, val fault: Fault) : AirPlaySe
 }
 
 fun main(args: Array<String>) {
-    System.load(args.single())
+    System.load(args.first())
+    if (args.getOrNull(1) == "publication") {
+        val identity = AirPlayIdentity.generate()
+        val cases = listOf(Fault.NONE) + secondaryFaults + Fault.NONE
+        for ((index, fault) in cases.withIndex()) {
+            val owner = Owner(identity, fault)
+            try {
+                check(owner.start(index + 2, publication = true) == (fault == Fault.NONE))
+            } finally {
+                owner.close()
+            }
+            println("CL81 restored=$fault")
+        }
+        println("CL81_PASS dual=2 rejected=3")
+        return
+    }
     println("CL80 before=" + categories())
     sample("baseline")
     val identity = AirPlayIdentity.generate()

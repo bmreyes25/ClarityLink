@@ -2,6 +2,14 @@
 
 This is the authoritative current project status. The [master roadmap](../roadmap/claritylink-master-plan.md) holds project milestones; [next action](next-action.md) holds the receiver work order.
 
+## [Campaign 81](next-action.md)
+
+Architecture A retains JMCS and factory primary ownership, following the
+Audi MHI2Q division of responsibilities. Architecture C demonstrated
+session-scoped /info selection and byte-exact primary-only restoration
+on API 17 ARMv7. No factory publication or physical output verified.
+Accepted **0.0.1.16**, `safeForHonda() == false`.
+
 ## [Campaign 80](next-action.md)
 
 Primary control continued after secondary failure and live native withdrawal

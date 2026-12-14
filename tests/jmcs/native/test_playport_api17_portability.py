@@ -11,8 +11,10 @@ import pytest
 from api17_compat import copy_protocol
 
 
-@pytest.mark.parametrize("mode", ["--debug", "--release"])
-def test_api17_protocol(tmp_path, mode):
+@pytest.fixture(scope="module", params=["--debug", "--release"])
+def arm_protocol(request, tmp_path_factory):
+    mode = request.param
+    tmp_path = tmp_path_factory.mktemp("protocol")
     root = os.getenv("CL_PLAYPORT_FULL_SOURCE")
     serial = os.getenv("CL_JMCS_API17_ARM_RUNTIME_SERIAL")
     if not root or not serial:
@@ -55,16 +57,29 @@ def test_api17_protocol(tmp_path, mode):
     dex = tmp_path / "classes.dex"
     assert list(tmp_path.glob("*.dex")) == [dex]
     print(mode, "DEX bytes", dex.stat().st_size)
-    remote = "/data/local/tmp/cl80-" + uuid.uuid4().hex + ".dex"
+    remote = "/data/local/tmp/cl81-" + uuid.uuid4().hex + ".dex"
     so = remote + ".so"
     try:
         adb("push", library, so)
         adb("push", dex, remote)
-        result = adb("shell", "dalvikvm", "-cp", remote, "org.claritylink.lab.Api17LifecycleKt")
-        print(result)
-        assert "CL77_PASS cycles=12 workers=0" in result
-        trace = adb("shell", "dalvikvm", "-cp", remote, "org.claritylink.lab.ReceiverLifecycleKt", so)
-        print(trace)
-        assert "CL80_PASS cycles=50 degraded=25 withdrawn=25 recovered=8" in trace
+        yield adb, remote, so
     finally:
         assert not adb("shell", "rm", "-f", remote, so)
+
+
+def test_api17_publication(arm_protocol):
+    adb, remote, so = arm_protocol
+    entry = "org.claritylink.lab.ReceiverLifecycleKt"
+    publication = adb("shell", "dalvikvm", "-cp", remote, entry, so, "publication")
+    print(publication)
+    assert "CL81_PASS dual=2 rejected=3" in publication
+
+
+def test_api17_protocol(arm_protocol):
+    adb, remote, so = arm_protocol
+    result = adb("shell", "dalvikvm", "-cp", remote, "org.claritylink.lab.Api17LifecycleKt")
+    print(result)
+    assert "CL77_PASS cycles=12 workers=0" in result
+    trace = adb("shell", "dalvikvm", "-cp", remote, "org.claritylink.lab.ReceiverLifecycleKt", so)
+    print(trace)
+    assert "CL80_PASS cycles=50 degraded=25 withdrawn=25 recovered=8" in trace

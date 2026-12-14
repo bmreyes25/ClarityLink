@@ -31,6 +31,13 @@ def copy_protocol(source: Path, target: Path) -> None:
 
     session = target / "airplay/AirPlaySession.kt"
     text = session.read_text()
+    # Lab-only selection at the pinned builder call. Keep its encoder and writer.
+    site = "val info = AirPlayInfoPlist.build(config)"
+    if text.count(site) != 1:
+        raise ValueError("Expected one pinned /info builder")
+    text = text.replace(site, """val snapshot = (listener as? org.claritylink.lab.LabInfoOwner)
+                    ?.infoConfig(this, config) ?: config
+                val info = AirPlayInfoPlist.build(snapshot)""")
     text = re.sub(r"internal fun safeClose\(closeable: Closeable\?\) \{.*?\n\}", """internal fun safeClose(closeable: Any?) {
     try {
         when (closeable) {

@@ -2,6 +2,77 @@
 
 This is the one authoritative active roadmap. The project goal remains the original Honda JMCS architecture with factory Type110 preserved. No vehicle work is authorized, and `safeForHonda() == false`.
 
+## Campaign 81 — factory ownership and publication
+
+**Decision.** Keep the original Honda receiver and hardware. Use the
+[pinned Audi MHI2Q comparison](../../step-reports/CL-T111-MIB2-COMPARATIVE-ENGINEERING-66.md)
+as the primary design reference. Transfer the division of responsibilities
+between the factory session, optional stream and renderer. Škoda MHI2
+informs teardown and navigation lifecycle. [Porsche MH2P](https://github.com/fifthBro/mh2p-cluster/tree/3210362c95f0cd94314becab946acb42179685e0)
+informs decoder and composition separation. Civic Clusters informs Android
+window handling only. None establishes Honda compatibility or a JMCS API.
+
+| Responsibility | Architecture A target | Additional obligations if C owns the receiver |
+|---|---|---|
+| Connection, identity and disconnect | JMCS retains accessory transport, authentication and session lifetime | Supply an approved transport and provider, session establishment and complete disconnect handling |
+| Center video and touch | Preserve factory Type110, surface and input mapping | Qualify primary decode, surface ownership, touch calibration and routing |
+| Audio, microphone and Siri | Retain factory routing, focus and voice coordination | Integrate audio focus, output, capture, voice activation and interruption recovery |
+| Steering controls and factory applications | Retain OEM input routing and application handoff | Integrate control events, focus changes and return to factory applications |
+| Secondary navigation | Authorized JMCS extension supplies accepted Type111 to ClarityLink | Own secondary negotiation and bind it to the same authorized ingress |
+| Reverse camera and warnings | Factory always preempts optional content | Prove both surfaces and input yield to factory priority |
+| Failure and restoration | Withdraw only ClarityLink content and release its resources | Also restore center display, controls, audio and connection ownership |
+
+**Reuse.** A needs an authorized owner adapter. The existing
+honda_setup_bridge and honda_setup_transport model that boundary, without
+proving a factory call. Share receiver_display_state and info_augmentation
+where their contracts fit. Route admitted media through ReceiverGeneration,
+AuthorizedMediaProvider, JNI, the existing MediaCodec path and
+IndependentDisplayWindowHost with existing withdrawal and recovery.
+These are intended connections. The guarded host still refuses deployment.
+Keep the PlayPort session, inert media sink and synthetic owner in the C lab.
+Do not introduce another decoder, window host or restoration path.
+
+**Platform.** Use API 17 Bionic and 32-bit ARMv7, without assuming QNX ABI
+compatibility. [Factory decoder evidence](../../research/honda/cl-factory-01/05-native-decoder-and-video-path.md)
+supports MediaCodec. Validate NVIDIA secondary decode and Mitsubishi
+composition independently. [Geometry evidence](../architecture/receiver-advertisement-inputs.md)
+separates both logical modes, EDID timing and physical measurements.
+The lab's 800×480 main and 640×400 secondary are fixtures. Negotiated video
+pixels, physical navigation aperture, safe area and warning priority remain
+unknown. No new production defaults or physical output claims.
+
+**Publication experiment.** Can a running development session reflect
+withdrawal on its next /info response? The pinned session retains a
+private immutable config, and its builder reads cluster from that config.
+Campaign 80 released the native object without updating the builder.
+The [temporary compatibility copy](../../tests/jmcs/native/api17_compat.py)
+now asks the [lab owner](../../tests/jmcs/native/ReceiverLifecycle.kt)
+for a per-request snapshot. Only the matching session gets the dual
+config after native registration checks. Revoke before native release.
+Keep PlayPort's builder, plist codec and writer. No production API implied.
+
+Use Campaign 79 dependencies and run
+`python -m pytest -qs tests/jmcs/native/test_playport_api17_portability.py -k publication`.
+Debug and release on Android 4.2.2 ARMv7 each ran five generations.
+Two valid generations returned primary-only, then distinct 110/111
+entries with the original primary, identical dual bytes after a stale
+withdrawal, then the exact original response body after withdrawal.
+Duplicate identity, invalid geometry and allocation failure each retained
+primary-only bytes. All requests used loopback. DEX sizes were 7816056
+and 7334928 bytes respectively with a 39268-byte JNI library in both.
+The six Campaign 80 D8 warnings remain outside the demonstrated failure
+paths. No new API 17 rendering defect was established.
+
+This selects PlayPort's own lab descriptors. It does not serialize the
+native descriptor, change SETUP features, cancel in-flight responses,
+renegotiate a stream or establish receiver authority. No imported code or
+binary is distributed. The next decision requires an authorized JMCS
+contract for descriptor fields and validation (0.0.1.17), initialized
+owner callbacks and lifetime (0.0.1.18), then a receiver-generated
+stock/dual/restored comparison preserving Type110 (0.0.1.19).
+Keep 0.0.1.16 accepted. C6 is separate. Do not repeat the lifecycle
+experiment to answer these contract questions.
+
 ## Campaign 80 — primary continuity
 
 Can the current receiver continue after losing its secondary display?
