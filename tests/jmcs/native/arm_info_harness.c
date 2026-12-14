@@ -3,6 +3,7 @@
 #include "../../../src/claritylink-jmcs/native/info_augmentation.h"
 #include "../../../src/claritylink-jmcs/native/receiver_display_state.h"
 
+#ifndef CL_RECEIVER_JNI
 /* Test-only ARM EABI support for compiler-lowered aggregate clears. The
  * freestanding Unicorn image intentionally links no Android runtime. */
 __attribute__((optnone, noinline))
@@ -24,6 +25,7 @@ void *__aeabi_memcpy8(void *destination, const void *source, size_t length) {
     return destination;
 }
 
+#endif
 enum { OBJ_ARRAY = 1, OBJ_DICTIONARY = 2, OBJ_STRING = 3, OBJ_NUMBER = 4 };
 typedef struct TestObject TestObject;
 struct TestObject {
@@ -826,3 +828,106 @@ int32_t cl_native_info_test_entry(void) {
     if (status) return status;
     return 0;
 }
+
+#ifdef CL_RECEIVER_JNI
+#include <jni.h>
+#include <stdio.h>
+#include <string.h>
+#include <unistd.h>
+
+/* Single Dalvik lab owner. Reuse the ARM fixture pool and callback table.
+ * Borrowed primary storage must outlive every JNI call in a generation. */
+static CLReceiverDisplayState receiver;
+static CLDisplayProfile profile = {
+    candidate_uuid, (void *)1, (void *)1, (void *)1,
+    CL_INFO_AUGMENT_POLICY_LAB_OWNER_DESCRIPTOR, CL_INFO_CAPABILITY_ALT_SCREEN_ACCEPTED
+};
+static TestObject pixel_width, pixel_height, width_name, height_name;
+
+#define LAB(name) Java_org_claritylink_lab_ReceiverLifecycleKt_##name
+JNIEXPORT jint JNICALL LAB(beginDisplay)(JNIEnv *env, jclass cls, jlong gen,
+        jint width, jint height, jboolean duplicate) {
+    if (receiver.receiver_initialized || live_objects || ownership_errors ||
+        gen <= 0 || width <= 0 || height <= 0) return -1;
+    pool_used = allocation_number = 0;
+    uuid_key = (TestObject){OBJ_STRING, 1, 1, 0, "uuid"};
+    primary_identifier = (TestObject){OBJ_STRING, 1, 1, 0,
+        "12345678-1234-4234-8234-123456789abc"};
+    if (duplicate) strcpy(primary_identifier.string, candidate_uuid);
+    width_name = (TestObject){OBJ_STRING, 1, 1, 0, "widthPixels"};
+    height_name = (TestObject){OBJ_STRING, 1, 1, 0, "heightPixels"};
+    pixel_width = (TestObject){OBJ_NUMBER, 1, 1, width};
+    pixel_height = (TestObject){OBJ_NUMBER, 1, 1, height};
+    primary = (TestObject){OBJ_DICTIONARY, 1, 1};
+    primary.count = 3;
+    primary.keys[0] = &uuid_key;
+    primary.keys[1] = &width_name;
+    primary.keys[2] = &height_name;
+    primary.values[0] = &primary_identifier;
+    primary.values[1] = &pixel_width;
+    primary.values[2] = &pixel_height;
+    displays = (TestObject){OBJ_ARRAY, 1, 1};
+    displays.count = 1;
+    displays.values[0] = &primary;
+    if (cl_receiver_display_state_init(&receiver)) return -2;
+    return cl_receiver_display_begin_session(&receiver, &api, gen, &displays, &primary, &profile);
+}
+
+JNIEXPORT jint JNICALL LAB(addDisplay)(JNIEnv *env, jclass cls, jlong gen,
+        jint w, jint h, jint mmw, jint mmh, jint fps, jboolean fail) {
+    CLReceiverDisplayGeometry geometry = {mmw, mmh, w, h, 0, 0, w, h};
+    CLInfoSessionView view = {gen, &displays, &profile};
+    int result = cl_receiver_display_set_geometry(&receiver, gen, &geometry);
+    if (result) return result;
+    if (cl_receiver_display_set_lab_max_fps(&receiver, gen, fps) ||
+        cl_receiver_display_set_capabilities(&receiver, gen,
+            CL_RECEIVER_CAP_ALT_SCREEN, CL_RECEIVER_CAP_ALT_SCREEN)) return -1;
+    fail_allocation_number = fail ? allocation_number + 1 : 0;
+    result = cl_receiver_display_register_secondary(&receiver, &api, &view, gen, NULL, NULL);
+    if (fail && allocation_number < fail_allocation_number) result = -2;
+    fail_allocation_number = 0;
+    return result;
+}
+
+JNIEXPORT jboolean JNICALL LAB(checkDisplay)(JNIEnv *env, jclass cls, jlong gen,
+        jint width, jint height, jint w, jint h) {
+    return receiver.generation == (uint64_t)gen && receiver.receiver_initialized &&
+        receiver.primary_displays == &displays && displays.count == 1 &&
+        displays.values[0] == &primary && receiver.primary_descriptor == &primary &&
+        primary.alive && primary.count == 3 && primary.values[0] == &primary_identifier &&
+        primary.values[1]->number == width && primary.values[2]->number == height &&
+        !ownership_errors && (w ? receiver.secondary_descriptor && live_objects > 0 &&
+            receiver.secondary_geometry.logical_width_px == w &&
+            receiver.secondary_geometry.logical_height_px == h :
+            !receiver.secondary_descriptor && !live_objects);
+}
+
+JNIEXPORT jint JNICALL LAB(withdrawDisplay)(JNIEnv *env, jclass cls, jlong gen) {
+    return cl_receiver_display_withdraw_secondary(&receiver, &api, gen);
+}
+
+JNIEXPORT jboolean JNICALL LAB(endDisplay)(JNIEnv *env, jclass cls, jlong gen) {
+    return !cl_receiver_display_end_session(&receiver, &api, gen) &&
+        !receiver.primary_descriptor && !receiver.secondary_descriptor &&
+        !receiver.receiver_initialized && !live_objects && !ownership_errors;
+}
+
+/* Report categories only. Never emit paths or read descriptor contents. */
+JNIEXPORT jint JNICALL LAB(fdClass)(JNIEnv *env, jclass cls, jint fd) {
+    char path[48], target[256];
+    snprintf(path, sizeof(path), "/proc/self/fd/%d", fd);
+    ssize_t n = readlink(path, target, sizeof(target) - 1);
+    if (n < 0) return -1;
+    target[n] = 0;
+    if (!strcmp(target, "/dev/urandom")) return 1;
+    if (!strcmp(target, "/dev/random")) return 2;
+    if (!strncmp(target, "socket:", 7)) return 3;
+    if (!strncmp(target, "pipe:", 5)) return 4;
+    if (!strncmp(target, "/dev/", 5)) return 5;
+    if (!strncmp(target, "/system/", 8)) return 6;
+    if (!strncmp(target, "/data/", 6)) return 7;
+    if (!strncmp(target, "anon_inode:", 11)) return 8;
+    if (!strncmp(target, "/proc/", 6)) return 9;
+    return 0;
+}
+#endif

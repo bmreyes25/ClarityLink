@@ -30,6 +30,16 @@ def test_api17_protocol(tmp_path, mode):
     for key, expected in (("ro.kernel.qemu", "1"), ("ro.build.version.sdk", "17"),
                           ("ro.product.cpu.abi", "armeabi-v7a"), ("sys.boot_completed", "1")):
         assert adb("shell", "getprop", key) == expected
+    lab = Path(__file__).resolve().parent
+    native = lab.parents[2] / "src/claritylink-jmcs/native"
+    prebuilt = sdk / "ndk/23.2.8568313/toolchains/llvm/prebuilt"
+    clang, = prebuilt.glob("*/bin/armv7a-linux-androideabi17-clang")
+    library = tmp_path / "libdisplay.so"
+    subprocess.run([clang, "-mfloat-abi=softfp", "-mfpu=vfpv3-d16", "-Os",
+                    "-shared", "-fPIC", "-Werror", "-DCL_RECEIVER_JNI",
+                    lab / "arm_info_harness.c", native / "receiver_display_state.c",
+                    native / "info_augmentation.c", "-o", library], check=True, timeout=60)
+    print(mode, "JNI bytes", library.stat().st_size)
     source = tmp_path / "protocol"
     copy_protocol(Path(root) / "protocol/src/main/java/com/shilapi/xcertplay", source)
     android = sdk / "platforms/android-17/android.jar"
@@ -45,14 +55,16 @@ def test_api17_protocol(tmp_path, mode):
     dex = tmp_path / "classes.dex"
     assert list(tmp_path.glob("*.dex")) == [dex]
     print(mode, "DEX bytes", dex.stat().st_size)
-    remote = "/data/local/tmp/cl77-" + uuid.uuid4().hex + ".dex"
+    remote = "/data/local/tmp/cl79-" + uuid.uuid4().hex + ".dex"
+    so = remote + ".so"
     try:
+        adb("push", library, so)
         adb("push", dex, remote)
         result = adb("shell", "dalvikvm", "-cp", remote, "org.claritylink.lab.Api17LifecycleKt")
         print(result)
         assert "CL77_PASS cycles=12 workers=0" in result
-        trace = adb("shell", "dalvikvm", "-cp", remote, "org.claritylink.lab.ReceiverLifecycleKt")
+        trace = adb("shell", "dalvikvm", "-cp", remote, "org.claritylink.lab.ReceiverLifecycleKt", so)
         print(trace)
-        assert "CL78_PASS cycles=50 recovered=5" in trace
+        assert "CL79_PASS cycles=50 recovered=8" in trace
     finally:
-        assert not adb("shell", "rm", remote)
+        assert not adb("shell", "rm", "-f", remote, so)

@@ -2,6 +2,15 @@
 
 This is the authoritative current project status. The [master roadmap](../roadmap/claritylink-master-plan.md) holds project milestones; [next action](next-action.md) holds the receiver work order.
 
+## [Campaign 79](next-action.md)
+
+Architecture C now owns native lab display state through Kotlin receiver
+shutdown. API 17 ARMv7 debug and release each passed 50 dual cycles and
+eight recovery cases. C6 still needs an authorized provider. Architecture A
+remains preferred. Authoritative descriptor semantics, legitimate owner
+integration and receiver-generated output remain open for 0.0.1.17–19.
+Accepted **0.0.1.16**, `safeForHonda() == false`.
+
 ## [Campaign 78](next-action.md)
 
 Architecture C coordinated control, timing and screen startup on the

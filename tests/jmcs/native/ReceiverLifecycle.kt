@@ -7,6 +7,17 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
+private external fun beginDisplay(gen: Long, width: Int, height: Int, duplicate: Boolean): Int
+private external fun addDisplay(gen: Long, w: Int, h: Int, mmw: Int, mmh: Int,
+                                fps: Int, fail: Boolean): Int
+private external fun checkDisplay(gen: Long, width: Int, height: Int, w: Int, h: Int): Boolean
+private external fun withdrawDisplay(gen: Long): Int
+private external fun endDisplay(gen: Long): Boolean
+private external fun fdClass(fd: Int): Int
+
+private fun categories() = File("/proc/self/fd").list()!!.map { fdClass(it.toInt()) }
+    .filter { it >= 0 }.groupingBy { it }.eachCount()
+
 private val local = InetAddress.getByName("127.0.0.1")
 private fun now() = System.nanoTime() / 1000000L
 private fun fds() = checkNotNull(File("/proc/self/fd").list()).size
@@ -19,11 +30,11 @@ private fun sample(label: String) {
     val stat = File("/proc/self/stat").readText().substringAfterLast(") ").split(" ")
     val rss = File("/proc/self/status").readLines().first { it.startsWith("VmRSS:") }
         .substringAfter(':').trim().substringBefore(' ')
-    println("CL78 $label ms=${now()} ticks=${stat[11].toLong()+stat[12].toLong()} " +
+    println("CL79 $label ms=${now()} ticks=${stat[11].toLong()+stat[12].toLong()} " +
         "heap=${vm.totalMemory()-vm.freeMemory()} rssKiB=$rss threads=${stat[17]} fd=${fds()}")
 }
 
-private enum class Fault { NONE, INVALID, BUSY, CANCEL, WORKER, RELEASE }
+private enum class Fault { NONE, INVALID, BUSY, CANCEL, WORKER, RELEASE, DUPLICATE, GEOMETRY, ALLOCATION }
 private class Stop(val fault: Fault) : Exception(fault.name)
 
 // Single caller owns startup and shutdown. Only notification counters cross threads.
@@ -46,9 +57,41 @@ private class Owner(val identity: AirPlayIdentity, val fault: Fault) : AirPlaySe
 
     fun start(seq: Int) {
         check(!stopped && cleanup.isEmpty())
+        val gen = (1L shl 32) + seq
+        val secondary = if (seq == 1) null else AirPlayDisplayConfig(
+            if (fault == Fault.GEOMETRY) 0 else 640, 400, 100, 60, 30)
         val config = AirPlayConfig("lab", "test", "test", "test",
-            AirPlayDisplayConfig(if (fault == Fault.INVALID) 0 else 800, 480))
+            AirPlayDisplayConfig(if (fault == Fault.INVALID) 0 else 800, 480), secondary)
         require(config.main.widthPixels > 0)
+        val main = config.main
+        check(beginDisplay(gen, main.widthPixels, main.heightPixels, fault == Fault.DUPLICATE) == 0)
+        cleanup.add { check(endDisplay(gen)) }
+        fun verify(display: AirPlayDisplayConfig?) {
+            check(checkDisplay(gen, main.widthPixels, main.heightPixels,
+                display?.widthPixels ?: 0, display?.heightPixels ?: 0))
+        }
+        verify(null)
+        config.cluster?.let {
+            val result = addDisplay(gen, it.widthPixels, it.heightPixels,
+                it.widthPhysicalMm!!, it.heightPhysicalMm!!, it.fps, fault == Fault.ALLOCATION)
+            val expected = when (fault) {
+                Fault.DUPLICATE -> 6
+                Fault.GEOMETRY -> 5
+                Fault.ALLOCATION -> 1
+                else -> 0
+            }
+            check(result == expected) { "display=$result expected=$expected" }
+            if (result != 0) {
+                verify(null)
+                throw Stop(fault)
+            }
+            cleanup.add {
+                check(withdrawDisplay(gen) == 0)
+                verify(null)
+            }
+            check(withdrawDisplay(gen - 1) == 2)
+            verify(it)
+        }
         val media = CarPlayMediaEngine(object : MediaSink {})
         val timing = NtpClock()
         cleanup.add { timing.close() }
@@ -87,6 +130,7 @@ private class Owner(val identity: AirPlayIdentity, val fault: Fault) : AirPlaySe
             if (line.equals("CSeq: $seq", true)) matched = true
         }
         check(matched && running().size == 3 && ends.get() == 0)
+        verify(config.cluster)
         if (fault == Fault.RELEASE) cleanup.add { throw Stop(fault) }
     }
 
@@ -112,10 +156,13 @@ private class Owner(val identity: AirPlayIdentity, val fault: Fault) : AirPlaySe
     }
 }
 
-fun main() {
+fun main(args: Array<String>) {
+    System.load(args.single())
+    println("CL79 before=" + categories())
     sample("baseline")
     val identity = AirPlayIdentity.generate()
     sample("identity")
+    println("CL79 identity=" + categories())
     var seq = 0
     var baseline = 0
     var startup = 0L
@@ -161,8 +208,8 @@ fun main() {
     for (fault in Fault.values().drop(1)) {
         cycle(fault, -1)
         cycle(Fault.NONE, -1)
-        println("CL78 recovered=$fault")
+        println("CL79 recovered=$fault")
     }
     for (i in 1..50) cycle(Fault.NONE, i)
-    println("CL78_PASS cycles=50 recovered=5 startupMs=$startup shutdownMs=$shutdown fd=$baseline")
+    println("CL79_PASS cycles=50 recovered=8 categories=${categories()} startupMs=$startup shutdownMs=$shutdown fd=$baseline")
 }

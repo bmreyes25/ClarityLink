@@ -2,6 +2,55 @@
 
 This is the one authoritative active roadmap. The project goal remains the original Honda JMCS architecture with factory Type110 preserved. No vehicle work is authorized, and `safeForHonda() == false`.
 
+## Campaign 79 — integrated display ownership
+
+Can the development receiver own two displays through restart and rollback?
+Repeat the Campaign 77 command with NDK 23.2.8568313 in the same SDK.
+The [owner](../../tests/jmcs/native/ReceiverLifecycle.kt) now passes one
+immutable main/cluster configuration to PlayPort and the test-only JNI
+bindings in the [ARM harness](../../tests/jmcs/native/arm_info_harness.c).
+One caller owns the fixture pool. The native state borrows the primary
+(800 × 480) and owns the optional lab descriptor (640 × 400, 30 fps).
+The lab profile and identities are fixtures. Only OPTIONS runs on loopback.
+
+The first startup is primary-only. Subsequent starts use a new 64-bit
+generation. Existing receiver_display_state and info_augmentation checks
+reject a duplicate UUID, invalid width and injected allocation failure.
+The primary survives each rejection. Stale withdrawal cannot affect the
+new owner. Reverse cleanup closes the session before native withdrawal,
+checks the primary again and ends with zero live fixture objects. This
+does not change a live session's immutable configuration.
+
+The default build stopped with an illegal instruction. LLVM showed NEON
+instructions absent from guest capabilities. Softfp with VFPv3-D16 and
+size optimization passed after excluding the freestanding EABI shims
+that conflicted with Android linkage. D8 still warns about newer Java
+APIs including NIO and PKIX. Only exercised paths are qualified.
+
+| Android 4.2.2 ARMv7 measurement | Debug | Release |
+|---|---:|---:|
+| DEX bytes / JNI bytes | 7810528 / 39268 | 7330684 / 39268 |
+| Baseline to primary ready including identity (ms) | 6879 | 3375 |
+| Identity phase (ms) | 4233 | 1950 |
+| 50 dual starts / stops total (ms) | 2438 / 881 | 2451 / 1053 |
+| CPU ticks from baseline to cycle 50 / during five seconds idle | 700 / 6 | 582 / 3 |
+| RSS KiB baseline / ready / cycle 50 | 7640 / 12708 / 13248 | 7644 / 12628 / 13148 |
+| VM heap bytes ready / cycle 50 | 1659360 / 953280 | 1659064 / 1227824 |
+
+Both modes recovered from the five Campaign 78 faults and all three new
+faults. Threads went 7 → 10 → 7. Descriptor counts went 16 → 18 during
+identity setup, reached 23 ready and returned to 18 after every cycle.
+Category counts excluding the transient directory handle gained one
+urandom device and one system file through identity setup, unchanged at
+cycle 50. This supports persistent runtime use without progressive growth
+over the sample. Exact owners and longer-term memory behavior are unknown.
+
+Next, exercise primary-only fallback after secondary registration failure
+within the same owner, then verify the next generation can use both displays.
+Keep the authorized interface requirements below separate. No authenticated
+session, media admission, authoritative descriptor or advertisement was
+demonstrated. No upstream code or binaries distributed.
+
 ## Campaign 78 — coordinated initialization
 
 Can the development receiver answer control traffic and release resources
