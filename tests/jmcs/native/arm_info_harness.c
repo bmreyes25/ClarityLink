@@ -641,6 +641,19 @@ static int32_t run_lab_owner_descriptor(void) {
         if (cl_info_encode_lab_response(&api, &owner, &context, replacement_generation,
                 &input, &data) != CL_INFO_AUGMENT_CAPABILITY_NOT_ACCEPTED || data)
             return 232;
+        input.supported = 0;
+        input.accepted = CL_RECEIVER_CAP_ALT_SCREEN;
+        if (cl_info_encode_lab_response(&api, &owner, &context, replacement_generation,
+                &input, &data) != CL_INFO_AUGMENT_CAPABILITY_NOT_ACCEPTED || data)
+            return 236;
+        scoped = (CLReceiverDisplayState){0};
+        input.supported = CL_RECEIVER_CAP_ALT_SCREEN;
+        context.profile.uuid = primary_uuid.string;
+        if (cl_info_encode_lab_response(&api, &owner, &context, replacement_generation,
+                &input, &data) != CL_INFO_AUGMENT_DUPLICATE_AUXILIARY || data)
+            return 237;
+        scoped = (CLReceiverDisplayState){0};
+        context.profile.uuid = candidate_uuid;
         input.accepted = CL_RECEIVER_CAP_ALT_SCREEN;
         status = cl_info_encode_lab_response(&api, &owner, &context, replacement_generation,
                                              &input, &data);

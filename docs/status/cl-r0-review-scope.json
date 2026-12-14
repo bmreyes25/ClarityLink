@@ -84,7 +84,7 @@
       },
       {
         "path": "docs/status/current.md",
-        "sha256": "23358778167e41ccf910b8d0216fa315a5e3926af6c79e4bff6057b0554a0a69"
+        "sha256": "7abd2d9d37506c0ed492cbad5ffde886f34912abbca243293c017b52e16cacfe"
       },
       {
         "path": "docs/status/milestones.json",
@@ -132,7 +132,7 @@
       },
       {
         "path": "tools/build_cl_imp_03_apks.sh",
-        "sha256": "5f03388c6a2b8ab0ea6c08fa254edd715e5db884b65daf3e5b8d1bc7c6bfaf5b"
+        "sha256": "7816c415804a9fca6307ddf60bdf5892274bb8e6b640e9aa64f37abf6127b496"
       },
       {
         "path": "tools/check_repo_health.py",

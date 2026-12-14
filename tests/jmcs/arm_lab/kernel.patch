@@ -1,0 +1,15 @@
+--- drivers/android/Makefile
++++ drivers/android/Makefile
+@@ -7,0 +8,2 @@
++
++ccflags-y += -DBINDER_IPC_32BIT
+--- scripts/mod/file2alias.c
++++ scripts/mod/file2alias.c
+@@ -19,0 +20 @@
++#define uuid_t kmod_uuid_t
+--- usr/gen_init_cpio.c
++++ usr/gen_init_cpio.c
+@@ -458,0 +459 @@
++#ifndef __APPLE__
+@@ -468,0 +470 @@
++#endif

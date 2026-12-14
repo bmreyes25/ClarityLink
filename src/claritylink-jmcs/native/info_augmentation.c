@@ -61,6 +61,22 @@ static int api_supports_owner_copy(const CLCFAPI *api) {
            api->array_callbacks_are_verified_retaining && api->release;
 }
 
+static CLInfoAugmentResult map_display_result(CLReceiverDisplayResult state_result) {
+    switch (state_result) {
+        case CL_RECEIVER_DISPLAY_OK:
+            return CL_INFO_AUGMENT_OK;
+        case CL_RECEIVER_DISPLAY_STALE_GENERATION:
+            return CL_INFO_AUGMENT_STALE_SESSION;
+        case CL_RECEIVER_DISPLAY_NOT_ACCEPTED:
+        case CL_RECEIVER_DISPLAY_UNSUPPORTED:
+            return CL_INFO_AUGMENT_CAPABILITY_NOT_ACCEPTED;
+        case CL_RECEIVER_DISPLAY_DUPLICATE:
+            return CL_INFO_AUGMENT_DUPLICATE_AUXILIARY;
+        default:
+            return CL_INFO_AUGMENT_INVALID_ARGUMENT;
+    }
+}
+
 static void release_if(const CLCFAPI *api, CLCFTypeRef value) {
     if (value) api->release(value);
 }
@@ -341,15 +357,7 @@ static CLInfoAugmentResult copy_owner_displays(
             state, api, owner, generation, create_owner_descriptor,
             validate_owner_descriptor);
         if (state_result != CL_RECEIVER_DISPLAY_OK)
-            return state_result == CL_RECEIVER_DISPLAY_STALE_GENERATION
-                ? CL_INFO_AUGMENT_STALE_SESSION
-                : state_result == CL_RECEIVER_DISPLAY_NOT_ACCEPTED
-                    ? CL_INFO_AUGMENT_CAPABILITY_NOT_ACCEPTED
-                    : state_result == CL_RECEIVER_DISPLAY_UNSUPPORTED
-                        ? CL_INFO_AUGMENT_CAPABILITY_NOT_ACCEPTED
-                        : state_result == CL_RECEIVER_DISPLAY_DUPLICATE
-                            ? CL_INFO_AUGMENT_DUPLICATE_AUXILIARY
-                            : CL_INFO_AUGMENT_INVALID_ARGUMENT;
+            return map_display_result(state_result);
         newly_registered = 1;
     }
     if (!owner_copy_state_is_current(state, owner, generation, request_displays, profile))
@@ -359,15 +367,7 @@ static CLInfoAugmentResult copy_owner_displays(
         if (lab_factory) {
             state_result = cl_receiver_display_register_secondary(
                 state, api, owner, generation, 0, 0);
-            result = state_result == CL_RECEIVER_DISPLAY_OK
-                ? CL_INFO_AUGMENT_OK
-                : state_result == CL_RECEIVER_DISPLAY_STALE_GENERATION
-                    ? CL_INFO_AUGMENT_STALE_SESSION
-                    : state_result == CL_RECEIVER_DISPLAY_NOT_ACCEPTED
-                        ? CL_INFO_AUGMENT_CAPABILITY_NOT_ACCEPTED
-                        : state_result == CL_RECEIVER_DISPLAY_DUPLICATE
-                            ? CL_INFO_AUGMENT_DUPLICATE_AUXILIARY
-                            : CL_INFO_AUGMENT_INVALID_ARGUMENT;
+            result = map_display_result(state_result);
         } else {
             result = validate_owner_descriptor(owner, generation, request_displays,
                                                descriptor);
@@ -428,15 +428,7 @@ static CLInfoAugmentResult copy_owner_displays(
     if (lab_factory) {
         state_result = cl_receiver_display_register_secondary(
             state, api, owner, generation, 0, 0);
-        result = state_result == CL_RECEIVER_DISPLAY_OK
-            ? CL_INFO_AUGMENT_OK
-            : state_result == CL_RECEIVER_DISPLAY_STALE_GENERATION
-                ? CL_INFO_AUGMENT_STALE_SESSION
-                : state_result == CL_RECEIVER_DISPLAY_NOT_ACCEPTED
-                    ? CL_INFO_AUGMENT_CAPABILITY_NOT_ACCEPTED
-                    : state_result == CL_RECEIVER_DISPLAY_DUPLICATE
-                        ? CL_INFO_AUGMENT_DUPLICATE_AUXILIARY
-                        : CL_INFO_AUGMENT_INVALID_ARGUMENT;
+        result = map_display_result(state_result);
     } else {
         result = validate_owner_descriptor(owner, generation, request_displays,
                                            descriptor);
@@ -613,6 +605,7 @@ CLInfoAugmentResult cl_info_encode_lab_response(
     CLCFTypeRef displays, data = 0;
     void *copy = 0;
     CLInfoAugmentResult result = CL_INFO_AUGMENT_INVALID_ARGUMENT;
+    CLReceiverDisplayResult state_result;
 
     if (!out_data) return CL_INFO_AUGMENT_INVALID_ARGUMENT;
     *out_data = 0;
@@ -637,15 +630,30 @@ CLInfoAugmentResult cl_info_encode_lab_response(
         cl_receiver_display_begin_session(state, api, generation, displays,
             input->primary_descriptor, owner->profile) != CL_RECEIVER_DISPLAY_OK)
         return CL_INFO_AUGMENT_INVALID_ARGUMENT;
-    if (cl_receiver_display_set_capabilities(state, generation,
-            input->supported, input->accepted) != CL_RECEIVER_DISPLAY_OK ||
-        cl_receiver_display_set_geometry(state, generation,
-            &input->geometry) != CL_RECEIVER_DISPLAY_OK ||
-        cl_receiver_display_set_lab_max_fps(state, generation,
-            input->fps) != CL_RECEIVER_DISPLAY_OK ||
-        cl_receiver_display_register_secondary(state, api, owner, generation,
-            0, 0) != CL_RECEIVER_DISPLAY_OK)
+    state_result = cl_receiver_display_set_capabilities(
+        state, generation, input->supported, input->accepted);
+    if (state_result != CL_RECEIVER_DISPLAY_OK) {
+        result = map_display_result(state_result);
         goto done;
+    }
+    state_result = cl_receiver_display_set_geometry(
+        state, generation, &input->geometry);
+    if (state_result != CL_RECEIVER_DISPLAY_OK) {
+        result = map_display_result(state_result);
+        goto done;
+    }
+    state_result = cl_receiver_display_set_lab_max_fps(
+        state, generation, input->fps);
+    if (state_result != CL_RECEIVER_DISPLAY_OK) {
+        result = map_display_result(state_result);
+        goto done;
+    }
+    state_result = cl_receiver_display_register_secondary(
+        state, api, owner, generation, 0, 0);
+    if (state_result != CL_RECEIVER_DISPLAY_OK) {
+        result = map_display_result(state_result);
+        goto done;
+    }
 
     result = cl_info_copy_lab_server_info(api, owner, context, generation,
         input->stock, input->copy_mutable, &copy);

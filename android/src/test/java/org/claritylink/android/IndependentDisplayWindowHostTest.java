@@ -64,7 +64,7 @@ public final class IndependentDisplayWindowHostTest extends InstrumentationTestC
         assertEquals("no media Surface is published while admission is blocked", 0, surfaceCallbacks[0]);
     }
 
-    public void testWindowParamsUseDisplayBoundsAndNonFocusableOverlay() {
+    public void testWindowParamsUseDisplayBoundsAndNonFocusableAlertBelowWarningOverlay() {
         DisplayPolicy.Layout layout = new DisplayPolicy.Layout(1024, 600, 12, 18, 640, 360, 90, false);
         WindowManager.LayoutParams params = IndependentDisplayWindowHost.layoutParams(layout);
         assertEquals(640, params.width);
@@ -72,7 +72,10 @@ public final class IndependentDisplayWindowHostTest extends InstrumentationTestC
         assertEquals(12, params.x);
         assertEquals(18, params.y);
         assertEquals(android.view.Gravity.TOP | android.view.Gravity.LEFT, params.gravity);
-        assertEquals(WindowManager.LayoutParams.TYPE_SYSTEM_OVERLAY, params.type);
+        assertEquals(WindowManager.LayoutParams.TYPE_SYSTEM_ALERT, params.type);
+        assertTrue(IndependentDisplayWindowHost.isAllowedLabWindowType(params.type));
+        assertFalse(IndependentDisplayWindowHost.isAllowedLabWindowType(
+                WindowManager.LayoutParams.TYPE_SYSTEM_OVERLAY));
         assertTrue((params.flags & WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE) != 0);
         assertTrue((params.flags & WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED) != 0);
     }

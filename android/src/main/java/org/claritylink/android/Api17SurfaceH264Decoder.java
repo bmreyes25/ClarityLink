@@ -2,6 +2,7 @@ package org.claritylink.android;
 
 import android.media.MediaCodec;
 import android.media.MediaFormat;
+import android.util.Log;
 import android.view.Surface;
 import java.io.ByteArrayOutputStream;
 import java.util.Arrays;
@@ -15,7 +16,8 @@ public final class Api17SurfaceH264Decoder {
     public static final int MAX_ACCESS_UNIT_BYTES = 2 * 1024 * 1024;
     private static final long CODEC_POLL_US = 10000L;
 
-    private MediaCodec codec;
+    private final CodecFactory codecFactory;
+    private CodecBackend codec;
     private ByteBuffer[] inputBuffers;
     private Surface surface;
     private long generation;
@@ -30,9 +32,18 @@ public final class Api17SurfaceH264Decoder {
     private boolean configurationPending;
     private long inputAccessUnits;
     private long outputFrames;
+    private final OutputMeta outputMeta = new OutputMeta();
+    private final FormatMeta formatMeta = new FormatMeta();
 
     public Api17SurfaceH264Decoder(int width, int height, Surface surface, long generation,
                                    byte[] codecConfig) {
+        this(width, height, surface, generation, codecConfig, DEFAULT_CODEC_FACTORY);
+    }
+
+    Api17SurfaceH264Decoder(int width, int height, Surface surface, long generation,
+                            byte[] codecConfig, CodecFactory codecFactory) {
+        if (codecFactory == null) throw new DecodeException("invalid_decoder_configuration");
+        this.codecFactory = codecFactory;
         configure(width, height, surface, generation, codecConfig);
     }
 
@@ -57,9 +68,12 @@ public final class Api17SurfaceH264Decoder {
         if (timeoutMs < 1 || timeoutMs > 5000) throw new DecodeException("invalid_decode_timeout");
 
         long deadline = System.nanoTime() + timeoutMs * 1000000L;
+        int rendered = 0;
         try {
             if (configurationPending) {
-                int configIndex = awaitInput(deadline);
+                int[] drained = new int[] { rendered };
+                int configIndex = awaitInput(deadline, drained);
+                rendered = drained[0];
                 ByteBuffer config = inputBuffers[configIndex];
                 config.clear();
                 if (codecConfig.length > config.capacity()) {
@@ -68,10 +82,12 @@ public final class Api17SurfaceH264Decoder {
                 }
                 config.put(codecConfig);
                 codec.queueInputBuffer(configIndex, 0, codecConfig.length, 0,
-                        MediaCodec.BUFFER_FLAG_CODEC_CONFIG);
+                        CodecBackend.FLAG_CONFIG);
                 configurationPending = false;
             }
-            int inputIndex = awaitInput(deadline);
+            int[] drained = new int[] { rendered };
+            int inputIndex = awaitInput(deadline, drained);
+            rendered = drained[0];
             ByteBuffer input = inputBuffers[inputIndex];
             input.clear();
             if (accessUnit.length > input.capacity()) {
@@ -79,37 +95,27 @@ public final class Api17SurfaceH264Decoder {
                 throw new DecodeException("access_unit_exceeds_codec_input_buffer");
             }
             input.put(accessUnit);
-            int flags = containsNalType(accessUnit, 5) ? MediaCodec.BUFFER_FLAG_SYNC_FRAME : 0;
+            int flags = containsNalType(accessUnit, 5) ? CodecBackend.FLAG_SYNC : 0;
             codec.queueInputBuffer(inputIndex, 0, accessUnit.length, presentationTimeUs, flags);
             lastQueuedPresentationTimeUs = presentationTimeUs;
             inputAccessUnits++;
-            MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
-            int rendered = 0;
-            while (System.nanoTime() < deadline) {
-                int outputIndex = codec.dequeueOutputBuffer(info, CODEC_POLL_US);
+            while (true) {
+                long remainingNs = deadline - System.nanoTime();
+                if (remainingNs <= 0L) break;
+                long pollUs = Math.min(CODEC_POLL_US, Math.max(1L, remainingNs / 1000L));
+                int outputIndex = codec.dequeueOutputBuffer(outputMeta, pollUs);
                 if (outputIndex >= 0) {
-                    boolean render = info.size > 0;
-                    if (render && (info.presentationTimeUs > presentationTimeUs ||
-                            info.presentationTimeUs <= lastOutputPresentationTimeUs)) {
-                        try { codec.releaseOutputBuffer(outputIndex, false); }
-                        catch (RuntimeException ignored) { }
-                        throw new DecodeException("decoder_timestamp_mismatch");
+                    if (consumeOutputBuffer(outputIndex)) {
+                        return rendered + 1;
                     }
-                    codec.releaseOutputBuffer(outputIndex, render);
-                    if (render) {
-                        lastOutputPresentationTimeUs = info.presentationTimeUs;
-                        outputFrames++;
-                        rendered++;
-                        if (rendered > 0) return rendered;
-                    }
-                } else if (outputIndex == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
-                    validateOutputFormat(codec.getOutputFormat());
-                } else if (outputIndex == MediaCodec.INFO_OUTPUT_BUFFERS_CHANGED ||
-                           outputIndex == MediaCodec.INFO_TRY_AGAIN_LATER) {
+                } else if (outputIndex == CodecBackend.INFO_FORMAT_CHANGED) {
+                    validateOutputFormat();
+                } else if (outputIndex == CodecBackend.INFO_BUFFERS_CHANGED ||
+                           outputIndex == CodecBackend.INFO_TRY_AGAIN) {
                     // API17 exposes codec buffers as arrays; no array replacement is needed here.
                 }
             }
-            return 0;
+            return rendered;
         } catch (DecodeException error) {
             throw error;
         } catch (RuntimeException error) {
@@ -173,22 +179,26 @@ public final class Api17SurfaceH264Decoder {
             throw new DecodeException("invalid_end_of_stream");
         long deadline = System.nanoTime() + timeoutMs * 1000000L;
         try {
-            int inputIndex = awaitInput(deadline);
+            int[] drained = new int[] { 0 };
+            int inputIndex = awaitInput(deadline, drained);
             codec.queueInputBuffer(inputIndex, 0, 0, presentationTimeUs,
-                    MediaCodec.BUFFER_FLAG_END_OF_STREAM);
+                    CodecBackend.FLAG_EOS);
             lastQueuedPresentationTimeUs = presentationTimeUs;
-            MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
-            int rendered = 0;
+            int rendered = drained[0];
             boolean ended = false;
-            while (!ended && System.nanoTime() < deadline) {
-                int outputIndex = codec.dequeueOutputBuffer(info, CODEC_POLL_US);
+            while (!ended) {
+                long remainingNs = deadline - System.nanoTime();
+                if (remainingNs <= 0L) break;
+                long pollUs = Math.min(CODEC_POLL_US, Math.max(1L, remainingNs / 1000L));
+                int outputIndex = codec.dequeueOutputBuffer(outputMeta, pollUs);
                 if (outputIndex >= 0) {
-                    boolean render = info.size > 0;
-                    if (render) { codec.releaseOutputBuffer(outputIndex, true); rendered++; outputFrames++; }
-                    else codec.releaseOutputBuffer(outputIndex, false);
-                    ended = (info.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0;
-                } else if (outputIndex == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
-                    validateOutputFormat(codec.getOutputFormat());
+                    boolean eosFlag = (outputMeta.flags & CodecBackend.FLAG_EOS) != 0;
+                    if (consumeOutputBufferForEos(outputIndex)) {
+                        rendered++;
+                    }
+                    ended = eosFlag;
+                } else if (outputIndex == CodecBackend.INFO_FORMAT_CHANGED) {
+                    validateOutputFormat();
                 }
             }
             if (!ended) throw new DecodeException("decoder_eos_timeout");
@@ -203,17 +213,14 @@ public final class Api17SurfaceH264Decoder {
     private void configure(int newWidth, int newHeight, Surface newSurface, long newGeneration,
                            byte[] newCodecConfig) {
         if (closed || newWidth < 2 || newHeight < 2 || newWidth > 4096 || newHeight > 4096 ||
-                (newWidth & 1) != 0 || (newHeight & 1) != 0 || newSurface == null ||
-                !newSurface.isValid() || newGeneration <= 0 || !validCodecConfig(newCodecConfig)) {
+                (newWidth & 1) != 0 || (newHeight & 1) != 0 ||
+                !codecFactory.isSurfaceValid(newSurface) || newGeneration <= 0 ||
+                !validCodecConfig(newCodecConfig)) {
             throw new DecodeException("invalid_decoder_configuration");
         }
-        MediaCodec candidate = null;
+        CodecBackend candidate = null;
         try {
-            MediaFormat format = MediaFormat.createVideoFormat("video/avc", newWidth, newHeight);
-            format.setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, MAX_ACCESS_UNIT_BYTES);
-            candidate = MediaCodec.createDecoderByType("video/avc");
-            candidate.configure(format, newSurface, null, 0);
-            candidate.start();
+            candidate = codecFactory.createSurfaceDecoder(newWidth, newHeight, newSurface);
             codec = candidate;
             inputBuffers = candidate.getInputBuffers();
             surface = newSurface;
@@ -230,7 +237,7 @@ public final class Api17SurfaceH264Decoder {
             configurationPending = true;
         } catch (RuntimeException error) {
             if (candidate != null) {
-                try { candidate.release(); } catch (RuntimeException ignored) { }
+                try { candidate.stopAndRelease(); } catch (RuntimeException ignored) { }
             }
             codec = null;
             inputBuffers = null;
@@ -240,20 +247,76 @@ public final class Api17SurfaceH264Decoder {
         }
     }
 
-    private int awaitInput(long deadline) {
-        while (System.nanoTime() < deadline) {
-            int index = codec.dequeueInputBuffer(CODEC_POLL_US);
+    private int awaitInput(long deadline, int[] drainedRendered) {
+        while (deadline - System.nanoTime() > 0L) {
+            int index = codec.dequeueInputBuffer(0L);
             if (index >= 0) return index;
+            // Drain ready outputs before blocking so OMX output pool backpressure clears.
+            drainedRendered[0] += drainAvailableOutputs(deadline);
+            long remainingNs = deadline - System.nanoTime();
+            if (remainingNs <= 0L) break;
+            long pollUs = Math.min(CODEC_POLL_US, Math.max(1L, remainingNs / 1000L));
+            index = codec.dequeueInputBuffer(pollUs);
+            if (index >= 0) return index;
+            drainedRendered[0] += drainAvailableOutputs(deadline);
         }
         throw new DecodeException("decoder_input_timeout");
     }
 
-    private void validateOutputFormat(MediaFormat format) {
-        if (!format.containsKey(MediaFormat.KEY_WIDTH) || !format.containsKey(MediaFormat.KEY_HEIGHT)) {
+    private int drainAvailableOutputs(long deadline) {
+        int rendered = 0;
+        while (deadline - System.nanoTime() > 0L) {
+            int outputIndex = codec.dequeueOutputBuffer(outputMeta, 0L);
+            if (outputIndex >= 0) {
+                if (consumeOutputBuffer(outputIndex)) rendered++;
+            } else if (outputIndex == CodecBackend.INFO_FORMAT_CHANGED) {
+                validateOutputFormat();
+            } else if (outputIndex == CodecBackend.INFO_BUFFERS_CHANGED) {
+                // No output ByteBuffer array retained in Surface mode.
+            } else {
+                return rendered;
+            }
+        }
+        return rendered;
+    }
+
+    private boolean consumeOutputBuffer(int outputIndex) {
+        boolean render = outputMeta.size > 0;
+        if (render && (outputMeta.presentationTimeUs > lastQueuedPresentationTimeUs ||
+                outputMeta.presentationTimeUs <= lastOutputPresentationTimeUs)) {
+            try { codec.releaseOutputBuffer(outputIndex, false); }
+            catch (RuntimeException ignored) { }
+            throw new DecodeException("decoder_timestamp_mismatch");
+        }
+        codec.releaseOutputBuffer(outputIndex, render);
+        if (render) {
+            lastOutputPresentationTimeUs = outputMeta.presentationTimeUs;
+            outputFrames++;
+            return true;
+        }
+        return false;
+    }
+
+    private boolean consumeOutputBufferForEos(int outputIndex) {
+        boolean render = outputMeta.size > 0;
+        codec.releaseOutputBuffer(outputIndex, render);
+        if (render) {
+            if (outputMeta.presentationTimeUs > lastOutputPresentationTimeUs) {
+                lastOutputPresentationTimeUs = outputMeta.presentationTimeUs;
+            }
+            outputFrames++;
+            return true;
+        }
+        return false;
+    }
+
+    private void validateOutputFormat() {
+        codec.readOutputFormat(formatMeta);
+        if (!formatMeta.hasWidth || !formatMeta.hasHeight) {
             throw new DecodeException("decoder_output_dimensions_missing");
         }
-        int outputWidth = format.getInteger(MediaFormat.KEY_WIDTH);
-        int outputHeight = format.getInteger(MediaFormat.KEY_HEIGHT);
+        int outputWidth = formatMeta.width;
+        int outputHeight = formatMeta.height;
         if (outputWidth < 1 || outputHeight < 1 || outputWidth > 4096 || outputHeight > 4096) {
             throw new DecodeException("invalid_decoder_output_dimensions");
         }
@@ -264,19 +327,18 @@ public final class Api17SurfaceH264Decoder {
     }
 
     private void ensureOpen() {
-        if (closed || !started || codec == null || surface == null || !surface.isValid()) {
+        if (closed || !started || codec == null || !codecFactory.isSurfaceValid(surface)) {
             throw new DecodeException("decoder_closed_or_surface_lost");
         }
     }
 
     private void releaseCodec() {
-        MediaCodec old = codec;
+        CodecBackend old = codec;
         codec = null;
         inputBuffers = null;
         started = false;
         if (old == null) return;
-        try { old.stop(); } catch (RuntimeException ignored) { }
-        try { old.release(); } catch (RuntimeException ignored) { }
+        try { old.stopAndRelease(); } catch (RuntimeException ignored) { }
     }
 
     private static boolean validAccessUnit(byte[] data) {
@@ -418,6 +480,176 @@ public final class Api17SurfaceH264Decoder {
         if (index + 3 <= data.length && data[index] == 0 && data[index + 1] == 0 &&
                 data[index + 2] == 1) return 3;
         return 0;
+    }
+
+    static final class OutputMeta {
+        int offset;
+        int size;
+        long presentationTimeUs;
+        int flags;
+    }
+
+    static final class FormatMeta {
+        boolean hasWidth;
+        boolean hasHeight;
+        int width;
+        int height;
+        boolean hasColorFormat;
+        int colorFormat;
+        boolean hasStride;
+        int stride;
+        boolean hasSliceHeight;
+        int sliceHeight;
+        int cropFieldCount;
+        int cropLeft;
+        int cropTop;
+        int cropRight;
+        int cropBottom;
+
+        void reset() {
+            hasWidth = false;
+            hasHeight = false;
+            width = 0;
+            height = 0;
+            hasColorFormat = false;
+            colorFormat = -1;
+            hasStride = false;
+            stride = 0;
+            hasSliceHeight = false;
+            sliceHeight = 0;
+            cropFieldCount = 0;
+            cropLeft = 0;
+            cropTop = 0;
+            cropRight = 0;
+            cropBottom = 0;
+        }
+    }
+
+    interface CodecBackend {
+        int INFO_TRY_AGAIN = -1;
+        int INFO_FORMAT_CHANGED = -2;
+        int INFO_BUFFERS_CHANGED = -3;
+        int FLAG_SYNC = 1;
+        int FLAG_CONFIG = 2;
+        int FLAG_EOS = 4;
+
+        ByteBuffer[] getInputBuffers();
+        ByteBuffer[] getOutputBuffers();
+        int dequeueInputBuffer(long timeoutUs);
+        void queueInputBuffer(int index, int offset, int size, long presentationTimeUs, int flags);
+        int dequeueOutputBuffer(OutputMeta meta, long timeoutUs);
+        void releaseOutputBuffer(int index, boolean render);
+        void readOutputFormat(FormatMeta meta);
+        void stopAndRelease();
+    }
+
+    interface CodecFactory {
+        boolean isSurfaceValid(Surface surface);
+        CodecBackend createSurfaceDecoder(int width, int height, Surface surface);
+        CodecBackend createBufferDecoder(int width, int height);
+        void logInfo(String tag, String message);
+        void logError(String tag, String message);
+    }
+
+    static final CodecFactory DEFAULT_CODEC_FACTORY = new CodecFactory() {
+        public boolean isSurfaceValid(Surface surface) {
+            return surface != null && surface.isValid();
+        }
+        public CodecBackend createSurfaceDecoder(int width, int height, Surface surface) {
+            return createPlatformDecoder(width, height, surface);
+        }
+        public CodecBackend createBufferDecoder(int width, int height) {
+            return createPlatformDecoder(width, height, null);
+        }
+        public void logInfo(String tag, String message) { Log.i(tag, message); }
+        public void logError(String tag, String message) { Log.e(tag, message); }
+    };
+
+    private static CodecBackend createPlatformDecoder(int width, int height, Surface surface) {
+        MediaFormat format = MediaFormat.createVideoFormat("video/avc", width, height);
+        format.setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, MAX_ACCESS_UNIT_BYTES);
+        MediaCodec mediaCodec = MediaCodec.createDecoderByType("video/avc");
+        boolean started = false;
+        try {
+            mediaCodec.configure(format, surface, null, 0);
+            mediaCodec.start();
+            started = true;
+            return new PlatformCodecBackend(mediaCodec);
+        } catch (RuntimeException failure) {
+            if (started) {
+                try { mediaCodec.stop(); } catch (RuntimeException ignored) { }
+            }
+            try { mediaCodec.release(); } catch (RuntimeException ignored) { }
+            throw failure;
+        }
+    }
+
+    private static final class PlatformCodecBackend implements CodecBackend {
+        private final MediaCodec codec;
+        private final MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
+
+        PlatformCodecBackend(MediaCodec codec) { this.codec = codec; }
+        public ByteBuffer[] getInputBuffers() { return codec.getInputBuffers(); }
+        public ByteBuffer[] getOutputBuffers() { return codec.getOutputBuffers(); }
+        public int dequeueInputBuffer(long timeoutUs) { return codec.dequeueInputBuffer(timeoutUs); }
+
+        public void queueInputBuffer(int index, int offset, int size, long presentationTimeUs, int flags) {
+            int nativeFlags = 0;
+            if ((flags & FLAG_SYNC) != 0) nativeFlags |= MediaCodec.BUFFER_FLAG_SYNC_FRAME;
+            if ((flags & FLAG_CONFIG) != 0) nativeFlags |= MediaCodec.BUFFER_FLAG_CODEC_CONFIG;
+            if ((flags & FLAG_EOS) != 0) nativeFlags |= MediaCodec.BUFFER_FLAG_END_OF_STREAM;
+            codec.queueInputBuffer(index, offset, size, presentationTimeUs, nativeFlags);
+        }
+
+        public int dequeueOutputBuffer(OutputMeta meta, long timeoutUs) {
+            int res = codec.dequeueOutputBuffer(info, timeoutUs);
+            if (res >= 0) {
+                meta.offset = info.offset;
+                meta.size = info.size;
+                meta.presentationTimeUs = info.presentationTimeUs;
+                int normalizedFlags = 0;
+                if ((info.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) {
+                    normalizedFlags |= FLAG_EOS;
+                }
+                meta.flags = normalizedFlags;
+                return res;
+            }
+            if (res == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) return INFO_FORMAT_CHANGED;
+            if (res == MediaCodec.INFO_OUTPUT_BUFFERS_CHANGED) return INFO_BUFFERS_CHANGED;
+            return INFO_TRY_AGAIN;
+        }
+
+        public void releaseOutputBuffer(int index, boolean render) { codec.releaseOutputBuffer(index, render); }
+
+        public void readOutputFormat(FormatMeta meta) {
+            meta.reset();
+            MediaFormat format = codec.getOutputFormat();
+            meta.hasWidth = format.containsKey(MediaFormat.KEY_WIDTH);
+            if (meta.hasWidth) meta.width = format.getInteger(MediaFormat.KEY_WIDTH);
+            meta.hasHeight = format.containsKey(MediaFormat.KEY_HEIGHT);
+            if (meta.hasHeight) meta.height = format.getInteger(MediaFormat.KEY_HEIGHT);
+            meta.hasColorFormat = format.containsKey(MediaFormat.KEY_COLOR_FORMAT);
+            if (meta.hasColorFormat) meta.colorFormat = format.getInteger(MediaFormat.KEY_COLOR_FORMAT);
+            meta.hasStride = format.containsKey("stride");
+            if (meta.hasStride) meta.stride = format.getInteger("stride");
+            meta.hasSliceHeight = format.containsKey("slice-height");
+            if (meta.hasSliceHeight) meta.sliceHeight = format.getInteger("slice-height");
+            String[] cropKeys = { "crop-left", "crop-top", "crop-right", "crop-bottom" };
+            int present = 0;
+            for (String key : cropKeys) if (format.containsKey(key)) present++;
+            meta.cropFieldCount = present;
+            if (present == cropKeys.length) {
+                meta.cropLeft = format.getInteger("crop-left");
+                meta.cropTop = format.getInteger("crop-top");
+                meta.cropRight = format.getInteger("crop-right");
+                meta.cropBottom = format.getInteger("crop-bottom");
+            }
+        }
+
+        public void stopAndRelease() {
+            try { codec.stop(); } catch (RuntimeException ignored) { }
+            try { codec.release(); } catch (RuntimeException ignored) { }
+        }
     }
 
     public static final class DecodeException extends RuntimeException {

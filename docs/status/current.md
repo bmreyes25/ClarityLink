@@ -2,6 +2,12 @@
 
 This is the authoritative current project status. The [master roadmap](../roadmap/claritylink-master-plan.md) holds project milestones; [next action](next-action.md) holds the receiver work order.
 
+## December 14 engineering consolidation
+
+**Accepted version 0.0.1.16.** The isolated ARM lab now boots with built-in networking and Binder protocol 7. The unchanged application reached worker startup. The [evidence record](../architecture/receiver-advertisement-inputs.md#december-14-evidence-and-limits) separates this from session ownership. [Reproduction instructions](../../tests/jmcs/arm_lab/README.md) cover the retained kernel workspace.
+
+The native lab encoder preserves duplicate and capability errors. API17 decoders drain output under input pressure within a deadline. Synthetic warning withdrawal remains fail-closed on the platform. D8 consumes one class archive per build, including on paths containing spaces. The [owner procedure](owner-display-check.md) is prepared only. No vehicle connection or deployment.
+
 ## Campaign 82
 
 [A3 — integration unavailable in current evidence](../architecture/receiver-advertisement-inputs.md#campaign-82--initialized-jmcs-boundary).

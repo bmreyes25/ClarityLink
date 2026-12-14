@@ -23,6 +23,20 @@ Honda receiver.
 | Advertisement publication and serialization | **A:** original sessionless `/info` serializes a stock dictionary without `displays`; the reviewed initialized-session response path has not been observed. | No, for initialized receiver publication. | Existing augmentation preserves primary descriptors in a lab-owned response object. An authorized receiver call site before serialization is missing. |
 | Withdrawal and session termination | **A:** receiver lifecycle/finalizer paths are documented statically; no supported callback into ClarityLink is established. **B:** comparative receiver shutdown does not define Honda semantics. | Project lifecycle yes; receiver integration no. | Existing state withdraws the secondary and clears on termination. A same-session owner callback and publication restoration point are missing. |
 
+## December 14 evidence and limits
+
+**Question.** Which compatibility barriers remain after the stock round trip and guest startup? Compare the following private records by label. Keep originals, digests, restricted experiments and logs in the USB archive.
+
+| Record | Observation and decision |
+| --- | --- |
+| Stock inventory and Campaign 43 image | Stock copies match the archived source. The two distinct development candidates match their manifests. No acquisition needed. DWARF diagnostics limit individual type inferences. Campaign 43 matched return, pointer behavior and 42 normalized observations in isolation. |
+| Gemini technical and comparative reports | The reported AirPlay source label matches the [Audi reference](https://github.com/kamgurgul/mib2q-carplay/tree/07bc417cf03c9cb49d79334cef9e440ecb9c85f2) at 210.81. This does not identify a formal Apple release or establish ABI parity. The Honda analysis places receiver and MediaCore functions together on Android/Bionic. Audi uses different component boundaries on QNX. Retain the division of responsibilities only. |
+| Private bridge run 4 | The archived run records a 257-byte stock plist, 488-byte lab candidate and byte-identical 257-byte restoration. It reports preserved primary content, stock parsing and duplicate rejection. This is serialization evidence only. |
+| Loopback and virtual module consoles | Loopback allowed dispatch and application startup to progress, corroborating the earlier startup control. Foreign modules failed kernel version checks. The [new lab](../../tests/jmcs/arm_lab/README.md) qualified a synthetic interface, sockets and Binder v7 with built-ins. Thread presence cannot establish a ready receiver or session. |
+| Owner correspondence with Alex, [Clusters](https://github.com/alexpotv/Clusters/tree/2b9844e4c174df281de99e8e084ae7ee52ad1f61) | Civic navigation and music gadgets reportedly use a head-unit video feed and a secondary Android window. Closing restores factory content. The developer reports cluster-local warnings and root for bus data only. Neither observation qualifies Clarity behavior. Avoid the complete app given reported leaks and crashes. Adaptation with attribution was offered, but confirm redistribution terms before copying. No code imported. |
+
+The private provenance index belongs with the Gemini reports and patch backups. The working diff after those backups supplied the actual changes. Keep factory audio, authentication and primary responsibilities unchanged. Require a supported owner handoff before integrating. Test the fixed navigation region first. No new audio or resize work is required.
+
 ## Evidence records and component boundaries
 
 - Honda native receiver and proxy ownership: [CL-FACTORY-01 M2 native

@@ -1,20 +1,23 @@
 package org.claritylink.android;
 
-import android.media.MediaCodec;
 import android.media.MediaCodecInfo;
-import android.media.MediaFormat;
-import android.util.Log;
 
 import org.claritylink.renderer.DecodedFrame;
 
 import java.nio.ByteBuffer;
+import java.util.ArrayDeque;
 import java.util.Arrays;
 
 /** API17 H.264 decoder that copies supported YUV420 output buffers into bounded RGBA frames. */
 public final class Api17BufferH264Decoder {
     private static final String TAG = "ClarityLinkCLIMP03";
     private static final long POLL_US = 10000L;
-    private MediaCodec codec;
+    private static final int MAX_PENDING_FRAMES = 8;
+    private final Api17SurfaceH264Decoder.CodecFactory codecFactory;
+    private final ArrayDeque<DecodedFrame> pendingFrames = new ArrayDeque<DecodedFrame>(MAX_PENDING_FRAMES);
+    private final Api17SurfaceH264Decoder.OutputMeta outputMeta = new Api17SurfaceH264Decoder.OutputMeta();
+    private final Api17SurfaceH264Decoder.FormatMeta formatMeta = new Api17SurfaceH264Decoder.FormatMeta();
+    private Api17SurfaceH264Decoder.CodecBackend codec;
     private ByteBuffer[] inputBuffers;
     private ByteBuffer[] outputBuffers;
     private byte[] codecConfig;
@@ -28,6 +31,14 @@ public final class Api17BufferH264Decoder {
     private boolean closed;
 
     public Api17BufferH264Decoder(int width, int height, long generation, byte[] codecConfig) {
+        this(width, height, generation, codecConfig, Api17SurfaceH264Decoder.DEFAULT_CODEC_FACTORY);
+    }
+
+    Api17BufferH264Decoder(int width, int height, long generation, byte[] codecConfig,
+            Api17SurfaceH264Decoder.CodecFactory codecFactory) {
+        if (codecFactory == null)
+            throw new Api17SurfaceH264Decoder.DecodeException("invalid_buffer_decoder_configuration");
+        this.codecFactory = codecFactory;
         configure(width, height, generation, codecConfig);
     }
 
@@ -56,7 +67,7 @@ public final class Api17BufferH264Decoder {
                 }
                 input.put(codecConfig);
                 codec.queueInputBuffer(index, 0, codecConfig.length, 0L,
-                        MediaCodec.BUFFER_FLAG_CODEC_CONFIG);
+                        Api17SurfaceH264Decoder.CodecBackend.FLAG_CONFIG);
                 configPending = false;
             }
             int index = awaitInput(deadline);
@@ -67,42 +78,22 @@ public final class Api17BufferH264Decoder {
                 throw new Api17SurfaceH264Decoder.DecodeException("access_unit_exceeds_codec_input_buffer");
             }
             input.put(accessUnit);
-            int flags = containsIdr(accessUnit) ? MediaCodec.BUFFER_FLAG_SYNC_FRAME : 0;
+            int flags = containsIdr(accessUnit) ? Api17SurfaceH264Decoder.CodecBackend.FLAG_SYNC : 0;
             codec.queueInputBuffer(index, 0, accessUnit.length, presentationTimeUs, flags);
             lastQueuedPtsUs = presentationTimeUs;
 
-            MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
-            while (System.nanoTime() < deadline) {
-                int outputIndex = codec.dequeueOutputBuffer(info, POLL_US);
-                if (outputIndex >= 0) {
-                    DecodedFrame result = null;
-                    try {
-                        if (info.size > 0) {
-                            if (info.presentationTimeUs < 0 || info.presentationTimeUs <= lastOutputPtsUs ||
-                                    info.presentationTimeUs > presentationTimeUs)
-                                throw new Api17SurfaceH264Decoder.DecodeException("decoder_timestamp_mismatch");
-                            ByteBuffer output = outputBuffers[outputIndex].duplicate();
-                            long end = (long) info.offset + info.size;
-                            if (info.offset < 0 || info.size < 0 || info.size > Yuv420FrameAdapter.MAX_YUV_BYTES ||
-                                    end > output.capacity())
-                                throw new Api17SurfaceH264Decoder.DecodeException("decoder_output_bounds_invalid");
-                            output.clear();
-                            output.position(info.offset);
-                            output.limit((int) end);
-                            byte[] yuv = new byte[info.size];
-                            output.get(yuv);
-                            result = convertOutput(yuv, info.presentationTimeUs);
-                            lastOutputPtsUs = info.presentationTimeUs;
-                        }
-                    } finally { codec.releaseOutputBuffer(outputIndex, false); }
-                    if (result != null) return result;
-                } else if (outputIndex == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
-                    setOutputFormat(codec.getOutputFormat());
-                    outputBuffers = codec.getOutputBuffers();
-                } else if (outputIndex == MediaCodec.INFO_OUTPUT_BUFFERS_CHANGED) {
-                    outputBuffers = codec.getOutputBuffers();
-                    inputBuffers = codec.getInputBuffers();
-                }
+            if (!pendingFrames.isEmpty()) {
+                drainAvailableOutputs(deadline);
+                return pendingFrames.removeFirst();
+            }
+
+            while (true) {
+                long remainingNs = deadline - System.nanoTime();
+                if (remainingNs <= 0L) break;
+                long pollUs = Math.min(POLL_US, Math.max(1L, remainingNs / 1000L));
+                int outputIndex = codec.dequeueOutputBuffer(outputMeta, pollUs);
+                DecodedFrame result = handleOutputDequeue(outputIndex);
+                if (result != null) return result;
             }
             return null;
         } catch (Api17SurfaceH264Decoder.DecodeException failure) {
@@ -118,7 +109,7 @@ public final class Api17BufferH264Decoder {
         if (newGeneration <= generation)
             throw new Api17SurfaceH264Decoder.DecodeException("non_monotonic_decoder_generation");
         releaseCodec();
-        Log.i(TAG, "CL_R4_BUFFER_DECODER_RESET_REQUEST width=" + newWidth + " height=" +
+        codecFactory.logInfo(TAG, "CL_R4_BUFFER_DECODER_RESET_REQUEST width=" + newWidth + " height=" +
                 newHeight + " decoder_generation=" + newGeneration);
         configure(newWidth, newHeight, newGeneration, newConfig);
     }
@@ -135,6 +126,7 @@ public final class Api17BufferH264Decoder {
     public synchronized int colorFormat() { return colorFormat; }
     public synchronized int outputStride() { return stride; }
     public synchronized int outputSliceHeight() { return sliceHeight; }
+    synchronized int pendingFrameCount() { return pendingFrames.size(); }
 
     private void configure(int newWidth, int newHeight, long newGeneration, byte[] newConfig) {
         if (closed || newWidth < 2 || newHeight < 2 || newWidth > 1920 || newHeight > 1080 ||
@@ -142,18 +134,14 @@ public final class Api17BufferH264Decoder {
                 (long) newWidth * newHeight * 4L > DecodedFrame.MAX_RGBA_BYTES ||
                 newConfig == null || newConfig.length < 8 || newConfig.length > 65536)
             throw new Api17SurfaceH264Decoder.DecodeException("invalid_buffer_decoder_configuration");
-        MediaCodec candidate = null;
+        Api17SurfaceH264Decoder.CodecBackend candidate = null;
         try {
-            MediaFormat format = MediaFormat.createVideoFormat("video/avc", newWidth, newHeight);
-            format.setInteger(MediaFormat.KEY_MAX_INPUT_SIZE,
-                    Api17SurfaceH264Decoder.MAX_ACCESS_UNIT_BYTES);
-            candidate = MediaCodec.createDecoderByType("video/avc");
             // A null Surface requests codec-owned output ByteBuffers on API17.
-            candidate.configure(format, null, null, 0);
-            candidate.start();
+            candidate = codecFactory.createBufferDecoder(newWidth, newHeight);
             codec = candidate;
             inputBuffers = candidate.getInputBuffers();
             outputBuffers = candidate.getOutputBuffers();
+            pendingFrames.clear();
             width = newWidth;
             height = newHeight;
             generation = newGeneration;
@@ -166,38 +154,39 @@ public final class Api17BufferH264Decoder {
             cropLeft = 0; cropTop = 0; cropRight = newWidth; cropBottom = newHeight;
             configPending = true;
             started = true;
-            Log.i(TAG, "CL_R4_BUFFER_DECODER_STARTED width=" + width + " height=" + height +
+            codecFactory.logInfo(TAG, "CL_R4_BUFFER_DECODER_STARTED width=" + width + " height=" + height +
                     " generation=" + generation + " input_buffers=" + inputBuffers.length +
                     " output_buffers=" + outputBuffers.length + " surface=null");
         } catch (RuntimeException failure) {
-            if (candidate != null) try { candidate.release(); } catch (RuntimeException ignored) { }
+            if (candidate != null) try { candidate.stopAndRelease(); } catch (RuntimeException ignored) { }
             codec = null;
             inputBuffers = null;
             outputBuffers = null;
+            pendingFrames.clear();
             started = false;
             throw new Api17SurfaceH264Decoder.DecodeException("buffer_mediacodec_configuration_failed", failure);
         }
     }
 
-    private void setOutputFormat(MediaFormat format) {
-        if (!format.containsKey(MediaFormat.KEY_WIDTH) || !format.containsKey(MediaFormat.KEY_HEIGHT) ||
-                !format.containsKey(MediaFormat.KEY_COLOR_FORMAT))
+    private void setOutputFormat() {
+        codec.readOutputFormat(formatMeta);
+        if (!formatMeta.hasWidth || !formatMeta.hasHeight || !formatMeta.hasColorFormat)
             throw new Api17SurfaceH264Decoder.DecodeException("api17_output_format_missing_yuv_metadata");
-        int outputWidth = format.getInteger(MediaFormat.KEY_WIDTH);
-        int outputHeight = format.getInteger(MediaFormat.KEY_HEIGHT);
+        int outputWidth = formatMeta.width;
+        int outputHeight = formatMeta.height;
         if (outputWidth != width || outputHeight != height)
             throw new Api17SurfaceH264Decoder.DecodeException("decoder_resolution_change_requires_reset");
-        colorFormat = format.getInteger(MediaFormat.KEY_COLOR_FORMAT);
-        stride = optionalInt(format, "stride", width);
-        sliceHeight = optionalInt(format, "slice-height", height);
+        colorFormat = formatMeta.colorFormat;
+        stride = formatMeta.hasStride ? formatMeta.stride : width;
+        sliceHeight = formatMeta.hasSliceHeight ? formatMeta.sliceHeight : height;
         if (stride < width || sliceHeight < height)
             throw new Api17SurfaceH264Decoder.DecodeException("invalid_yuv_stride_or_slice_height");
         // Only layouts whose plane ordering is explicitly handled below are accepted.
         if (colorFormat != MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Planar &&
                 colorFormat != MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420SemiPlanar)
             throw new Api17SurfaceH264Decoder.DecodeException("unsupported_api17_yuv420_color_format:" + colorFormat);
-        readCrop(format);
-        Log.i(TAG, "CL_R4_BUFFER_OUTPUT_FORMAT width=" + width + " height=" + height +
+        readCrop();
+        codecFactory.logInfo(TAG, "CL_R4_BUFFER_OUTPUT_FORMAT width=" + width + " height=" + height +
                 " color_format=" + colorFormat + " stride=" + stride + " slice_height=" + sliceHeight +
                 " crop=" + cropLeft + "," + cropTop + "," +
                 (cropRight - 1) + "," + (cropBottom - 1));
@@ -216,20 +205,18 @@ public final class Api17BufferH264Decoder {
         }
     }
 
-    private void readCrop(MediaFormat format) {
-        String[] keys = { "crop-left", "crop-top", "crop-right", "crop-bottom" };
-        int present = 0;
-        for (String key : keys) if (format.containsKey(key)) present++;
+    private void readCrop() {
+        int present = formatMeta.cropFieldCount;
         if (present == 0) {
             cropLeft = 0; cropTop = 0; cropRight = width; cropBottom = height;
             return;
         }
-        if (present != keys.length)
+        if (present != 4)
             throw new Api17SurfaceH264Decoder.DecodeException("incomplete_decoder_crop_metadata");
-        int left = format.getInteger("crop-left");
-        int top = format.getInteger("crop-top");
-        int rightInclusive = format.getInteger("crop-right");
-        int bottomInclusive = format.getInteger("crop-bottom");
+        int left = formatMeta.cropLeft;
+        int top = formatMeta.cropTop;
+        int rightInclusive = formatMeta.cropRight;
+        int bottomInclusive = formatMeta.cropBottom;
         long rightExclusive = (long) rightInclusive + 1L;
         long bottomExclusive = (long) bottomInclusive + 1L;
         if (rightExclusive > Integer.MAX_VALUE || bottomExclusive > Integer.MAX_VALUE ||
@@ -240,17 +227,68 @@ public final class Api17BufferH264Decoder {
         cropRight = (int) rightExclusive; cropBottom = (int) bottomExclusive;
     }
 
-    private static int optionalInt(MediaFormat format, String key, int fallback) {
-        return format.containsKey(key) ? format.getInteger(key) : fallback;
+    private DecodedFrame handleOutputDequeue(int outputIndex) {
+        if (outputIndex >= 0) {
+            DecodedFrame result = null;
+            try {
+                if (outputMeta.size > 0) {
+                    if (outputMeta.presentationTimeUs < 0 || outputMeta.presentationTimeUs <= lastOutputPtsUs ||
+                            outputMeta.presentationTimeUs > lastQueuedPtsUs)
+                        throw new Api17SurfaceH264Decoder.DecodeException("decoder_timestamp_mismatch");
+                    ByteBuffer output = outputBuffers[outputIndex].duplicate();
+                    long end = (long) outputMeta.offset + outputMeta.size;
+                    if (outputMeta.offset < 0 || outputMeta.size < 0 || outputMeta.size > Yuv420FrameAdapter.MAX_YUV_BYTES ||
+                            end > output.capacity())
+                        throw new Api17SurfaceH264Decoder.DecodeException("decoder_output_bounds_invalid");
+                    output.clear();
+                    output.position(outputMeta.offset);
+                    output.limit((int) end);
+                    byte[] yuv = new byte[outputMeta.size];
+                    output.get(yuv);
+                    result = convertOutput(yuv, outputMeta.presentationTimeUs);
+                    lastOutputPtsUs = outputMeta.presentationTimeUs;
+                }
+            } finally { codec.releaseOutputBuffer(outputIndex, false); }
+            return result;
+        }
+        if (outputIndex == Api17SurfaceH264Decoder.CodecBackend.INFO_FORMAT_CHANGED) {
+            setOutputFormat();
+            outputBuffers = codec.getOutputBuffers();
+        } else if (outputIndex == Api17SurfaceH264Decoder.CodecBackend.INFO_BUFFERS_CHANGED) {
+            outputBuffers = codec.getOutputBuffers();
+            inputBuffers = codec.getInputBuffers();
+        }
+        return null;
     }
+
+    private void drainAvailableOutputs(long deadline) {
+        while (true) {
+            int outputIndex = codec.dequeueOutputBuffer(outputMeta, 0L);
+            if (outputIndex == Api17SurfaceH264Decoder.CodecBackend.INFO_TRY_AGAIN) return;
+            DecodedFrame drained = handleOutputDequeue(outputIndex);
+            if (drained != null) {
+                while (pendingFrames.size() >= MAX_PENDING_FRAMES) pendingFrames.removeFirst();
+                pendingFrames.addLast(drained);
+            }
+        }
+    }
+
     private int awaitInput(long deadline) {
         int polls = 0;
-        while (System.nanoTime() < deadline) {
+        while (deadline - System.nanoTime() > 0L) {
             polls++;
-            int index = codec.dequeueInputBuffer(POLL_US);
+            int index = codec.dequeueInputBuffer(0L);
             if (index >= 0) return index;
+            // Drain ready outputs before blocking so full OMX output buffers never stall input.
+            drainAvailableOutputs(deadline);
+            long remainingNs = deadline - System.nanoTime();
+            if (remainingNs <= 0L) break;
+            long pollUs = Math.min(POLL_US, Math.max(1L, remainingNs / 1000L));
+            index = codec.dequeueInputBuffer(pollUs);
+            if (index >= 0) return index;
+            drainAvailableOutputs(deadline);
         }
-        Log.e(TAG, "CL_R4_BUFFER_INPUT_TIMEOUT width=" + width + " height=" + height +
+        codecFactory.logError(TAG, "CL_R4_BUFFER_INPUT_TIMEOUT width=" + width + " height=" + height +
                 " generation=" + generation + " input_buffers=" +
                 (inputBuffers == null ? -1 : inputBuffers.length) + " polls=" + polls);
         throw new Api17SurfaceH264Decoder.DecodeException("decoder_input_timeout");
@@ -260,11 +298,11 @@ public final class Api17BufferH264Decoder {
             throw new Api17SurfaceH264Decoder.DecodeException("decoder_closed");
     }
     private void releaseCodec() {
-        MediaCodec old = codec;
+        Api17SurfaceH264Decoder.CodecBackend old = codec;
         codec = null; inputBuffers = null; outputBuffers = null; started = false; configPending = false;
+        pendingFrames.clear();
         if (old != null) {
-            try { old.stop(); } catch (RuntimeException ignored) { }
-            try { old.release(); } catch (RuntimeException ignored) { }
+            try { old.stopAndRelease(); } catch (RuntimeException ignored) { }
         }
         if (codecConfig != null) Arrays.fill(codecConfig, (byte) 0);
         codecConfig = null;

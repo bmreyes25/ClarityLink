@@ -575,7 +575,7 @@ static void test_scoped_publication(CFDictionaryRef stock, CFArrayRef other,
         {100, 60, 800, 480, 80, 40, 640, 400}, 24, CL_RECEIVER_CAP_ALT_SCREEN,
         CL_RECEIVER_CAP_ALT_SCREEN, copy_info, encode_info};
     assert(displays != other && CFEqual(displays, other));
-    for (int mode = 0; mode < 5; ++mode) {
+    for (int mode = 0; mode < 7; ++mode) {
         CLReceiverDisplayState state = {0};
         CLReceiverDisplayOwnerContext context = {*accepted, &state};
         CLInfoSessionView view = {generation, displays, &context.profile};
@@ -596,6 +596,36 @@ static void test_scoped_publication(CFDictionaryRef stock, CFArrayRef other,
             expected = CL_INFO_AUGMENT_STALE_SESSION;
         } else if (mode == 4) {
             context.profile.capability_state = CL_INFO_CAPABILITY_UNNEGOTIATED;
+            expected = CL_INFO_AUGMENT_CAPABILITY_NOT_ACCEPTED;
+        } else if (mode == 5) {
+            CFMutableDictionaryRef dup_primary = CFDictionaryCreateMutable(
+                kCFAllocatorDefault, 0, &kCFTypeDictionaryKeyCallBacks,
+                &kCFTypeDictionaryValueCallBacks);
+            CFMutableArrayRef dup_displays = CFArrayCreateMutable(
+                kCFAllocatorDefault, 0, &kCFTypeArrayCallBacks);
+            CFMutableDictionaryRef dup_stock = CFDictionaryCreateMutable(
+                kCFAllocatorDefault, 0, &kCFTypeDictionaryKeyCallBacks,
+                &kCFTypeDictionaryValueCallBacks);
+            assert(dup_primary && dup_displays && dup_stock);
+            CFDictionarySetValue(dup_primary, CFSTR("uuid"),
+                                 CFSTR("00000000-0000-4000-8000-000000000001"));
+            CFArrayAppendValue(dup_displays, dup_primary);
+            CFDictionarySetValue(dup_stock, CFSTR("displays"), dup_displays);
+            context.profile.uuid = "00000000-0000-4000-8000-000000000001";
+            view.displays = dup_displays;
+            request.stock = dup_stock;
+            request.primary_descriptor = dup_primary;
+            assert(cl_info_encode_lab_response(&api, &view, &context, generation,
+                                               &request, &data) == CL_INFO_AUGMENT_DUPLICATE_AUXILIARY);
+            assert(!data);
+            assert(!state.receiver_initialized && !state.primary_displays &&
+                   !state.secondary_descriptor && !state.profile);
+            CFRelease(dup_stock);
+            CFRelease(dup_displays);
+            CFRelease(dup_primary);
+            continue;
+        } else if (mode == 6) {
+            request.supported = 0;
             expected = CL_INFO_AUGMENT_CAPABILITY_NOT_ACCEPTED;
         }
         assert(cl_info_encode_lab_response(&api, &view, &context, generation,

@@ -6,6 +6,19 @@ inferred. The active receiver work order remains in
 [next action](../status/next-action.md). Historical CL-MASTER-01 material is
 retained below for provenance and is not an active task list.
 
+## December 14 dependency decision
+
+Retain the existing version numbers. Offline descriptor round-trip and restoration are demonstrated subchecks, with [limits recorded separately](../architecture/receiver-advertisement-inputs.md#december-14-evidence-and-limits). No 17a or 17b release is assigned.
+
+| Open gate | Evidence required |
+| --- | --- |
+| 0.0.1.17 | Construct and validate the secondary descriptor against authoritative semantics. Peer acceptance is not an input to this gate. |
+| 0.0.1.18 | Exercise an authorized, initialized receiver owner and its lifetime contract. Qualify the contract in parallel with descriptor work. |
+| 0.0.1.19 | Observe receiver-generated publication, primary preservation and withdrawal with both prerequisites. |
+| 0.0.2.0 | Establish actual peer negotiation independently. Genuine media and physical presentation require their own evidence. |
+
+The accepted checkpoint remains 0.0.1.16. Neither a guest boot nor a signed APK advances it.
+
 ## Campaign 82
 
 [A3 — integration unavailable in current evidence](../architecture/receiver-advertisement-inputs.md#campaign-82--initialized-jmcs-boundary).

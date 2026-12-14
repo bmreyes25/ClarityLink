@@ -2,6 +2,12 @@
 
 This is the one authoritative active roadmap. The project goal remains the original Honda JMCS architecture with factory Type110 preserved. No vehicle work is authorized, and `safeForHonda() == false`.
 
+## December 14 handoff
+
+Seek one version-matched, authorized declaration for obtaining an initialized session and borrowing the original primary configuration. Verify the borrow lifetime, invalidation on disconnect and release rules before writing an adapter. Reject a handoff that cannot preserve primary ownership. The [lab boot](../../tests/jmcs/arm_lab/README.md) and property-list round trip cover different questions and need no repeat for this dependency.
+
+An [owner-only observation](owner-display-check.md) is optional if existing captures cannot resolve display continuity. It cannot supply the receiver contract. Keep Gemini's runtime experiments isolated and submit reviewed changes through the same integration PR.
+
 ## Campaign 82 — Architecture A only
 
 [A3 — integration unavailable in current evidence](../architecture/receiver-advertisement-inputs.md#campaign-82--initialized-jmcs-boundary).

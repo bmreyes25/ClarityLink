@@ -27,24 +27,48 @@ import android.widget.FrameLayout;
  * rejects Honda admission. It is not a lab bypass or evidence of scanout.
  */
 public final class IndependentDisplayWindowHost implements DisplayManager.DisplayListener {
+    static final int DEFAULT_WINDOW_TYPE =
+            WindowManager.LayoutParams.TYPE_SYSTEM_ALERT;
+
     public interface Listener {
         void state(DisplayPolicy.Admission state);
         void error(String operation, String exceptionType);
     }
 
+    interface SurfaceSession {
+        boolean activate(long generation);
+        void close();
+    }
+
+    interface HostOps {
+        boolean isMainThread();
+        boolean hasOverlayPermission(Context context);
+        boolean beginDisplayWatch(Context context, Display display,
+                                  DisplayManager.DisplayListener displayListener);
+        void endDisplayWatch();
+        Context createWindowContext(Context context, Display display);
+        SurfaceSession createSurfaceSession(Context windowContext, DisplayPolicy.Layout layout,
+                                            long generation, TextureViewVideoOutput.Listener listener);
+        void addWindow(SurfaceSession session, DisplayPolicy.Layout layout, int windowType);
+        void removeWindow(SurfaceSession session);
+    }
+
     private final Listener listener;
-    private final Handler mainHandler = new Handler(Looper.getMainLooper());
-    private DisplayManager displayManager;
-    private WindowManager windowManager;
-    private FrameLayout root;
-    private TextureViewVideoOutput output;
+    private final HostOps ops;
+    private SurfaceSession surfaceSession;
     private int targetDisplayId = -1;
     private long generation;
     private boolean closing;
+    private boolean factoryWarningActive;
 
     public IndependentDisplayWindowHost(Listener listener) {
+        this(listener, null);
+    }
+
+    IndependentDisplayWindowHost(Listener listener, HostOps ops) {
         if (listener == null) throw new IllegalArgumentException("listener required");
         this.listener = listener;
+        this.ops = ops != null ? ops : new PlatformHostOps();
     }
 
     /**
@@ -58,53 +82,78 @@ public final class IndependentDisplayWindowHost implements DisplayManager.Displa
                         DisplayPolicy.WarningVisibilityPolicy warningPolicy,
                         DisplayPolicy.Layout layout,
                         TextureViewVideoOutput.Listener videoListener) {
+        return showWithWindowType(context, display, requestedGeneration, warningPolicy,
+                layout, DEFAULT_WINDOW_TYPE, videoListener);
+    }
+
+    boolean showWithWindowType(Context context, Display display, long requestedGeneration,
+                               DisplayPolicy.WarningVisibilityPolicy warningPolicy,
+                               DisplayPolicy.Layout layout, int windowType,
+                               TextureViewVideoOutput.Listener videoListener) {
+        return showInternal(context, display, requestedGeneration, warningPolicy, layout,
+                windowType, videoListener, false);
+    }
+
+    /** Host-unit-test-only entry point (rejected on PlatformHostOps) to exercise warning withdrawal. */
+    boolean showForPrecedenceWithdrawalTest(long requestedGeneration,
+                                            DisplayPolicy.WarningVisibilityPolicy warningPolicy,
+                                            DisplayPolicy.Layout layout, int windowType,
+                                            TextureViewVideoOutput.Listener videoListener) {
+        if (ops instanceof PlatformHostOps) {
+            throw new IllegalStateException("synthetic precedence test cannot run against PlatformHostOps");
+        }
+        return showInternal(null, null, requestedGeneration, warningPolicy, layout,
+                windowType, videoListener, true);
+    }
+
+    private boolean showInternal(Context context, Display display, long requestedGeneration,
+                                 DisplayPolicy.WarningVisibilityPolicy warningPolicy,
+                                 DisplayPolicy.Layout layout, int windowType,
+                                 TextureViewVideoOutput.Listener videoListener,
+                                 boolean syntheticPrecedenceTest) {
         requireMainThread();
         close();
-        if (context == null || display == null || !display.isValid() || requestedGeneration <= 0 ||
-                warningPolicy == null || layout == null || layout.testOnly || videoListener == null) {
+        if (requestedGeneration <= 0 || warningPolicy == null || layout == null ||
+                layout.testOnly || videoListener == null) {
+            state(DisplayPolicy.Admission.FAULTED);
+            return false;
+        }
+        if (ops instanceof PlatformHostOps && (context == null || display == null || !display.isValid())) {
             state(DisplayPolicy.Admission.FAULTED);
             return false;
         }
 
         state(DisplayPolicy.Admission.DISPLAY_ENUMERATED);
-        // Keep the safety decision ahead of every WindowManager operation.
-        if (!warningPolicy.safeForHonda()) {
+        // Keep factory warning precedence ahead of every WindowManager operation.
+        boolean precedenceOk = syntheticPrecedenceTest
+                ? hasStructuralWarningPrecedence(warningPolicy, windowType, factoryWarningActive)
+                : hasEstablishedWarningPrecedence(warningPolicy, windowType, factoryWarningActive);
+        if (!precedenceOk) {
             state(DisplayPolicy.Admission.BLOCKED_HONDA_SAFETY);
             return false;
         }
-        if (context.checkCallingOrSelfPermission(Manifest.permission.SYSTEM_ALERT_WINDOW) !=
-                PackageManager.PERMISSION_GRANTED) {
+        if (!ops.hasOverlayPermission(context)) {
             state(DisplayPolicy.Admission.WINDOW_REJECTED);
             error("overlay-permission", "SecurityException");
             return false;
         }
 
         try {
-            displayManager = (DisplayManager) context.getSystemService(Context.DISPLAY_SERVICE);
-            if (displayManager == null || displayManager.getDisplay(display.getDisplayId()) == null ||
-                    !displayManager.getDisplay(display.getDisplayId()).isValid()) {
+            if (!ops.beginDisplayWatch(context, display, this)) {
                 throw new IllegalStateException("selected display is no longer available");
             }
-            Context displayContext = context.createDisplayContext(display);
-            windowManager = (WindowManager) displayContext.getSystemService(Context.WINDOW_SERVICE);
-            if (windowManager == null) throw new IllegalStateException("WindowManager unavailable");
-            targetDisplayId = display.getDisplayId();
+            targetDisplayId = ops instanceof PlatformHostOps ? display.getDisplayId() : 1;
             generation = requestedGeneration;
-            displayManager.registerDisplayListener(this, mainHandler);
+            Context displayContext = ops.createWindowContext(context, display);
             state(DisplayPolicy.Admission.DISPLAY_CONTEXT_READY);
 
-            root = new FrameLayout(displayContext);
-            output = new TextureViewVideoOutput(displayContext, new OutputListener(
-                    requestedGeneration, videoListener));
-            output.setRotation(layout.rotation);
-            root.addView(output, new FrameLayout.LayoutParams(
-                    layout.width, layout.height, Gravity.TOP | Gravity.LEFT));
+            surfaceSession = ops.createSurfaceSession(displayContext, layout, requestedGeneration,
+                    new OutputListener(requestedGeneration, videoListener));
             state(DisplayPolicy.Admission.WINDOW_CONSTRUCTED);
 
-            WindowManager.LayoutParams params = layoutParams(layout);
             state(DisplayPolicy.Admission.WINDOW_ADMISSION_REQUESTED);
-            windowManager.addView(root, params);
-            if (!output.activate(requestedGeneration)) {
+            ops.addWindow(surfaceSession, layout, windowType);
+            if (!surfaceSession.activate(requestedGeneration)) {
                 close();
                 state(DisplayPolicy.Admission.WINDOW_REJECTED);
                 return false;
@@ -118,41 +167,81 @@ public final class IndependentDisplayWindowHost implements DisplayManager.Displa
         }
     }
 
+    /** Withdraws active presentation immediately when a factory warning becomes active. */
+    public void setFactoryWarningActive(boolean active) {
+        requireMainThread();
+        factoryWarningActive = active;
+        if (active && generation > 0) {
+            state(DisplayPolicy.Admission.WARNING_PREEMPTED_LAB);
+            close();
+        }
+    }
+
+    /** Withdraws active presentation immediately if warning-layer precedence becomes unverified. */
+    public void onWarningPrecedenceChanged(boolean precedenceEstablished) {
+        requireMainThread();
+        if (!precedenceEstablished && generation > 0) {
+            state(DisplayPolicy.Admission.BLOCKED_HONDA_SAFETY);
+            close();
+        }
+    }
+
+    public boolean isFactoryWarningActive() { return factoryWarningActive; }
+    public boolean isPresentationActive() { return generation > 0 && surfaceSession != null; }
+
     /** Withdraws decoder use before removing the root window. Safe to repeat. */
     public void close() {
         requireMainThread();
         if (closing) return;
         closing = true;
-        DisplayManager oldManager = displayManager;
-        WindowManager oldWindowManager = windowManager;
-        FrameLayout oldRoot = root;
-        TextureViewVideoOutput oldOutput = output;
-        displayManager = null;
-        windowManager = null;
-        root = null;
-        output = null;
+        SurfaceSession oldSession = surfaceSession;
+        surfaceSession = null;
         targetDisplayId = -1;
         generation = 0;
 
-        if (oldManager != null) {
-            try { oldManager.unregisterDisplayListener(this); }
-            catch (RuntimeException failure) { error("display-listener-unregister", failure.getClass().getName()); }
+        try {
+            ops.endDisplayWatch();
+        } catch (RuntimeException failure) {
+            error("display-listener-unregister", failure.getClass().getName());
         }
         try {
-            if (oldOutput != null) oldOutput.close();
+            if (oldSession != null) oldSession.close();
         } catch (RuntimeException failure) {
             error("texture-output-close", failure.getClass().getName());
         }
         try {
-            if (oldRoot != null && oldWindowManager != null) {
+            if (oldSession != null) {
                 state(DisplayPolicy.Admission.DISMISS_REQUESTED);
-                oldWindowManager.removeViewImmediate(oldRoot);
+                ops.removeWindow(oldSession);
             }
         } catch (RuntimeException failure) {
             error("window-remove", failure.getClass().getName());
         } finally {
             closing = false;
         }
+    }
+
+    static boolean isAllowedLabWindowType(int windowType) {
+        return windowType == DEFAULT_WINDOW_TYPE;
+    }
+
+    static boolean hasStructuralWarningPrecedence(
+            DisplayPolicy.WarningVisibilityPolicy warningPolicy, int windowType,
+            boolean factoryWarningActive) {
+        return warningPolicy != null &&
+                warningPolicy.evidence == DisplayPolicy.Evidence.APPROVED &&
+                warningPolicy.warningsVisible &&
+                warningPolicy.blankOnInterrupt &&
+                !factoryWarningActive &&
+                isAllowedLabWindowType(windowType);
+    }
+
+    static boolean hasEstablishedWarningPrecedence(
+            DisplayPolicy.WarningVisibilityPolicy warningPolicy, int windowType,
+            boolean factoryWarningActive) {
+        return warningPolicy != null &&
+                warningPolicy.safeForHonda() &&
+                hasStructuralWarningPrecedence(warningPolicy, windowType, factoryWarningActive);
     }
 
     static WindowManager.LayoutParams layoutParams(DisplayPolicy.Layout layout) {
@@ -162,7 +251,8 @@ public final class IndependentDisplayWindowHost implements DisplayManager.Displa
         params.x = layout.x;
         params.y = layout.y;
         params.gravity = Gravity.TOP | Gravity.LEFT;
-        params.type = WindowManager.LayoutParams.TYPE_SYSTEM_OVERLAY;
+        // A lab type allowlist cannot establish physical warning visibility.
+        params.type = DEFAULT_WINDOW_TYPE;
         params.flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE |
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN |
                 WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED;
@@ -213,6 +303,92 @@ public final class IndependentDisplayWindowHost implements DisplayManager.Displa
                 activeGeneration == outputGeneration;
     }
 
+    private final class PlatformSurfaceSession implements SurfaceSession {
+        final FrameLayout root;
+        final TextureViewVideoOutput output;
+        final WindowManager windowManager;
+        boolean added;
+
+        PlatformSurfaceSession(Context displayContext, WindowManager windowManager,
+                               DisplayPolicy.Layout layout, long requestedGeneration,
+                               TextureViewVideoOutput.Listener listener) {
+            this.windowManager = windowManager;
+            this.root = new FrameLayout(displayContext);
+            this.output = new TextureViewVideoOutput(displayContext, listener);
+            this.output.setRotation(layout.rotation);
+            this.root.addView(this.output, new FrameLayout.LayoutParams(
+                    layout.width, layout.height, Gravity.TOP | Gravity.LEFT));
+        }
+
+        public boolean activate(long requestedGeneration) { return output.activate(requestedGeneration); }
+        public void close() { output.close(); }
+    }
+
+    private final class PlatformHostOps implements HostOps {
+        private Handler mainHandler;
+        private DisplayManager displayManager;
+        private DisplayManager.DisplayListener watchedListener;
+
+        public boolean isMainThread() { return Looper.myLooper() == Looper.getMainLooper(); }
+
+        public boolean hasOverlayPermission(Context context) {
+            return context.checkCallingOrSelfPermission(Manifest.permission.SYSTEM_ALERT_WINDOW) ==
+                    PackageManager.PERMISSION_GRANTED;
+        }
+
+        public boolean beginDisplayWatch(Context context, Display display,
+                                         DisplayManager.DisplayListener listener) {
+            displayManager = (DisplayManager) context.getSystemService(Context.DISPLAY_SERVICE);
+            if (displayManager == null || displayManager.getDisplay(display.getDisplayId()) == null ||
+                    !displayManager.getDisplay(display.getDisplayId()).isValid()) {
+                return false;
+            }
+            if (mainHandler == null) mainHandler = new Handler(Looper.getMainLooper());
+            watchedListener = listener;
+            displayManager.registerDisplayListener(listener, mainHandler);
+            return true;
+        }
+
+        public void endDisplayWatch() {
+            DisplayManager manager = displayManager;
+            DisplayManager.DisplayListener listener = watchedListener;
+            displayManager = null;
+            watchedListener = null;
+            if (manager != null && listener != null) manager.unregisterDisplayListener(listener);
+        }
+
+        public Context createWindowContext(Context context, Display display) {
+            return context.createDisplayContext(display);
+        }
+
+        public SurfaceSession createSurfaceSession(Context windowContext, DisplayPolicy.Layout layout,
+                                                   long requestedGeneration,
+                                                   TextureViewVideoOutput.Listener listener) {
+            WindowManager wm = (WindowManager) windowContext.getSystemService(Context.WINDOW_SERVICE);
+            if (wm == null) throw new IllegalStateException("WindowManager unavailable");
+            return new PlatformSurfaceSession(windowContext, wm, layout, requestedGeneration, listener);
+        }
+
+        public void addWindow(SurfaceSession session, DisplayPolicy.Layout layout, int windowType) {
+            if (!isAllowedLabWindowType(windowType)) {
+                throw new IllegalArgumentException("window type cannot match or exceed factory warning overlay");
+            }
+            PlatformSurfaceSession platform = (PlatformSurfaceSession) session;
+            WindowManager.LayoutParams params = layoutParams(layout);
+            params.type = windowType;
+            platform.windowManager.addView(platform.root, params);
+            platform.added = true;
+        }
+
+        public void removeWindow(SurfaceSession session) {
+            PlatformSurfaceSession platform = (PlatformSurfaceSession) session;
+            if (platform.added) {
+                platform.added = false;
+                platform.windowManager.removeViewImmediate(platform.root);
+            }
+        }
+    }
+
     public void onDisplayAdded(int id) { }
 
     public void onDisplayRemoved(int id) {
@@ -240,8 +416,8 @@ public final class IndependentDisplayWindowHost implements DisplayManager.Displa
         catch (RuntimeException ignored) { /* Cleanup cannot depend on diagnostics. */ }
     }
 
-    private static void requireMainThread() {
-        if (Looper.myLooper() != Looper.getMainLooper())
+    private void requireMainThread() {
+        if (!ops.isMainThread())
             throw new IllegalStateException("display window host must be used on the UI thread");
     }
 }
