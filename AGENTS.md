@@ -14,7 +14,7 @@ public Git. Preserve existing worktrees and unrelated changes.
 
 For each experiment, state briefly:
 
-`QUESTION → METHOD → OBSERVATION → CONCLUSION → NEXT ACTION`
+`QUESTION → METHOD → IMPLEMENTATION → TEST → OBSERVATION → CONCLUSION → NEXT ACTION`
 
 Measure whether the method answers the question. Command or test counts alone
 are not success. Do not repeat a campaign when its evidence source cannot
@@ -106,8 +106,36 @@ security, privacy, authentication, warning-priority, restoration, and vehicle
 safety requirements.
 
 A blocked merge, reviewer, or live dependency must not stop independent offline
-work. State the specific dependency, continue unblocked engineering, and keep
-concurrent changes in separate file scopes.
+work. State the specific dependency, continue unblocked engineering within the active assignment.
+
+## One active engineering owner
+
+Astra, Gemini and Claude follow this file. Only one agent may modify the
+project, including private experiments, unless the owner explicitly approves
+parallel work. Assign one primary owner per task. Queue subsequent assignments
+until handoff. Astra coordinates integration and acceptance, Gemini qualifies
+ordinary runtime behavior and Claude challenges architectural assumptions.
+
+Fetch origin before editing. Check the exact PR head and base, registered
+worktrees, all task reservations, staged, unstaged and untracked files and
+the latest issue handoff. Resolve competing ownership before writing. Start
+from the verified remote checkpoint. Also read docs/status/next-action.md
+and the relevant architecture and acceptance records. Plan one bounded cycle
+with accepted and target versions, missing evidence, existing components,
+proposed changes, tests, success criteria, commit boundaries and next decision.
+
+Commit each coherent verified change and immediately publish it through the
+guarded workflow. Compare local, remote branch and PR head SHAs, monitor
+checks and correct failures. End each checkpoint with synchronized status.
+Preserve unfinished work explicitly as incomplete.
+
+Before switching agents, record a handoff on the tracking issue or PR.
+Include owner, assignment, start and end commits, branch and verified remote
+SHA, diff link, tests, skips, failures, hosted state, findings, rejected
+alternatives, precise dependency, accepted and target versions, next action
+and owner, private archive labels, local-only work, worktree and guard state.
+Keep sensitive locations in the private index. Release ownership before the
+next agent begins. Never infer acceptance from a deadline or a lab result.
 
 GitHub Issues and Project #2 are the task source of truth. At task start, read
 this file, README.md, docs/status/current.md, the master roadmap, and the
