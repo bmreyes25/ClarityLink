@@ -655,6 +655,13 @@ static int32_t run_lab_owner_descriptor(void) {
         scoped = (CLReceiverDisplayState){0};
         context.profile.uuid = candidate_uuid;
         input.accepted = CL_RECEIVER_CAP_ALT_SCREEN;
+        primary_display.count = 0;
+        if (cl_info_encode_lab_response(&api, &owner, &context, replacement_generation,
+                &input, &data) != CL_INFO_AUGMENT_INVALID_ARGUMENT || data ||
+            scoped.receiver_initialized || scoped.secondary_descriptor)
+            return 238;
+        primary_display.count = 1;
+        scoped = (CLReceiverDisplayState){0};
         status = cl_info_encode_lab_response(&api, &owner, &context, replacement_generation,
                                              &input, &data);
 #ifdef CL_LAB_JNI

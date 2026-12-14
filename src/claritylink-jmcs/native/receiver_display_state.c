@@ -166,7 +166,9 @@ static CLReceiverDisplayResult lab_validate_descriptor(
         CLCFTypeRef primary = api->array_get_value_at_index(primary_displays, i);
         CLCFTypeRef primary_uuid = api->dictionary_get_value(primary, keys[1]);
         CLCFTypeRef primary_type = api->dictionary_get_value(primary, keys[0]);
-        if ((primary_uuid && api->uuid_equal(primary_uuid, state->profile->uuid)) ||
+        /* Absent identity cannot establish that the candidate is distinct. */
+        if (!primary_uuid) goto done;
+        if (api->uuid_equal(primary_uuid, state->profile->uuid) ||
             (primary_type && api->is_type111(primary_type))) {
             result = CL_RECEIVER_DISPLAY_DUPLICATE;
             goto done;
