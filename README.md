@@ -1,74 +1,77 @@
 # ClarityLink
 
-ClarityLink is an independent research and Android integration project for a 2018 Honda Clarity. Its goal is to keep factory Type110 CarPlay on the center display while routing a legitimate, independent Type111 navigation video stream through the original Honda JMCS receiver to the instrument cluster.
+ClarityLink is an independent research and Android integration project for the 2018 Honda Clarity PHEV. Its goal is to preserve factory Type110 Apple CarPlay on the center display while adding independent, iPhone-origin Type111 navigation video to the instrument cluster.
 
-> **Current state:** The selected architecture is original JMCS plus a standalone Android display. The latest provider-to-renderer implementation is in [open PR #204](https://github.com/bmreyes25/ClarityLink/pull/204), not on main. Its end-to-end lab media is synthetic. Genuine Honda Type111 playback and standalone Display 1 ownership have not been demonstrated.
+> **Project status — December 15, 2026:** Offline integration and display qualification are in progress. The latest published Civic comparison and Clarity display work is in [draft PR #215](https://github.com/bmreyes25/ClarityLink/pull/215), stacked on [PR #213](https://github.com/bmreyes25/ClarityLink/pull/213) and [PR #210](https://github.com/bmreyes25/ClarityLink/pull/210). These changes are not yet merged into main. Accepted development checkpoint: **0.0.1.16**. Genuine Type111 playback on the Clarity has not been demonstrated. No car-ready release is available.
 
-ClarityLink is not affiliated with Honda or Apple.
+ClarityLink is not affiliated with Honda, Mitsubishi Electric, or Apple.
+
+## Special thanks & credits
+
+A special thank you to [@carl0sra1n](https://github.com/carl0sra1n), creator of **[CivicAltScreen](https://github.com/carl0sra1n/CivicAltScreen)**, for sharing his dual-screen CarPlay implementation, answering our compatibility questions, and helping advance native cluster navigation research on Honda's MY16ADA platform. On December 15, 2026, he explicitly granted ClarityLink permission to reuse and adapt his work with attribution. His reported successful Civic implementation is an important reference for our Clarity research.
+
+Thank you also to [@alexpotv](https://github.com/alexpotv) and the authors and contributors of the following projects for their work and inspiration:
+
+| Project | Contribution to our research |
+|---|---|
+| [Clusters](https://github.com/alexpotv/Clusters) | Honda secondary-display presentation and cluster UI research |
+| [openpilot](https://github.com/commaai/openpilot) and [@trung791997's Honda head-unit branch](https://github.com/trung791997/openpilot/tree/honda-hu-dash-map) | Comparative cluster map rendering and graphics performance |
+| [CarPlay-CRV](https://github.com/lylechencm-xh/CarPlay-CRV) and [DiPlay](https://github.com/shihabal3amri/DiPlay) | Android media and display lifecycle comparisons |
+| [DiPlay-GeeLy](https://github.com/tianwenbro/DiPlay-GeeLy) and [ic1101](https://github.com/librick/ic1101) | Comparative automotive display research |
+| MHI2Q-CarPlay-AltScreen, MHI2Q CarPlay, MHI2 AltScreen and MH2P Cluster | Comparative multi-display architecture on other automotive platforms |
+| xcertplay, [LIVI](https://github.com/f-io/LIVI) and [OCBM](https://github.com/lvalen91/ocbm) | Comparative CarPlay receiver and adapter research |
+| [REA](https://github.com/morluto/rea), 0xMovez and [Ghidra](https://github.com/NationalSecurityAgency/ghidra) | Research methodology and analysis tooling |
+
+We appreciate the developers who have shared their work and offered feedback. References and inspiration do not imply that upstream code has been incorporated, that the authors endorse ClarityLink, or that their software is compatible with the Clarity. Upstream licenses, attribution notices and redistribution terms remain applicable. See [research references and provenance](docs/research/references/README.md) and the [Civic compatibility research on the development branch](https://github.com/bmreyes25/ClarityLink/blob/0e499210825d1f7543d949dce6f08b8f858ab781/docs/research/civicaltscreen-compatibility.md).
+
+## Project goals
+
+- Preserve the original factory receiver and center-display CarPlay experience.
+- Establish an independent authorized secondary video stream and a reliable Android API 17 / ARMv7 media and display path.
+- Retain factory audio, input controls, speedometer, power indicator, warnings and reverse-camera priority.
+- Support safe withdrawal, resource cleanup and complete factory restoration.
+- Explore expanded cluster navigation only after the initial navigation region and factory display priorities are qualified.
 
 ## Selected architecture
 
-The target path is:
-
-**iPhone → modernized original Honda JMCS → legitimate independent Type111 video → existing ClarityLink media provider → ReceiverGeneration → JNI → NVIDIA MediaCodec → TextureView → standalone Android Presentation → Honda Display 1 → instrument cluster.**
-
-Factory Type110 CarPlay remains on the center display. ClarityLink does not replace JMCS, build a replacement cluster, or add a second media engine.
+The intended design retains the original Honda JMCS receiver and the existing ClarityLink media engine. Secondary navigation is rendered through an independent Android display host, while Type110 remains on the center screen.
 
 ```mermaid
 flowchart LR
-  phone[iPhone] --> jmcs[Original Honda JMCS]
-  jmcs -->|Factory Type110 stays on center display| center[Center display]
-  jmcs -.->|Authorized Type111 admission and media handoff not established| provider[Existing ClarityLink media provider]
-  subgraph Lab[Campaign 47 synthetic API 17 lab candidate in PR 204]
-    fixtures[Synthetic Type110 and Type111 fixtures] --> provider
-    provider --> generation[ReceiverGeneration]
-    generation --> jni[JNI]
-    jni --> codec[NVIDIA MediaCodec]
-    codec --> texture[TextureView]
-    texture --> presentation[Standalone Android Presentation]
-  end
-  presentation -.->|Honda Display 1 owner handoff and restoration not established| display1[Display 1]
-  display1 --> cluster[Instrument cluster]
+  phone[iPhone] --> jmcs[Original Honda receiver]
+  jmcs -->|Factory Type110| center[Center display]
+  jmcs -.->|Authorized secondary media boundary unverified| provider[ClarityLink media provider]
+  fixtures[Synthetic lab fixtures] --> provider
+  provider --> codec[MediaCodec]
+  codec --> host[Independent Android display host]
+  host -.->|Physical presentation unverified| cluster[Instrument cluster]
 ```
 
-The solid lab path has been exercised with synthetic fixtures. The dashed paths are open Honda integration boundaries. TextureView readback proves content reached the lab SurfaceTexture; it does not prove display composition or physical scanout.
+The laboratory pipeline is not a demonstration of a production receiver integration or physical cluster scanout.
 
 ## Engineering progress
 
-### Original JMCS and native work
+| Area | Evidence and limits |
+|---|---|
+| Factory platform | Offline research identifies Android 4.2.2/API 17, ARMv7 and NVIDIA Tegra, with two logical 800×480 displays. Physical cluster aperture and speedometer composition are unresolved. |
+| Independent display engine | Project-owned synthetic media, renderer lifecycle and withdrawal tests have run in laboratory environments. Factory Display 1 ownership and presentation are not established. |
+| Hardware capacity | An earlier limited NVIDIA decoder probe reported concurrent output at 15 FPS with factory CarPlay disconnected; this is not an integrated vehicle test. |
+| Civic compatibility | Offline comparison and API 17 build work are documented in PR #215. The upstream developer reports working dual-screen playback on his Civic at revision 8b3c5ed; that is not proof of Clarity compatibility. |
+| Realistic software-emulator media | Primary 800×480 decoding remains unqualified; the reported dual-stream test produced no primary output and partial secondary output. Do not equate this with Tegra hardware performance. |
+| Recovery and installation | No qualified vehicle installation or complete restoration has been demonstrated. |
 
-The open development stack records offline analysis of the original JMCS binary, a stock-pass-through modification prototype, API 17/ARMv7 native loading, and an offline callback-to-test-extension demonstration. Main also contains a synthetic native Type111 transaction/receiver prototype and a bounded host-memory raster/lifecycle prototype. Its `/info` augmentation is disabled for zero-initialized profiles and accepts only an explicit synthetic policy. These results help define possible integration boundaries; they do not establish a production extension ABI, genuine session authority, installed modification, or Honda Type111 behavior.
-
-### Campaign 47: synthetic media through the existing engine
-
-PR #204 records a synthetic API 17 pipeline through the persistent provider and ReceiverGeneration, JNI, MediaCodec, and a Presentation-hosted TextureView. Its reported run exercised concurrent Type110 and Type111 fixtures, a 60-second dual-stream soak, secondary withdrawal, stale-frame rejection, Type110 continuity, and cleanup.
-
-The run confirmed fixture content in the TextureView. It did not establish genuine iPhone media, Honda Display 1 admission, WindowManager composition, or physical panel output.
-
-### Campaign 48: safer Type111 withdrawal
-
-PR #204 removes a fallback that could disconnect the whole receiver when Type111-only cleanup could not be confirmed. A native regression verifies that a stale Type111 withdrawal cannot retire a newer stream or interrupt Type110. The intermittent runtime trigger remains unknown, and the added Android failure-path assertion has not run. The correction is not presented as a proven fix to that trigger.
-
-### Separate receiver and Honda evidence
-
-A genuine iPhone Type111 negotiation was observed with a separate PlayPort receiver. That result is useful topology evidence; it is not a ClarityLink receiver session, Honda JMCS authority, or a production credential.
-
-Historical Honda observations and offline artifact analysis exist in the project records, but none demonstrates genuine Type111 playback on Honda or an independent video stream on Display 1. This repository-maintenance work performed no vehicle operation.
+Earlier synthetic pipeline results are recorded in [PR #204](https://github.com/bmreyes25/ClarityLink/pull/204). A separate PlayPort receiver observed iPhone Type111 negotiation; it does not establish Honda JMCS session authority or genuine Clarity playback.
 
 ## Current blockers and roadmap
 
-The main blockers are a supported original-JMCS secondary-display path, legitimate same-session Type111 media delivery, and an authorized standalone Display 1 ownership and restoration contract. Campaign 48 also needs a targeted API 17 failure-path run with event ordering and resource counts.
+1. Establish an authorized, same-session secondary-media boundary while retaining factory Type110.
+2. Resolve the outstanding decoder qualification gap and verify independent display presentation.
+3. Establish the physical Clarity navigation aperture and factory display priority.
+4. Qualify lifecycle behavior, resource usage and complete recovery.
+5. Consider vehicle integration only after the required technical and vehicle-safety review, independent recovery evidence and explicit owner approval.
+6. Evaluate expanded navigation layout after initial integration is demonstrated.
 
-The next task is **CL-T111-DIRECT-INTEGRATION-53**: continue offline work on original-JMCS secondary-display support while preserving Type110. It uses [`alexpotv/Clusters`](https://github.com/alexpotv/Clusters/tree/2b9844e4c174df281de99e8e084ae7ee52ad1f61) as a comparative Honda external-display reference; that 10th-generation Civic project does not prove compatibility with the 2018 Clarity. See the [authoritative next-action roadmap](docs/status/next-action.md) for scope and evidence limits.
-
-1. Establish the missing original-JMCS secondary-display functionality offline while proving stock Type110 stays unchanged.
-2. Establish legitimate independent Type111 media delivery tied to the authenticated JMCS session.
-3. Connect genuine authorized video through the existing ClarityLink media engine.
-4. Establish standalone Mitsubishi Display 1 ownership, warning priority, withdrawal, and restoration.
-5. Consider physical integration only after technical review, qualified vehicle-safety review, exact owner authorization, and independently evidenced restoration prerequisites.
-6. Refine display sizing and image quality.
-
-Do not restart completed native, provider, ReceiverGeneration, JNI, MediaCodec, TextureView, or Presentation work. Do not expand generic simulators or start another synthetic benchmark.
+Follow [Issue #62](https://github.com/bmreyes25/ClarityLink/issues/62) and the [development board](https://github.com/users/bmreyes25/projects/2) for active work. The integration PRs contain newer evidence than the corresponding main-branch status documents until normal review and merge are complete.
 
 ## Repository guide
 
