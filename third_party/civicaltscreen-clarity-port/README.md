@@ -1,6 +1,6 @@
 # CivicAltScreen Clarity feasibility port
 
-This is a one-time, offline port of CivicAltScreen `4d1bb75508142f1fbaed76ca6445208072f3cb56` for Clarity platform qualification. Original implementation and attribution are retained. The owner reports author permission; the grant's public redistribution terms remain unverified.
+This is a one-time, offline port of [CivicAltScreen by carl0sra1n](https://github.com/carl0sra1n/CivicAltScreen), pinned at `4d1bb75508142f1fbaed76ca6445208072f3cb56`, for Clarity platform qualification. Original implementation and author attribution are retained. The owner confirms the author's grant permits public redistribution of modified source with attribution.
 
 ## Target and adaptation
 
