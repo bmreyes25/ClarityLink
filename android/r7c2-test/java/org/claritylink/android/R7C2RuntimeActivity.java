@@ -1455,6 +1455,20 @@ public final class R7C2RuntimeActivity extends Activity {
         in.close(); return Base64.decode(out.toByteArray(),Base64.DEFAULT);
     }
 
+    private void admitFixtureSecondary(long receiver, long generation, int connection,
+                                       long child, byte[] config, byte[] firstFrame) {
+        if (NativeBridge.nativeTestSecondaryEvent(receiver, generation, connection, child, true) ||
+                !NativeBridge.nativeTestSecondaryEvent(receiver, generation, connection, child, false))
+            throw new IllegalStateException("unexpected fixture setup order");
+        if (NativeBridge.nativeTestProviderIngestAt(receiver, generation, config,
+                packet(generation, 111, connection, firstFrame), 1L, 64, 64, child))
+            throw new IllegalStateException("secondary admitted before fixture peer event");
+        if (NativeBridge.nativeTestSecondaryEvent(receiver, generation + 1, connection, child, true) ||
+                NativeBridge.nativeTestSecondaryEvent(receiver, generation, connection, child + 1, true) ||
+                !NativeBridge.nativeTestSecondaryEvent(receiver, generation, connection, child, true))
+            throw new IllegalStateException("fixture generation mismatch");
+    }
+
     private void runIntegratedMediaCodec(Surface primary, Surface secondary) throws Exception {
         if (secondaryDisplay == null || !secondaryDisplay.isValid() || primary == null || secondary == null)
             throw new IllegalStateException("distinct logical Presentation display and Surfaces required");
@@ -1514,6 +1528,7 @@ public final class R7C2RuntimeActivity extends Activity {
             }
             if(NativeBridge.nativeTestProviderIdentity(receiver)!=persistentProviderId)
                 throw new IllegalStateException("provider identity changed across JNI ingress calls");
+            admitFixtureSecondary(receiver, generation, 1101, 1, config111, secondaryFrames[0]);
             for (int i=0;i<secondaryFrames.length;i++) {
                 long frameStart = SystemClock.elapsedRealtimeNanos();
                 if (!NativeBridge.nativeTestProviderIngestAt(receiver, generation,
@@ -1560,6 +1575,7 @@ public final class R7C2RuntimeActivity extends Activity {
             if(NativeBridge.nativeTestProviderIngestAt(receiver,generation,
                     config111,packet(generation,111,1101,secondaryFrames[0]),205000L,64,64,1))
                 throw new IllegalStateException("retired Type111 binding accepted a delayed frame");
+            admitFixtureSecondary(receiver, generation, 1102, 2, config111, secondaryFrames[0]);
             int restartedFrames=0;
             for(int i=0;i<secondaryFrames.length;i++) {
                 if (!NativeBridge.nativeTestProviderIngestAt(receiver,generation,

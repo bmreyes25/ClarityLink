@@ -31,6 +31,9 @@ public final class NativeBridge {
     public static native boolean nativeTestProviderIngestAt(long receiverHandle, long generation,
             byte[] codecConfiguration, byte[] packet, long presentationTimeUs,
             int width, int height, long streamGeneration);
+    /** Diagnostic build only. Model setup delivery, then a separate fixture peer event. */
+    static native boolean nativeTestSecondaryEvent(long receiverHandle, long generation,
+            int connection, long child, boolean peerReady);
     public static native boolean nativeTestProviderEnd(long receiverHandle, int stream,
             long streamGeneration, long presentationTimeUs);
     /** Synchronously retires the synthetic Type111 binding before its Surface is released. */

@@ -191,7 +191,7 @@ public final class ClarityLinkDisplayActivity extends Activity
     private boolean securityProducerBound;
     private boolean type111RunStarted;
     private volatile Thread type111FixtureWorker;
-    private volatile FixtureRunToken type111FixtureRunToken;
+    private volatile FixtureRunToken activeFixtureRun;
     private boolean compositorBound;
     private ServiceConnection ownerDeathObserverConnection;
     private boolean ownerDeathObserverBound;
@@ -214,7 +214,7 @@ public final class ClarityLinkDisplayActivity extends Activity
     private IBinder primaryLabSinkBinder;
     // The Type110 service owns the parent lifetime. The Activity is the Type111 View
     // child and may die/recreate independently without revoking the parent session.
-    private IBinder ownerLifetimeToken;
+    private IBinder ownerLifetimeBinder;
     private IBinder compositorEndpoint;
     private IBinder observedCompositorBinder;
     private IBinder.DeathRecipient compositorDeathRecipient;
@@ -232,12 +232,12 @@ public final class ClarityLinkDisplayActivity extends Activity
     private final ServiceConnection primarySinkConnection = new ServiceConnection() {
         public void onServiceConnected(ComponentName name, IBinder service) {
             primaryLabSinkBinder = service;
-            ownerLifetimeToken = service;
+            ownerLifetimeBinder = service;
             startIpcSessionWhenReady();
         }
         public void onServiceDisconnected(ComponentName name) {
             primaryLabSinkBinder = null;
-            ownerLifetimeToken = null;
+            ownerLifetimeBinder = null;
             if (active && !closing && !reentrantTeardownInProgress)
                 stopOwnedDisplay("type110-lab-sink-disconnected");
             else if (reentrantTeardownInProgress)
@@ -415,8 +415,8 @@ public final class ClarityLinkDisplayActivity extends Activity
         if (!active || closing || activeGeneration <= 0 || ipcSessionStartAttempted ||
                 compositorEndpoint == null || primaryLabSinkBinder == null) return;
         ipcSessionStartAttempted = true;
-        FrameIpcClient client = new FrameIpcClient(compositorEndpoint, ownerLifetimeToken);
-        FrameIpcClient primaryClient = new FrameIpcClient(compositorEndpoint, ownerLifetimeToken);
+        FrameIpcClient client = new FrameIpcClient(compositorEndpoint, ownerLifetimeBinder);
+        FrameIpcClient primaryClient = new FrameIpcClient(compositorEndpoint, ownerLifetimeBinder);
         try {
             FrameStreamIdentity primaryIdentity = FrameLabSink.queryIdentity(primaryLabSinkBinder);
             if (primaryIdentity == null || primaryIdentity.streamType != FrameStreamIdentity.TYPE110 ||
@@ -441,7 +441,7 @@ public final class ClarityLinkDisplayActivity extends Activity
                         "type111_state_created=false query_valid=false");
             }
             if (!FrameIpcClient.openParentAuthority(compositorEndpoint, primaryIdentity,
-                    primaryLabSinkBinder, ownerLifetimeToken))
+                    primaryLabSinkBinder, ownerLifetimeBinder))
                 throw new IllegalStateException("type110_parent_authority_open_rejected");
             int primaryRemotePid;
             int remotePid;
@@ -480,7 +480,7 @@ public final class ClarityLinkDisplayActivity extends Activity
                 if (!"frame_contract_rejected".equals(staleFrame) &&
                         !"stream_identity_rejected".equals(staleFrame))
                     throw new IllegalStateException("stale_type111_frame_not_rejected");
-                FrameLabSink.Stats stats = FrameLabSink.queryStats(primaryLabSinkBinder, ownerLifetimeToken);
+                FrameLabSink.Stats stats = FrameLabSink.queryStats(primaryLabSinkBinder, ownerLifetimeBinder);
                 primaryClient = stats == null ? null : FrameIpcClient.attachExistingType110(
                         compositorEndpoint, primaryIdentity, stats.frameId + 1L);
                 if (client == null || primaryClient == null)
@@ -560,7 +560,7 @@ public final class ClarityLinkDisplayActivity extends Activity
                 reattachSessionId = 0L;
                 lifecycleReattachPending = false;
             }
-            FrameLabSink.Stats sinkStats = FrameLabSink.queryStats(primaryLabSinkBinder, ownerLifetimeToken);
+            FrameLabSink.Stats sinkStats = FrameLabSink.queryStats(primaryLabSinkBinder, ownerLifetimeBinder);
             if (sinkStats == null || sinkStats.pid == android.os.Process.myPid())
                 throw new IllegalStateException("type110_sink_process_not_isolated");
             log("IPC_SESSION_STARTED generation=" + activeGeneration + " remote_pid=" + remotePid
@@ -603,7 +603,75 @@ public final class ClarityLinkDisplayActivity extends Activity
                 FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT);
         button.topMargin = 128;
         root.addView(lab, button);
+        if (isEmulator()) {
+            Button layout = new Button(this);
+            layout.setText("Layout preview");
+            layout.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) { editLabLayout(); }
+            });
+            FrameLayout.LayoutParams position = new FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT);
+            position.topMargin = 200;
+            root.addView(layout, position);
+        }
         setContentView(root);
+    }
+
+    private void editLabLayout() {
+        if (!isEmulator() || !active || closing || renderer == null) return;
+        final ClarityLinkContentView target = renderer.contentView();
+        final long generation = activeGeneration;
+        if (target == null) return;
+        android.widget.LinearLayout fields = new android.widget.LinearLayout(this);
+        fields.setOrientation(android.widget.LinearLayout.VERTICAL);
+        final android.widget.Spinner placement = new android.widget.Spinner(this);
+        placement.setAdapter(new android.widget.ArrayAdapter<String>(this,
+                android.R.layout.simple_spinner_dropdown_item,
+                new String[]{"Navigation only", "Music left", "Music right", "Music top", "Music bottom"}));
+        fields.addView(placement);
+        final android.widget.CheckBox night = new android.widget.CheckBox(this);
+        night.setText("Night colors");
+        night.setChecked(true);
+        fields.addView(night);
+        String[] labels = {"Panel width or height", "Font size", "Artwork size",
+                "Background opacity (0–255)", "Horizontal margin", "Vertical margin"};
+        int[] defaults = {200, 14, 48, 210, 0, 0};
+        final android.widget.EditText[] values = new android.widget.EditText[labels.length];
+        for (int i = 0; i < labels.length; ++i) {
+            TextView label = new TextView(this);
+            label.setText(labels[i]);
+            fields.addView(label);
+            values[i] = new android.widget.EditText(this);
+            values[i].setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+            values[i].setText(Integer.toString(defaults[i]));
+            fields.addView(values[i]);
+        }
+        android.widget.ScrollView scroll = new android.widget.ScrollView(this);
+        scroll.addView(fields);
+        new android.app.AlertDialog.Builder(this).setTitle("Synthetic layout")
+            .setView(scroll).setNegativeButton("Cancel", null)
+            .setPositiveButton("Apply", new android.content.DialogInterface.OnClickListener() {
+                public void onClick(android.content.DialogInterface dialog, int which) {
+                    if (!active || closing || generation != activeGeneration || renderer == null ||
+                            target != renderer.contentView()) return;
+                    try {
+                        int[] v = new int[values.length];
+                        for (int i = 0; i < v.length; ++i)
+                            v[i] = Integer.parseInt(values[i].getText().toString());
+                        int index = placement.getSelectedItemPosition();
+                        boolean music = index > 0;
+                        RendererViewport.Track track = music ? new RendererViewport.Track(
+                                "Night train", "Station", 49, 185, 2,
+                                new int[]{0xff005599, 0xff55aa99, 0xff8899cc, 0xff112233}) : null;
+                        boolean applied = target.applyLabLayout(generation,
+                                v[4], v[5], track, music ? RendererViewport.Edge.values()[index - 1] : null,
+                                v[0], v[1], v[2], v[3], night.isChecked());
+                        setStatus(applied ? "Layout applied" : "Layout unavailable");
+                    } catch (IllegalArgumentException invalid) {
+                        setStatus("Invalid layout. Previous layout retained.");
+                    }
+                }
+            }).show();
     }
 
     private void setStatus(String message) {
@@ -675,7 +743,7 @@ public final class ClarityLinkDisplayActivity extends Activity
         ipcSessionStartAttempted = false;
         compositorEndpoint = null;
         primaryLabSinkBinder = null;
-        ownerLifetimeToken = null;
+        ownerLifetimeBinder = null;
         ipcSubmitted = false;
         canvasDrawLogged = false;
         rendererScenarioValidated = false;
@@ -1324,8 +1392,8 @@ public final class ClarityLinkDisplayActivity extends Activity
         }
         if (type111RunStarted) return;
         type111RunStarted = true;
-        final FixtureRunToken runToken = new FixtureRunToken();
-        type111FixtureRunToken = runToken;
+        final FixtureRunToken fixtureRun = new FixtureRunToken();
+        activeFixtureRun = fixtureRun;
         // Reattached activities share the long-lived Type110 receiver. Give
         // each replacement's synthetic fixture a strictly later timestamp
         // epoch so repeated View processes do not replay the first cycle's
@@ -1669,7 +1737,7 @@ public final class ClarityLinkDisplayActivity extends Activity
                             "binder_generation=" + binderGeneration + " type110_independent=true " +
                             "authentication=lab_fixture_only");
                     FrameStreamIdentity type110Identity = primaryLabIpcClient.streamIdentity();
-                    FrameLabSink.Stats type110Final = FrameLabSink.queryStats(primaryLabSinkBinder, ownerLifetimeToken);
+                    FrameLabSink.Stats type110Final = FrameLabSink.queryStats(primaryLabSinkBinder, ownerLifetimeBinder);
                     if (type110Identity == null || type110Final == null)
                         throw new IllegalStateException("type110_survivor_receipt_unavailable");
                     if (delayedDeathCallbackTest && reattachSessionId <= 0L &&
@@ -1731,7 +1799,7 @@ public final class ClarityLinkDisplayActivity extends Activity
                         });
                         return;
                     }
-                    if (runToken.isCancelled() || !active || closing) {
+                    if (fixtureRun.isCancelled() || !active || closing) {
                         log("CL_R4A_FIXTURE_CANCELLED_BY_VIEW_LIFECYCLE parent_session_preserved=true");
                         return;
                     }
@@ -1742,7 +1810,7 @@ public final class ClarityLinkDisplayActivity extends Activity
                         Type111ControlClient reattachControl = type111ControlClient;
                         boolean finalReplacementTeardown = !multipleViewReplacementTest ||
                                 viewReplacementOrdinal >= 3;
-                        if (finalReplacementTeardown && !runToken.claimTeardown()) {
+                        if (finalReplacementTeardown && !fixtureRun.claimTeardown()) {
                             log("CL_R4A_FIXTURE_CANCELLED_BEFORE_PARENT_TEARDOWN parent_session_preserved=true");
                             return;
                         }
@@ -1792,7 +1860,7 @@ public final class ClarityLinkDisplayActivity extends Activity
                 } catch (Throwable failure) {
                     reentrantTeardownInProgress = false;
                     Log.e(TAG, "CL_R4_TYPE111_BUFFER_DECODE_BINDER_VIEW_FAIL", failure);
-                    if (!runToken.isCancelled()) {
+                    if (!fixtureRun.isCancelled()) {
                         try {
                             closeType111Lab("type111_fixture_failed");
                         } catch (Throwable cleanupFailure) {
@@ -2703,7 +2771,7 @@ public final class ClarityLinkDisplayActivity extends Activity
         IBinder sink = primaryLabSinkBinder;
         requireType111(client != null && sink != null, "type110_primary_lab_ipc_registered");
         FrameLabSink.Stats before;
-        try { before = FrameLabSink.queryStats(sink, ownerLifetimeToken); }
+        try { before = FrameLabSink.queryStats(sink, ownerLifetimeBinder); }
         catch (android.os.DeadObjectException ownerSinkDied) {
             if (type110SinkFailureTest)
                 throw new ExpectedType110SinkLoss(client.streamIdentity().sessionId, ownerSinkDied);
@@ -2718,7 +2786,7 @@ public final class ClarityLinkDisplayActivity extends Activity
                 "type110_stream_session_matches_shared_binder_session");
         submitDecodedFrame(frame, identity.streamGeneration, false, client, true);
         FrameLabSink.Stats after;
-        try { after = FrameLabSink.queryStats(sink, ownerLifetimeToken); }
+        try { after = FrameLabSink.queryStats(sink, ownerLifetimeBinder); }
         catch (android.os.DeadObjectException ownerSinkDied) {
             if (type110SinkFailureTest)
                 throw new ExpectedType110SinkLoss(identity.sessionId, ownerSinkDied);
@@ -2735,7 +2803,7 @@ public final class ClarityLinkDisplayActivity extends Activity
 
     private FrameLabSink.Stats queryType110StatsOrThrow(String failureCode) {
         try {
-            FrameLabSink.Stats stats = FrameLabSink.queryStats(primaryLabSinkBinder, ownerLifetimeToken);
+            FrameLabSink.Stats stats = FrameLabSink.queryStats(primaryLabSinkBinder, ownerLifetimeBinder);
             if (stats == null) throw new IllegalStateException(failureCode);
             return stats;
         } catch (android.os.RemoteException failure) {
@@ -2865,7 +2933,7 @@ public final class ClarityLinkDisplayActivity extends Activity
                     "stale_reason=" + stalePrimary);
 
             submitType110DecodedFrame(decodedType110, binderGeneration);
-            FrameLabSink.Stats type110Progress = FrameLabSink.queryStats(primaryLabSinkBinder, ownerLifetimeToken);
+            FrameLabSink.Stats type110Progress = FrameLabSink.queryStats(primaryLabSinkBinder, ownerLifetimeBinder);
             requireType111(type110Progress != null && type110Progress.frameId > 0,
                     "type110_progressed_while_type111_handler_blocked");
             requireType111(viewSink.queuedFrameCount() == FrameViewSink.MAX_QUEUED_FRAMES,
@@ -3243,8 +3311,8 @@ public final class ClarityLinkDisplayActivity extends Activity
         if (closing) return;
         closing = true;
         active = false;
-        FixtureRunToken runToken = type111FixtureRunToken;
-        if (runToken != null) runToken.cancelForDetach();
+        FixtureRunToken fixtureRun = activeFixtureRun;
+        if (fixtureRun != null) fixtureRun.cancelForDetach();
         type111RunStarted = false;
         Thread fixtureWorker = type111FixtureWorker;
         if (fixtureWorker != null && fixtureWorker != Thread.currentThread() &&
@@ -3271,8 +3339,8 @@ public final class ClarityLinkDisplayActivity extends Activity
         if (closing || (!active && displayHost == null && renderer == null)) return;
         closing = true;
         active = false;
-        FixtureRunToken runToken = type111FixtureRunToken;
-        if (runToken != null) runToken.cancelForDetach();
+        FixtureRunToken fixtureRun = activeFixtureRun;
+        if (fixtureRun != null) fixtureRun.cancelForDetach();
         type111RunStarted = false;
         Thread fixtureWorker = type111FixtureWorker;
         if (fixtureWorker != null) fixtureWorker.interrupt();

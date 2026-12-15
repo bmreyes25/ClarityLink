@@ -381,12 +381,14 @@ Java_org_claritylink_android_NativeBridge_nativeTestProviderIngestAt(JNIEnv* env
   auto result = found->second->enqueue({static_cast<uint64_t>(id), packet_generation,
       static_cast<uint64_t>(streamGeneration), type, connection, static_cast<uint64_t>(timestamp),
       static_cast<uint32_t>(width), static_cast<uint32_t>(height), config, payload});
-  if (result == claritylink::AuthorizedMediaProvider::Result::Stale &&
+  if (type == StreamType::Type110 &&
+      result == claritylink::AuthorizedMediaProvider::Result::Stale &&
       found->second->bind(type, connection, static_cast<uint64_t>(streamGeneration),
                           static_cast<uint32_t>(width), static_cast<uint32_t>(height)))
     result = found->second->enqueue({static_cast<uint64_t>(id), packet_generation,
         static_cast<uint64_t>(streamGeneration), type, connection, static_cast<uint64_t>(timestamp),
         static_cast<uint32_t>(width), static_cast<uint32_t>(height), config, std::move(payload)});
+  if (result == claritylink::AuthorizedMediaProvider::Result::Stale) return JNI_FALSE;
   if (result != claritylink::AuthorizedMediaProvider::Result::Accepted) {
     char message[96]; std::snprintf(message, sizeof(message), "provider enqueue rejected result=%d",
         static_cast<int>(result));
@@ -418,6 +420,34 @@ Java_org_claritylink_android_NativeBridge_nativeTestIngestSyntheticPacketAt(JNIE
       packet_generation != static_cast<uint64_t>(generation)) return JNI_FALSE;
   return receiver->ingest(packet_generation, connection, packet, static_cast<uint64_t>(timestamp)) ? JNI_TRUE : JNI_FALSE;
 } catch (...) { fail(env, "timestamped synthetic media processing failed"); return JNI_FALSE; }
+
+// Synthetic test events only. Media submission cannot authorize secondary use.
+#if defined(CLARITYLINK_TEST_DIAGNOSTICS)
+extern "C" JNIEXPORT jboolean JNICALL
+Java_org_claritylink_android_NativeBridge_nativeTestSecondaryEvent(JNIEnv*, jclass,
+    jlong id, jlong generation, jint connection, jlong child, jboolean peerReady) try {
+  if (generation <= 0 || child <= 0 || connection <= 0 || connection > 65535) return JNI_FALSE;
+  auto receiver = receivers.get(id);
+  if (!receiver) return JNI_FALSE;
+  {
+    std::lock_guard<std::mutex> lock(registry_mutex);
+    if (!lab_receivers.count(id)) return JNI_FALSE;
+  }
+  std::lock_guard<std::mutex> lock(provider_mutex);
+  auto found = providers.find(id);
+  if (found == providers.end()) return JNI_FALSE;
+  auto& provider = *found->second;
+  const auto parent = static_cast<uint64_t>(generation);
+  const auto stream = static_cast<uint64_t>(child);
+  const auto handle = static_cast<uint16_t>(connection);
+  uint32_t width = 0, height = 0;
+  if (!receiver->admitted_stream_format(StreamType::Type111, handle, parent, width, height))
+    return JNI_FALSE;
+  if (peerReady) return provider.confirm_peer_authorized(parent, stream) ? JNI_TRUE : JNI_FALSE;
+  return provider.bind(StreamType::Type111, handle, stream, width, height) &&
+         provider.enable_stream(StreamType::Type111, parent, stream) ? JNI_TRUE : JNI_FALSE;
+} catch (...) { return JNI_FALSE; }
+#endif
 
 extern "C" JNIEXPORT jboolean JNICALL
 Java_org_claritylink_android_NativeBridge_nativeTestProviderEnd(JNIEnv* env, jclass,

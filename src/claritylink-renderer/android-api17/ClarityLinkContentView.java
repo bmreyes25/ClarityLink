@@ -33,6 +33,7 @@ public final class ClarityLinkContentView extends View implements HostedContentL
     private boolean sharedConverter;
     private final Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.DITHER_FLAG);
     private RendererViewport rendererViewport = RendererViewport.fullCanvasTestOnly();
+    private RendererViewport admittedViewport = rendererViewport;
 
     /** Converter-thread only: one frame-sized ARGB array reused for every conversion; freed with the View. */
     private int[] argbScratch;
@@ -131,6 +132,7 @@ public final class ClarityLinkContentView extends View implements HostedContentL
             if (closed || !sessionStarted || activeGeneration != oldGeneration)
                 throw new IllegalStateException("frame session generation mismatch");
             clearQueuedLocked();
+            rendererViewport = admittedViewport;
             activeGeneration = newGeneration;
             latestSubmittedTimestampNs = -1L;
             displayedGeneration = 0L;
@@ -338,7 +340,8 @@ public final class ClarityLinkContentView extends View implements HostedContentL
         int viewHeight = getHeight();
         if (bitmap == null || bitmap.isRecycled() || crop == null || viewWidth <= 0 || viewHeight <= 0)
             return;
-        Rect safe = viewport.scaledSafeArea(viewWidth, viewHeight);
+        Rect safe = viewport.panel == null ? viewport.scaledSafeArea(viewWidth, viewHeight)
+                : viewport.scaledInside(viewport.panel.navigation, viewWidth, viewHeight);
         if (safe.isEmpty()) return;
         boolean quarterTurn = rotation == 90 || rotation == 270;
         float rotatedWidth = quarterTurn ? crop.height() : crop.width();
@@ -404,10 +407,54 @@ public final class ClarityLinkContentView extends View implements HostedContentL
         int save = canvas.save();
         try {
             if (!viewport.clip(canvas, viewWidth, viewHeight)) return false;
+            if (viewport.panel != null) {
+                drawPanel(canvas, viewport.panel, viewWidth, viewHeight);
+                if (!canvas.clipRect(viewport.scaledInside(viewport.panel.navigation,
+                                                          viewWidth, viewHeight))) return false;
+            }
             if (rotation != 0) canvas.rotate(rotation, centerX, centerY);
             canvas.drawBitmap(bitmap, crop, destination, paint);
             return true;
         } finally { canvas.restoreToCount(save); }
+    }
+
+    private static String clock(int seconds) {
+        return (seconds / 60) + ":" + (seconds % 60 < 10 ? "0" : "") + (seconds % 60);
+    }
+
+    private static void drawPanel(Canvas canvas, RendererViewport.Panel panel, int w, int h) {
+        int saved = canvas.save();
+        try {
+            canvas.scale((float) w / RendererViewport.LOGICAL_WIDTH,
+                         (float) h / RendererViewport.LOGICAL_HEIGHT);
+            RendererViewport.Bounds b = panel.area;
+            canvas.translate(b.left, b.top);
+            int width = b.right - b.left, height = b.bottom - b.top;
+            if (!canvas.clipRect(0, 0, width, height)) return;
+            Paint ink = new Paint(Paint.ANTI_ALIAS_FLAG);
+            ink.setColor(panel.night ? 0xff101820 : 0xfff6f8fa);
+            ink.setAlpha(panel.alpha);
+            canvas.drawRect(0, 0, width, height, ink);
+            int savedArt = canvas.save();
+            canvas.translate(8, (height - panel.art) / 2);
+            RendererViewport.Track track = panel.track;
+            track.drawArt(canvas, panel.art);
+            canvas.restoreToCount(savedArt);
+            int x = panel.art + 16, start = (height - 4 * panel.font) / 2;
+            ink.setColor(panel.night ? 0xfff6f8fa : 0xff101820);
+            ink.setTextSize(panel.font);
+            canvas.drawText(track.title, x, start + panel.font, ink);
+            canvas.drawText(track.artist, x, start + 2.25f * panel.font, ink);
+            ink.setTextSize(panel.font * 0.8f);
+            canvas.drawText(clock(track.elapsed) + " / " + clock(track.duration),
+                            x, start + 3.5f * panel.font, ink);
+            int y = start + 4 * panel.font;
+            ink.setColor(0xff76818a);
+            canvas.drawRect(x, y, width - 8, y + 3, ink);
+            ink.setColor(panel.night ? 0xff57ded2 : 0xff00665d);
+            canvas.drawRect(x, y, x + (width - 8 - x) * ((float) track.elapsed / track.duration),
+                            y + 3, ink);
+        } finally { canvas.restoreToCount(saved); }
     }
 
     @Override protected void onSizeChanged(int width, int height, int oldWidth, int oldHeight) {
@@ -439,9 +486,24 @@ public final class ClarityLinkContentView extends View implements HostedContentL
         if (viewport == null) throw new IllegalArgumentException("viewport required");
         synchronized (stateLock) {
             if (closed) throw new IllegalStateException("content view is closed");
-            rendererViewport = viewport;
+            admittedViewport = rendererViewport = viewport;
         }
         invalidate();
+    }
+
+    /** A rejected edit leaves the last good layout on this generation unchanged. */
+    public boolean applyLabLayout(long generation, int horizontal, int vertical,
+            RendererViewport.Track track, RendererViewport.Edge edge,
+            int extent, int font, int art, int alpha, boolean night) {
+        requireUiThread();
+        synchronized (stateLock) {
+            if (closed || hostSuspended || generation <= 0 || activeGeneration != generation) return false;
+            RendererViewport next = admittedViewport.inset(horizontal, vertical);
+            if (track != null) next = next.withPanel(track, edge, extent, font, art, alpha, night);
+            rendererViewport = next;
+        }
+        invalidate();
+        return true;
     }
 
     /** Clears pixels immediately and rejects frames until a matching resume. */

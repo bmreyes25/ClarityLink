@@ -32,6 +32,89 @@ public final class RendererViewport {
         }
     }
 
+    /** Caller-supplied, owned test metadata only. Never query a factory app. */
+    public static final class Track {
+        public final String title, artist;
+        public final int elapsed, duration, side;
+        private final int[] artwork;
+        public Track(String title, String artist, int elapsed, int duration, int side, int[] pixels) {
+            if (title == null || artist == null || title.length() > 128 || artist.length() > 128 ||
+                    elapsed < 0 || duration <= 0 || elapsed > duration || side < 1 || side > 256 ||
+                    pixels == null || pixels.length != side * side)
+                throw new IllegalArgumentException("invalid fixture metadata");
+            this.title = title;
+            this.artist = artist;
+            this.elapsed = elapsed;
+            this.duration = duration;
+            this.side = side;
+            artwork = pixels.clone();
+        }
+        int pixel(int index) { return artwork[index]; }
+        void drawArt(Canvas canvas, int size) {
+            canvas.scale((float) size / side, (float) size / side);
+            canvas.drawBitmap(artwork, 0, side, 0, 0, side, side, true, null);
+        }
+    }
+
+    public enum Edge { LEFT, RIGHT, TOP, BOTTOM }
+
+    /** An immutable, validated split inside the existing safe area. */
+    public static final class Panel {
+        public final Track track;
+        public final Bounds area, navigation;
+        public final int font, art, alpha;
+        public final boolean night;
+        private Panel(Bounds b, Track track, Edge edge, int extent, int font,
+                      int art, int alpha, boolean night) {
+            if (track == null || edge == null || extent <= 0 || extent > LOGICAL_WIDTH ||
+                    font < 10 || font > 40 || art < 16 || art > 256 || alpha < 0 || alpha > 255)
+                throw new IllegalArgumentException("invalid panel style");
+            int l = b.left, t = b.top, r = b.right, d = b.bottom;
+            switch (edge) {
+                case LEFT: area = new Bounds(l, t, l + extent, d); l += extent; break;
+                case RIGHT: area = new Bounds(r - extent, t, r, d); r -= extent; break;
+                case TOP: area = new Bounds(l, t, r, t + extent); t += extent; break;
+                default: area = new Bounds(l, d - extent, r, d); d -= extent;
+            }
+            navigation = new Bounds(l, t, r, d);
+            if (r - l < 64 || d - t < 64 || area.right - area.left < art + 9 * font + 24 ||
+                    area.bottom - area.top < Math.max(art, 4 * font) + 16)
+                throw new IllegalArgumentException("insufficient panel or navigation space");
+            this.track = track;
+            this.font = font;
+            this.art = art;
+            this.alpha = alpha;
+            this.night = night;
+        }
+    }
+
+    public final Panel panel;
+    public RendererViewport withPanel(Track track, Edge edge, int extent, int font,
+                                      int art, int alpha, boolean night) {
+        return new RendererViewport(this, new Panel(safeArea, track, edge, extent, font,
+                                                    art, alpha, night));
+    }
+
+    /** Insets can only reduce the currently admitted safe rectangle. */
+    public RendererViewport inset(int x, int y) {
+        if (x < 0 || y < 0 || x >= LOGICAL_WIDTH || y >= LOGICAL_HEIGHT)
+            throw new IllegalArgumentException("invalid margins");
+        Bounds b = safeArea;
+        return new RendererViewport(viewArea, new Bounds(b.left + x, b.top + y,
+                b.right - x, b.bottom - y), protectedRegions, SYNTHETIC_TEST_ONLY);
+    }
+
+    public RendererViewport navigationOnly() {
+        return panel == null ? this : new RendererViewport(this, null);
+    }
+
+    private RendererViewport(RendererViewport base, Panel next) {
+        viewArea = base.viewArea;
+        safeArea = base.safeArea;
+        protectedRegions = base.protectedRegions;
+        panel = next;
+    }
+
     private final Bounds safeArea;
     private final Bounds viewArea;
     private final List<Bounds> protectedRegions;
@@ -53,6 +136,7 @@ public final class RendererViewport {
             if (bounds == null) throw new IllegalArgumentException("null protected region");
             copy.add(bounds);
         }
+        panel = null;
         this.viewArea = viewArea;
         this.safeArea = safeArea;
         this.protectedRegions = Collections.unmodifiableList(copy);
@@ -84,6 +168,10 @@ public final class RendererViewport {
 
     /** Scales the allowed safe area inward so fractional edges never admit outside pixels. */
     public Rect scaledSafeArea(int viewWidth, int viewHeight) {
+        return scaledInside(safeArea, viewWidth, viewHeight);
+    }
+
+    Rect scaledInside(Bounds safeArea, int viewWidth, int viewHeight) {
         if (viewWidth <= 0 || viewHeight <= 0)
             throw new IllegalArgumentException("positive view size required");
         int left = (int) ((((long) safeArea.left * viewWidth) + LOGICAL_WIDTH - 1) / LOGICAL_WIDTH);
