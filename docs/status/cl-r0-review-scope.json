@@ -84,7 +84,7 @@
       },
       {
         "path": "docs/status/current.md",
-        "sha256": "4a400f55bf2c9f3cbcd589996ded337236e60957e3967d01524722be366ae36e"
+        "sha256": "d4940bbdb44a112681e4dcbb19e8e5ddd3620bbad6e6c8c7737f8b8ee77219cc"
       },
       {
         "path": "docs/status/milestones.json",
@@ -520,5 +520,5 @@
   "workflow_review_note": " CL-T111-MIB2-COMPARATIVE-ENGINEERING-66 (2026-12-12): refreshed the README.md exact-content digest after linking the published comparative engineering result. Integrity refresh only; no historical CL-R0 review or approval claim is extended. CL-T111-NATIVE-PRODUCER-RUNTIME-67 (2026-12-12): refreshed exact-content hashes for README.md and docs/status/current.md after recording the compiled API17 ARM producer runtime. Integrity refresh only; it does not extend historical CL-R0 review or claim independent approval.",
   "campaign68_integrity_note": "Campaign 68 publication follow-up (2026-12-12): refreshed only the exact-content SHA-256 for docs/status/current.md and indexed the new report after hosted repository health detected both omissions. Historical CL-R0 review ranges, review_status, and approval_claimed remain unchanged.",
   "campaign74_integrity_note": "Campaign 74 (2026-12-12): refreshed the exact-content SHA-256 for docs/status/current.md after recording the JMCS integration blocker. Integrity refresh only; historical CL-R0 review ranges, review_status, and approval_claimed remain unchanged.",
-  "civic_qualification_integrity_note": "CL-T111-CIVIC-QUALIFICATION (2026-12-14): refreshed only the current_content_integrity SHA-256 for docs/status/current.md after recording the CivicAltScreen source and synthetic API17 ARMv7 qualification result. Historical CL-R0 review hashes, review ranges, review_status, and approval_claimed remain unchanged; this is an integrity refresh only, not an independent CL-R0 approval."
+  "civic_qualification_integrity_note": "CL-T111-CIVIC-QUALIFICATION (2026-12-14): refreshed only the current_content_integrity SHA-256 for docs/status/current.md after recording the CivicAltScreen source and synthetic API17 ARMv7 qualification result, then the earlier Clarity decoder-capacity comparison. Historical CL-R0 review hashes, review ranges, review_status, and approval_claimed remain unchanged; this is an integrity refresh only, not an independent CL-R0 approval."
 }
