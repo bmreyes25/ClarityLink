@@ -1,0 +1,10 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="cn.autohack.coolui" android:versionCode="2" android:versionName="1.1">
+    <uses-sdk android:minSdkVersion="17" android:targetSdkVersion="17" />
+    <application android:label="ClarityLink Type111 Offline Port" android:allowBackup="false">
+        <meta-data android:name="xposedmodule" android:value="true" />
+        <meta-data android:name="xposedminversion" android:value="58" />
+        <meta-data android:name="xposeddescription"
+            android:value="Clarity Type111 feasibility port; disabled without validated geometry" />
+    </application>
+</manifest>

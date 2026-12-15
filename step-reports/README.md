@@ -1,3 +1,7 @@
+## CL-T111-CIVIC-QUALIFICATION — offline Clarity port
+
+[Experiment report](CL-T111-CIVIC-QUALIFICATION.md) — one-time local CivicAltScreen source port; native/Xposed builds and repository checks pass, but the API17 media run fails primary output and Clarity runtime/physical compatibility remain unproven.
+
 ## Campaign 73 — receiver publication and shutdown
 
 [Engineering result](CL-T111-RECEIVER-LIFECYCLE-INTEGRATION-73.md) — a PlayPort development build delivered native responses and restored stock on one connection. Unmodified PlayPort made zero calls. JMCS remains unconnected.

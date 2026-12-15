@@ -72,6 +72,7 @@ public final class R7C2RuntimeActivity extends Activity {
     private String runtimeFailure;
     private volatile String activeTestCase = "startup";
     private volatile String focusedEvidence = "NONE";
+    private volatile String primarySurfaceGeometry = "pending";
     private final long activityGeneration = SystemClock.elapsedRealtimeNanos();
 
     public void onCreate(Bundle state) {
@@ -80,6 +81,16 @@ public final class R7C2RuntimeActivity extends Activity {
         rootView = new FrameLayout(this);
         primaryView = new PrimaryDisplayHost(this);
         PrimaryDisplayHost primary = primaryView;
+        primary.getHolder().addCallback(new SurfaceHolder.Callback() {
+            public void surfaceCreated(SurfaceHolder holder) { }
+            public void surfaceChanged(SurfaceHolder holder, int format, int width, int height) {
+                primarySurfaceGeometry = width + "x" + height + " view=" +
+                        primaryView.getWidth() + "x" + primaryView.getHeight() + " frame=" +
+                        holder.getSurfaceFrame().width() + "x" + holder.getSurfaceFrame().height();
+                record("PRIMARY_SURFACE_EXTENT=" + primarySurfaceGeometry);
+            }
+            public void surfaceDestroyed(SurfaceHolder holder) { }
+        });
         primary.setListener(new PrimaryDisplayHost.Listener() {
             public void onSurface(Surface surface) {
                 record(surface == null ? "PRIMARY_SURFACE_DESTROYED" : "PRIMARY_SURFACE_CREATED");
@@ -105,11 +116,18 @@ public final class R7C2RuntimeActivity extends Activity {
             public void surfaceChanged(SurfaceHolder holder,int format,int width,int height) { }
             public void surfaceDestroyed(SurfaceHolder holder) { record("SECONDARY_SURFACE_DESTROYED"); synchronized(surfaceLock) { fallbackSecondarySurface=null; } }
         });
-        FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(640,480,Gravity.TOP|Gravity.LEFT);
+        boolean clarityQualification = "civic-qualification-media".equals(
+                getIntent().getStringExtra("r7c6Case"));
+        if (clarityQualification && getActionBar() != null) getActionBar().hide();
+        int primaryHostWidth = clarityQualification ? 800 : 640;
+        int primaryHostHeight = 480;
+        FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(primaryHostWidth,primaryHostHeight,
+                Gravity.TOP|Gravity.LEFT);
         rootView.addView(primary,p);
         FrameLayout.LayoutParams f = new FrameLayout.LayoutParams(240,180,Gravity.BOTTOM|Gravity.RIGHT);
         rootView.addView(fallbackView,f);
         setContentView(rootView);
+        if (clarityQualification) record("PRIMARY_HOST_REQUESTED=" + primaryHostWidth + "x" + primaryHostHeight);
         record("PROCESS_READY api="+android.os.Build.VERSION.SDK_INT+" runtime="+System.getProperty("java.vm.name"));
         enumerateDisplays();
     }
@@ -1819,7 +1837,7 @@ public final class R7C2RuntimeActivity extends Activity {
                 " case="+activeTestCase+" event="+line);
     }
     private void saveResult(int cycles,String error) {
-        String result=(error==null?"RESULT=PASS":"RESULT=FAIL")+"\nCYCLES="+cycles+"\nERROR="+(error==null?"NONE":error)+"\nRUNTIME="+System.getProperty("java.vm.name")+"\nAPI="+android.os.Build.VERSION.SDK_INT+"\nEVIDENCE="+focusedEvidence+"\n";
+        String result=(error==null?"RESULT=PASS":"RESULT=FAIL")+"\nCYCLES="+cycles+"\nERROR="+(error==null?"NONE":error)+"\nRUNTIME="+System.getProperty("java.vm.name")+"\nAPI="+android.os.Build.VERSION.SDK_INT+"\nEVIDENCE="+focusedEvidence+"\nPRIMARY_SURFACE="+primarySurfaceGeometry+"\n";
         try { FileOutputStream out=openFileOutput("r7c2-result.txt",MODE_PRIVATE); out.write(result.getBytes("UTF-8")); out.close(); }
         catch(Exception e) { Log.e(TAG,"result write failed",e); }
         Log.i(TAG,result);

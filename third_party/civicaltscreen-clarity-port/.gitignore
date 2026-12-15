@@ -1,0 +1,7 @@
+native/build/
+xposed/build/
+cl_t111_info_orig.bin
+cl_t111_info_override.bin
+*.apk
+*.jar
+__pycache__/
