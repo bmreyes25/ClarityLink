@@ -139,7 +139,7 @@ bool AuthorizedMediaProvider::confirm_peer_authorized(
 }
 
 AuthorizedMediaProvider::Result AuthorizedMediaProvider::enqueue(Unit unit) {
-  std::lock_guard<std::mutex> lock(mutex_);
+  std::unique_lock<std::mutex> lock(mutex_);
   if (closed_ || !authorized_) return Result::Unauthorized;
   if (unit.type != StreamType::Type110 && unit.type != StreamType::Type111) return Result::Invalid;
   Binding& b = binding(unit.type);
@@ -154,25 +154,20 @@ AuthorizedMediaProvider::Result AuthorizedMediaProvider::enqueue(Unit unit) {
     return Result::Invalid;
   if (b.width != unit.width || b.height != unit.height)
     return Result::Invalid;
+  // Retire the binding before releasing the queue lock. Decoder shutdown
+  // can wait on a queue observer. Block rebinding until teardown completes.
+  const auto retire_secondary = [&] {
+    if (unit.type != StreamType::Type111) return;
+    if (!close_stream_locked(unit.type, unit.stream_generation, false)) return;
+    secondary_teardown_in_progress_ = true;
+    lock.unlock();
+    receiver_.close_stream(unit.type);
+    lock.lock();
+    secondary_teardown_in_progress_ = false;
+  };
   const bool first_configuration = b.codec_configuration.empty();
   if (!first_configuration && b.codec_configuration != unit.codec_configuration) {
-    if (unit.type == StreamType::Type111) {
-      // A same-generation parameter-set change has no established decoder
-      // reconfiguration contract. Retire only the secondary stream rather
-      // than let mismatched bytes reach its existing decoder.
-      b.ended = true;
-      b.media_enabled = false;
-      for (auto it = queue_.begin(); it != queue_.end();) {
-        if (it->type == unit.type && it->connection_id == unit.connection_id &&
-            it->stream_generation == unit.stream_generation) {
-          retained_bytes_ -= it->access_unit.size() + it->codec_configuration.size();
-          it = queue_.erase(it);
-        } else {
-          ++it;
-        }
-      }
-      receiver_.close_stream(unit.type);
-    }
+    retire_secondary();
     return Result::Invalid;
   }
   if (unit.type == StreamType::Type111 &&
@@ -188,11 +183,7 @@ AuthorizedMediaProvider::Result AuthorizedMediaProvider::enqueue(Unit unit) {
     if (!receiver_.configure_stream(unit.type, unit.connection_id,
             unit.session_generation, unit.stream_generation, unit.width,
             unit.height, unit.codec_configuration)) {
-      if (unit.type == StreamType::Type111) {
-        b.ended = true;
-        b.media_enabled = false;
-        receiver_.close_stream(unit.type);
-      }
+      retire_secondary();
       return Result::Failed;
     }
     b.codec_configuration = unit.codec_configuration;

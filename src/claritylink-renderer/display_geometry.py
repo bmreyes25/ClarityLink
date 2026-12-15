@@ -97,6 +97,14 @@ class MappedLandmark:
 
 
 @dataclass(frozen=True)
+class NavigationArea:
+    mapped: Rect
+    visible: Rect | None
+    fully_visible: bool | None
+    logical_ppi: tuple[float, float] | None
+
+
+@dataclass(frozen=True)
 class GeometryResult:
     source_bounds: Rect
     view_bounds: Rect
@@ -106,6 +114,36 @@ class GeometryResult:
     source_crop: Rect | None
     physical_visible_bounds: None
     landmarks: tuple[MappedLandmark, ...]
+    aperture_supplied: bool = False
+
+    def navigation_area(self, logical_width: int, logical_height: int, safe: Rect, *,
+                        physical_mm: tuple[float, float] | None = None) -> NavigationArea:
+        """Map a logical region spanning part of the full encoded frame.
+
+        The clip is a caller-supplied aperture in display coordinates. Missing
+        evidence stays unknown. Density is diagnostic only and assumes the
+        measured panel and logical extents describe the same layer.
+        """
+        if any(type(n) is not int or n <= 0 for n in (logical_width, logical_height)):
+            raise ValueError("logical dimensions must be positive integers")
+        if safe.intersect(Rect(0, 0, logical_width, logical_height)) != safe:
+            raise ValueError("safe region outside logical display")
+        density = None
+        if physical_mm is not None:
+            if len(physical_mm) != 2 or any(
+                    type(n) not in (float, int) or not math.isfinite(n) or n <= 0
+                    for n in physical_mm):
+                raise ValueError("expected positive panel dimensions in millimetres")
+            density = (25.4 * logical_width / physical_mm[0],
+                       25.4 * logical_height / physical_mm[1])
+        image = self.image_bounds
+        sx, sy = image.width / logical_width, image.height / logical_height
+        mapped = Rect(image.left + safe.left * sx, image.top + safe.top * sy,
+                      image.left + safe.right * sx, image.top + safe.bottom * sy)
+        if not self.aperture_supplied:
+            return NavigationArea(mapped, None, None, density)
+        visible = mapped.intersect(self.view_clip) if self.view_clip else None
+        return NavigationArea(mapped, visible, visible == mapped, density)
 
 
 def map_image(
@@ -165,7 +203,7 @@ def map_image(
                                      inside_view, inside_clip, photo))
 
     return GeometryResult(source, view_bounds, image, effective_clip, visible, crop, None,
-                          tuple(mapped))
+                          tuple(mapped), clip_bounds is not None)
 
 
 def annotated_svg(result: GeometryResult, *, width: int, height: int) -> str:

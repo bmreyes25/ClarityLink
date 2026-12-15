@@ -2,6 +2,12 @@
 
 This is the authoritative current project status. The [master roadmap](../roadmap/claritylink-master-plan.md) holds project milestones; [next action](next-action.md) holds the receiver work order.
 
+## Honda comparison and independent recovery
+
+[The Civic comparison](../architecture/receiver-advertisement-inputs.md#civicaltscreen-comparison) strengthens the case for a fixed navigation view. The renderer can report safe-region clipping through fit and crop transforms. Aperture visibility stays unknown without a supplied clip. Logical density is diagnostic only.
+
+A configuration change reproduced a blocked queue observer during secondary decoder shutdown. The provider now retires the binding under lock and closes the decoder outside that lock. A regression checks that queued primary work survives and the replacement generation can start. This covers configuration failure, not arbitrary reentry into the receiver. Host fixtures and API17 tests do not establish vehicle compatibility.
+
 ## Offline secondary configuration
 
 A lab caller can now construct and validate a geometry-bearing descriptor without a receiver or peer. Host and ARMv7 fixtures exercise ownership and release. Registration still requires the current initialized owner and accepted capability. The candidate never enters receiver state. **0.0.1.16 remains accepted.** The next .17 input is a versioned field definition with an authoritative geometry mapping and validation cases.

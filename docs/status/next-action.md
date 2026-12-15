@@ -4,6 +4,9 @@ This is the one authoritative active roadmap. The project goal remains the origi
 
 ## December 14 handoff
 
+Keep the factory primary independent. [CivicAltScreen](../architecture/receiver-advertisement-inputs.md#civicaltscreen-comparison) provides comparative evidence only. Use the existing display model to map a measured aperture when available. Keep presentation withdrawn for unknown page or warning priority. No receiver interception, privileged display changes or Honda test.
+
+
 Astra owns the next check. Match the independent lab constructor to a versioned definition of identity, navigation role, units, geometry, features and timing. Test a valid input and a conflicting one against that definition before accepting .17. Keep the offline snapshot separate from registration.
 
 The earlier full application control sent a request and received HTTP 200. The later worker observation sent no request. There is no demonstrated HTTP regression or new runtime defect to reproduce. Neither result establishes a receiver session.

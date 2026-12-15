@@ -41,3 +41,11 @@ jmcs_native="$repo/src/claritylink-jmcs/native"
   $("$pkgconf" --libs libavcodec libavutil libswscale) \
   -pthread $sanitizer_flags -o "$out/honda_setup_provider_integration_test"
 "$out/honda_setup_provider_integration_test"
+
+"${CXX:-clang++}" -std=c++17 -O2 -g -Wall -Wextra -Wconversion -Werror=return-type $sanitizer_flags \
+  -I"$repo/native/include" $("$pkgconf" --cflags libavcodec libavutil libswscale) \
+  "$repo/native/core/receiver.cpp" "$repo/native/core/authorized_media_provider.cpp" \
+  "$repo/native/tests/authorized_media_provider_test.cpp" \
+  $("$pkgconf" --libs libavcodec libavutil libswscale) -pthread $sanitizer_flags \
+  -o "$out/authorized_media_provider_test"
+"$out/authorized_media_provider_test"

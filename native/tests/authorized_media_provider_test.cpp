@@ -11,6 +11,8 @@ using namespace claritylink;
 namespace {
 #define check(ok) do { if (!(ok)) throw std::runtime_error("provider assertion failed line " + std::to_string(__LINE__)); } while (0)
 struct Probe {
+  std::atomic<bool> observe_close{false}, entered_close{false}, observed_queue{false};
+  bool close_timed_out = false;
   int inputs = 0;
   int closed = 0;
   int configurations = 0;
@@ -39,7 +41,15 @@ class Decoder final : public EncodedVideoDecoder {
     return probe->fail || bytes.empty() ? -1 : 1;
   }
   int signal_end_of_stream(uint64_t, uint64_t) noexcept override { return 0; }
-  void close() noexcept override { ++probe->closed; }
+  void close() noexcept override {
+    ++probe->closed;
+    if (!probe->observe_close) return;
+    probe->entered_close = true;
+    const auto until = std::chrono::steady_clock::now() + std::chrono::seconds(2);
+    while (!probe->observed_queue && std::chrono::steady_clock::now() < until)
+      std::this_thread::yield();
+    probe->close_timed_out = !probe->observed_queue;
+  }
   std::shared_ptr<Probe> probe;
 };
 class Factory final : public EncodedVideoDecoderFactory {
@@ -262,10 +272,28 @@ int main() {
   check(provider.enqueue(std::move(delayed)) == AuthorizedMediaProvider::Result::Stale);
   check(provider.enqueue(unit(StreamType::Type111,12,2)) == AuthorizedMediaProvider::Result::Accepted);
   check(provider.drain_one() == AuthorizedMediaProvider::Result::Accepted);
+  // Decoder teardown can wait on a queue observer. It must see only primary work.
+  check(provider.enqueue(unit(StreamType::Type111,12,2)) == AuthorizedMediaProvider::Result::Accepted);
+  check(provider.enqueue(unit(StreamType::Type110,10,1)) == AuthorizedMediaProvider::Result::Accepted);
+  b->observe_close = true;
+  size_t pending_during_close = 0;
+  std::thread queue_observer([&] {
+    const auto until = std::chrono::steady_clock::now() + std::chrono::seconds(3);
+    while (!b->entered_close && std::chrono::steady_clock::now() < until)
+      std::this_thread::yield();
+    if (!b->entered_close) return;
+    pending_during_close = provider.pending();
+    b->observed_queue = true;
+  });
   auto changed_secondary_config = unit(StreamType::Type111,12,2);
   changed_secondary_config.codec_configuration = {0,0,0,1,0x68};
   check(provider.enqueue(std::move(changed_secondary_config)) ==
         AuthorizedMediaProvider::Result::Invalid);
+  queue_observer.join();
+  b->observe_close = false;
+  check(b->observed_queue && !b->close_timed_out && pending_during_close == 1);
+  check(provider.drain_one() == AuthorizedMediaProvider::Result::Accepted);
+  check(provider.retained_bytes() == 0);
   check(receiver.resources().streams == 1 &&
         receiver.admitted_stream(StreamType::Type110, 10, 42) &&
         !receiver.admitted_stream(StreamType::Type111, 12, 42));

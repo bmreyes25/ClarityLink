@@ -116,3 +116,38 @@ def test_invalid_svg_canvas_dimensions_fail_closed(canvas) -> None:
     result = map_image(10, 10, Rect(0, 0, 10, 10))
     with pytest.raises(ValueError, match="positive integers"):
         annotated_svg(result, width=canvas[0], height=canvas[1])  # type: ignore[arg-type]
+
+
+def test_navigation_area_clipped_after_scaling_with_independent_panel_density():
+    # Logical safe region is inset from the left, while the encoded image is wider.
+    image = map_image(960, 480, Rect(10, 20, 650, 420),
+                      policy=ScalePolicy.CENTER_CROP, clip_bounds=Rect(90, 20, 650, 420))
+    result = image.navigation_area(480, 240, Rect(96, 12, 456, 228),
+                                   physical_mm=(150, 90))
+    assert result.mapped == Rect(90, 40, 690, 400)
+    assert result.visible == Rect(90, 40, 650, 400)
+    assert not result.fully_visible
+    assert result.logical_ppi == pytest.approx((81.28, 67.733333))
+    assert image.physical_visible_bounds is None
+
+
+def test_navigation_area_visibility_requires_an_explicit_aperture():
+    for aperture, expected in [(None, None), (Rect(0, 0, 400, 400), True),
+                               (Rect(0, 0, 400, 90), False)]:
+        image = map_image(800, 400, Rect(0, 0, 400, 400),
+                          policy=ScalePolicy.FIT_CENTER, clip_bounds=aperture)
+        area = image.navigation_area(400, 200, Rect(20, 10, 380, 190))
+        assert area.mapped == Rect(20, 110, 380, 290)
+        assert area.fully_visible is expected
+        assert area.logical_ppi is None
+        if not expected:
+            assert area.visible is None
+
+
+def test_navigation_rejects_out_of_bounds_and_invalid_units():
+    image = map_image(640, 400, Rect(0, 0, 800, 480))
+    for width, safe, mm in [(False, Rect(0, 0, 10, 10), None),
+                            (320, Rect(0, 0, 321, 10), None),
+                            (320, Rect(0, 0, 10, 10), (0, 50))]:
+        with pytest.raises(ValueError):
+            image.navigation_area(width, 200, safe, physical_mm=mm)
