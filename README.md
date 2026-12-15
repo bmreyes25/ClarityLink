@@ -6,6 +6,18 @@ ClarityLink is an independent research and Android integration project for a 201
 
 ClarityLink is not affiliated with Honda or Apple.
 
+## Special Thanks & Credits
+
+A special thank you to [@carl0sra1n](https://github.com/carl0sra1n), creator of [CivicAltScreen](https://github.com/carl0sra1n/CivicAltScreen), for pioneering dual-screen Apple CarPlay on the Honda MY16ADA platform, sharing his research and implementation, and granting permission to reuse and adapt his work for ClarityLink.
+
+His contributions, technical insights, and willingness to collaborate have significantly accelerated our research toward bringing native dual-screen CarPlay to the Honda Clarity.
+
+ClarityLink is an independent project that aims to build upon this research and expand compatibility, reliability, and functionality for the Honda Clarity.
+
+On December 15, 2026, carl0sra1n granted ClarityLink explicit permission to reuse and adapt CivicAltScreen source code. This permission covers reuse and adaptation; public redistribution terms remain separate.
+
+⸻
+
 ## Selected architecture
 
 The target path is:

@@ -4,6 +4,8 @@
 
 **Reported.** The author describes Apple and Google Maps on a 2016 Civic cluster alongside center CarPlay with iOS 27.0.1, page changes, reconnect and compass restoration. The tree contains implementation and build material. No committed demonstration, timing trace, capture or hardware test result independently establishes simultaneous output, warning priority, stability or passenger controls. The current generator defaults agree with the left artwork layout (x 196, width 388) while an older setup paragraph describes a different inset. Treat neither as Clarity calibration.
 
+**Developer-reported update (December 15, 2026).** carl0sra1n reports CivicAltScreen commit [`8b3c5ed`](https://github.com/carl0sra1n/CivicAltScreen/commit/8b3c5ed) working on his Civic. The commit description lists steering-wheel menu support, a hero Now Playing view, artwork/text crossfades, persistent preferences, and wireless-dongle compatibility. These are developer-reported Civic results, not independently reproduced here and not Clarity compatibility evidence.
+
 **Clarity adaptation decision.** The checked-in deployment path depends on a root-loaded Xposed module, an `LD_PRELOAD` wrapper that intercepts and patches the running Civic JMCS process, direct Type111 decryption inside that process, and an optional boot script change. Do not run these scripts against the Clarity or carry over the Civic firmware offsets, display geometry, service hooks, or persistence method. The Clarity integration remains Architecture A: preserve the factory JMCS session and Type110, and connect through a documented, authorized owner boundary to the existing ClarityLink provider and display host. That owner boundary and the Clarity-specific page, warning, camera, and restoration contracts are not established. No Clarity build or physical output can be claimed from this comparative repository.
 
 | Layer | Civic evidence | Clarity comparison | Classification |
@@ -43,7 +45,7 @@ The two Civic safe rectangles (x, y, width, height) are (196, 0, 388, 192) and (
 
 Civic's native build defaults to an API21 compiler target. Its Java build uses platform 36 with D8 minimum 17 and manifest minimum and target 17. Check each native dependency and imported symbol against API17 and check Java calls separately on Dalvik. No Civic binary was qualified. [Android Presentation](https://developer.android.com/reference/android/app/Presentation) supports a display-specific context. IndependentDisplayWindowHost remains the candidate pending actual permission, page visibility, warning priority and restoration evidence. Preserve a valid surface only within its ownership period. Withdraw on uncertainty, release on loss and resume with current configuration and random access. Do not assume later [MediaCodec](https://developer.android.com/reference/android/media/MediaCodec) surface replacement APIs.
 
-The owner reports a written CivicAltScreen source grant. Before any import or redistribution, inspect the private correspondence for its covered revision, modifications, source and binary redistribution, attribution, notices and downstream terms. Separately confirm terms with Alex for Clusters. Exclude protected integration regardless of permission.
+On December 15, 2026, carl0sra1n explicitly granted ClarityLink permission to reuse and adapt CivicAltScreen source. Preserve the original attribution. This reuse/adaptation permission is separate from public source or binary redistribution rights, notices, and downstream terms; no license or redistribution grant is asserted here. Exclude protected integration regardless of permission.
 
 ## Offline qualification
 
@@ -67,7 +69,7 @@ See the [stationary observation proposal](../status/owner-display-check.md). No 
 
 ## CL-T111-CIVIC-QUALIFICATION — source and API17 qualification update
 
-**Permission and provenance.** The owner reports receiving permission from the CivicAltScreen author to use the source. The correspondence remains private and was not inspected for exact attribution, modification, binary/source redistribution, notice, or downstream terms. This record preserves the owner report and reviewed revision, but does not claim the grant terms are verified. Reviewed source: `4d1bb75508142f1fbaed76ca6445208072f3cb56`. The CivicAltScreen checkout has no repository license file. No CivicAltScreen file or binary was copied into ClarityLink. The independently authored changes in this task are the bounded synthetic-media generator and API17 qualification harness.
+**Permission and provenance.** On December 15, 2026, carl0sra1n explicitly granted ClarityLink permission to reuse and adapt CivicAltScreen source; attribution is retained. This permission does not establish separate public source/binary redistribution, notice, or downstream terms. Reviewed source: `4d1bb75508142f1fbaed76ca6445208072f3cb56`; the CivicAltScreen checkout has no repository license file. No CivicAltScreen file or binary was copied into ClarityLink in the initial qualification checkpoint. The independently authored changes in that checkpoint were the bounded synthetic-media generator and API17 qualification harness.
 
 | Requested class | CivicAltScreen component and finding | Clarity decision |
 | --- | --- | --- |
