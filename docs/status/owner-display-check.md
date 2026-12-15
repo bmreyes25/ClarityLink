@@ -2,6 +2,12 @@
 
 **Prepared only. No live session has been approved or started.** This procedure is for the owner. It requires no root, installation, restart, network discovery, vehicle controls or changes to display ownership.
 
+## Optional aperture observation for separate review
+
+Only if the archive lacks matched views and the owner approves a stationary visual scope, compare ordinary factory navigation visible and inactive in Park with parking brake applied. Use the same fixed bezel landmarks and an external scale clear of the controls. Record visible width, height and offset with uncertainty in the private observation log. Skip if unavailable without driving or obstructing the display. Check the ordinary version screen only if the archived identity is in doubt. No root or software changes. Stop on any discrepancy or abnormal behavior.
+
+A stable opening can constrain physical clipping once matched to logical landmarks. A changing opening requires page-specific bounds. Neither establishes pixel mapping by itself. Record only naturally observed priority changes. Do not provoke warnings or camera activation. Leave decoder coexistence, independent restoration and recovery qualification for separate review. Normal return to the original page is the expected outcome.
+
 ## Decision and scope
 
 Archived startup, idle, connected and disconnected records, the September system inventory, Campaign 40E and the December production baseline already cover platform identity, factory components and two logical displays. Those facts do not establish an uninterrupted, owner-observed sequence with matching checkpoints. First check for such a sequence in the private archive. If it already answers the question, skip collection. No repeat binary pull, hardware inventory, process dump, logcat, screenshot or service scan is needed.

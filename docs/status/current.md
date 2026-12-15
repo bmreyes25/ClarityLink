@@ -4,9 +4,11 @@ This is the authoritative current project status. The [master roadmap](../roadma
 
 ## Honda comparison and independent recovery
 
-[The Civic comparison](../architecture/receiver-advertisement-inputs.md#civicaltscreen-comparison) strengthens the case for a fixed navigation view. The renderer can report safe-region clipping through fit and crop transforms. Aperture visibility stays unknown without a supplied clip. Logical density is diagnostic only.
+[The Civic comparison](../research/civicaltscreen-compatibility.md) strengthens the case for a fixed navigation view. The renderer can report safe-region clipping through fit and crop transforms. Aperture visibility stays unknown without a supplied clip. Logical density is diagnostic only.
 
 A configuration change reproduced a blocked queue observer during secondary decoder shutdown. The provider now retires the binding under lock and closes the decoder outside that lock. A regression checks that queued primary work survives and the replacement generation can start. This covers configuration failure, not arbitrary reentry into the receiver. Host fixtures and API17 tests do not establish vehicle compatibility.
+
+The API17 ARMv7 synthetic pair submitted 821 frames per stream over 60 seconds and retained primary decoding after withdrawal. Explicit lab readiness events fixed stale startup. Two test package removals passed. Optional layout editing stays emulator-only. Vehicle concurrency and permanent installation remain unqualified.
 
 ## Offline secondary configuration
 

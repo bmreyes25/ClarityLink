@@ -8,7 +8,7 @@ retained below for provenance and is not an active task list.
 
 ## December 14 dependency decision
 
-[Honda comparison and component decisions](../architecture/receiver-advertisement-inputs.md#civicaltscreen-comparison) prioritize fixed navigation and independent recovery. Acceptance gates remain unchanged.
+[Honda comparison and component decisions](../research/civicaltscreen-compatibility.md) prioritize fixed navigation and independent recovery. Synthetic restart and withdrawal passed on ARMv7. Optional track layout stays in the lab. Acceptance gates remain unchanged.
 
 Retain the existing version numbers. Offline geometry-aware construction, validation, descriptor round-trip and restoration are demonstrated lab subchecks, with [limits recorded separately](../architecture/receiver-advertisement-inputs.md#december-14-evidence-and-limits). No 17a or 17b release is assigned.
 
