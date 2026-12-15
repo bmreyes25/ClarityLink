@@ -612,7 +612,7 @@ public final class R7C2RuntimeActivity extends Activity {
                 secondaryDisplay=secondary;
                 final int targetDisplayId=secondary.getDisplayId();
                 record("SECONDARY_DISPLAY_ENUMERATED id="+targetDisplayId);
-                if ("integrated-mediacodec".equals(getIntent().getStringExtra("r7c6Case"))) {
+                if (isIntegratedMediaCodecCase()) {
                     showIntegratedTexturePresentation(secondary, targetDisplayId);
                     return;
                 }
@@ -737,8 +737,7 @@ public final class R7C2RuntimeActivity extends Activity {
         final Surface p, s;
         synchronized(surfaceLock) {
             if(started || primarySurface==null) return;
-            boolean integratedTextureCase = "integrated-mediacodec".equals(
-                    getIntent().getStringExtra("r7c6Case"));
+            boolean integratedTextureCase = isIntegratedMediaCodecCase();
             s=integratedTextureCase ? presentationSurface :
                     (presentationSurface!=null?presentationSurface:fallbackSecondarySurface);
             if(s==null) return;
@@ -747,12 +746,17 @@ public final class R7C2RuntimeActivity extends Activity {
         new Thread(new Runnable() { public void run() { runIntegration(p,s); } },"r7c2-integrated-test").start();
     }
 
+    private boolean isIntegratedMediaCodecCase() {
+        String value=getIntent().getStringExtra("r7c6Case");
+        return "integrated-mediacodec".equals(value) || "civic-qualification-media".equals(value);
+    }
+
     private void runIntegration(Surface primary,Surface secondary) {
         int cycles=0; boolean allFrames=true; String error=runtimeFailure;
         String focusedCase=getIntent().getStringExtra("r7c6Case");
         activeTestCase=focusedCase==null?"combined":focusedCase;
-        if("integrated-mediacodec".equals(focusedCase)) {
-            try { runIntegratedMediaCodec(primary, secondary); saveResult(0, null); }
+        if(isIntegratedMediaCodecCase()) {
+            try { runIntegratedMediaCodec(primary, secondary, "civic-qualification-media".equals(focusedCase)); saveResult(0, null); }
             catch(Throwable t) {
                 error=t.getClass().getName()+":"+String.valueOf(t.getMessage());
                 Log.e(TAG,"integrated MediaCodec receiver case failed",t); saveResult(0,error);
@@ -1455,6 +1459,12 @@ public final class R7C2RuntimeActivity extends Activity {
         in.close(); return Base64.decode(out.toByteArray(),Base64.DEFAULT);
     }
 
+    private byte[] rawAsset(String name) throws Exception {
+        InputStream in=getAssets().open(name); ByteArrayOutputStream out=new ByteArrayOutputStream(); byte[] b=new byte[8192]; int n;
+        while((n=in.read(b))!=-1) { if(out.size()+n>8*1024*1024) { in.close(); throw new IllegalStateException("qualification media limit exceeded"); } out.write(b,0,n); }
+        in.close(); return out.toByteArray();
+    }
+
     private void admitFixtureSecondary(long receiver, long generation, int connection,
                                        long child, byte[] config, byte[] firstFrame) {
         if (NativeBridge.nativeTestSecondaryEvent(receiver, generation, connection, child, true) ||
@@ -1469,7 +1479,7 @@ public final class R7C2RuntimeActivity extends Activity {
             throw new IllegalStateException("fixture generation mismatch");
     }
 
-    private void runIntegratedMediaCodec(Surface primary, Surface secondary) throws Exception {
+    private void runIntegratedMediaCodec(Surface primary, Surface secondary, boolean qualification) throws Exception {
         if (secondaryDisplay == null || !secondaryDisplay.isValid() || primary == null || secondary == null)
             throw new IllegalStateException("distinct logical Presentation display and Surfaces required");
         int secondaryId = secondaryDisplay.getDisplayId();
@@ -1477,12 +1487,22 @@ public final class R7C2RuntimeActivity extends Activity {
         record("MEDIACODEC_LOGICAL_DISPLAYS primary=0 secondary="+secondaryId+
                 " primarySurface="+primary.isValid()+" secondarySurface="+secondary.isValid());
 
-        byte[] h110 = fixture("type110-red-32x32.h264.b64");
-        byte[] h111 = fixture("type111-green-64x64.h264.b64");
+        int primaryWidth=qualification?800:32, primaryHeight=qualification?480:32;
+        String profile=getIntent().getStringExtra("r7c6Profile");
+        if(profile==null) profile="clarity-secondary";
+        if(qualification && !"clarity-secondary".equals(profile) && !"civic-reference".equals(profile))
+            throw new IllegalArgumentException("unsupported qualification profile");
+        int secondaryWidth=qualification?("civic-reference".equals(profile)?584:640):64;
+        int secondaryHeight=qualification?("civic-reference".equals(profile)?192:400):64;
+        byte[] h110=qualification?rawAsset("qualification/primary.h264"):fixture("type110-red-32x32.h264.b64");
+        byte[] h111=qualification?rawAsset("qualification/"+profile+".h264"):fixture("type111-green-64x64.h264.b64");
+        record("CIVIC_QUALIFICATION_PROFILE="+(qualification?profile:"legacy-small-fixture")+
+                " primary="+primaryWidth+"x"+primaryHeight+" secondary="+secondaryWidth+"x"+secondaryHeight+
+                " synthetic="+qualification);
         byte[] config110 = Api17SurfaceH264Decoder.extractCodecConfig(h110);
         byte[] config111 = Api17SurfaceH264Decoder.extractCodecConfig(h111);
         Api17SurfaceH264DecoderFactory factory = new Api17SurfaceH264DecoderFactory(
-                primary, 32, 32, config110, secondary, 64, 64, config111);
+                primary, primaryWidth, primaryHeight, config110, secondary, secondaryWidth, secondaryHeight, config111);
         long generation = 735010;
         long p = NativeBridge.nativeAttachSurface(primary, generation, 110, generation * 2);
         long s = NativeBridge.nativeAttachSurface(secondary, generation, 111, generation * 2 + 1);
@@ -1495,7 +1515,7 @@ public final class R7C2RuntimeActivity extends Activity {
         try {
             receiver = NativeBridge.nativeCreateReceiverWithMediaCodecs(generation, p, s, factory, true);
             if (receiver <= 0 || !NativeBridge.nativeTestSetupWithFormat(receiver, generation,
-                    1100, 32, 32, 1101, 64, 64, true))
+                    1100, primaryWidth, primaryHeight, 1101, secondaryWidth, secondaryHeight, true))
                 throw new IllegalStateException("existing receiver core rejected dual MediaCodec SETUP");
             synchronized (integratedLifecycleLock) { integratedReceiver = receiver; }
             boolean duplicate = NativeBridge.nativeSetupStream(receiver, generation, 111, 1101);
@@ -1507,7 +1527,7 @@ public final class R7C2RuntimeActivity extends Activity {
                 throw new IllegalStateException("provider existed before first media submission");
             boolean formatMismatchRejected=false;
             try { formatMismatchRejected=!NativeBridge.nativeTestProviderIngestAt(receiver,generation,
-                    config110,packet(generation,110,1100,primaryFrames[0]),500L,64,64,1); }
+                    config110,packet(generation,110,1100,primaryFrames[0]),500L,secondaryWidth,secondaryHeight,1); }
             catch(IllegalStateException expected) { formatMismatchRejected=true; }
             if (!formatMismatchRejected)
                 throw new IllegalStateException("provider accepted a caller format that disagrees with receiver SETUP");
@@ -1518,21 +1538,25 @@ public final class R7C2RuntimeActivity extends Activity {
             ArrayList<Long> secondaryLatencyUs = new ArrayList<Long>();
             long cpuStart = Debug.threadCpuTimeNanos();
             long runStart = SystemClock.elapsedRealtimeNanos();
-            for (int i=0;i<primaryFrames.length;i++) {
+            for (int i=0;i<(qualification?Math.min(6,primaryFrames.length):primaryFrames.length);i++) {
                 long frameStart = SystemClock.elapsedRealtimeNanos();
                 if (!NativeBridge.nativeTestProviderIngestAt(receiver, generation,
-                        config110,packet(generation,110,1100,primaryFrames[i]), 1000L+i*40000L, 32, 32, 1))
+                        config110,packet(generation,110,1100,primaryFrames[i]), 1000L+i*40000L, primaryWidth, primaryHeight, 1))
                     throw new IllegalStateException("Type110 integrated access-unit ingest failed");
                 primaryLatencyUs.add((SystemClock.elapsedRealtimeNanos()-frameStart)/1000L);
                 admittedP++;
             }
             if(NativeBridge.nativeTestProviderIdentity(receiver)!=persistentProviderId)
                 throw new IllegalStateException("provider identity changed across JNI ingress calls");
-            admitFixtureSecondary(receiver, generation, 1101, 1, config111, secondaryFrames[0]);
-            for (int i=0;i<secondaryFrames.length;i++) {
+            if (!qualification) admitFixtureSecondary(receiver, generation, 1101, 1, config111, secondaryFrames[0]);
+            else if (NativeBridge.nativeTestSecondaryEvent(receiver,generation,1101,1,true) ||
+                    !NativeBridge.nativeTestSecondaryEvent(receiver,generation,1101,1,false) ||
+                    !NativeBridge.nativeTestSecondaryEvent(receiver,generation,1101,1,true))
+                throw new IllegalStateException("qualification Type111 peer event setup failed");
+            for (int i=0;i<(qualification?Math.min(6,secondaryFrames.length):secondaryFrames.length);i++) {
                 long frameStart = SystemClock.elapsedRealtimeNanos();
                 if (!NativeBridge.nativeTestProviderIngestAt(receiver, generation,
-                        config111,packet(generation,111,1101,secondaryFrames[i]), 2000L+i*40000L, 64, 64, 1))
+                        config111,packet(generation,111,1101,secondaryFrames[i]), 2000L+i*40000L, secondaryWidth, secondaryHeight, 1))
                     throw new IllegalStateException("Type111 integrated access-unit ingest failed");
                 secondaryLatencyUs.add((SystemClock.elapsedRealtimeNanos()-frameStart)/1000L);
                 admittedS++;
@@ -1540,9 +1564,9 @@ public final class R7C2RuntimeActivity extends Activity {
             long runNanos = SystemClock.elapsedRealtimeNanos()-runStart;
             long cpuNanos = Debug.threadCpuTimeNanos()-cpuStart;
             long pOut = factory.outputCount(110), sOut = factory.outputCount(111);
-            record("MEDIACODEC_STREAMS type110=32x32 admitted="+admittedP+" codecInput="+
+            record("MEDIACODEC_STREAMS type110="+primaryWidth+"x"+primaryHeight+" admitted="+admittedP+" codecInput="+
                     factory.inputCount(110)+" outputSurfaceSubmissions="+pOut);
-            record("MEDIACODEC_STREAMS type111=64x64 admitted="+admittedS+" codecInput="+
+            record("MEDIACODEC_STREAMS type111="+secondaryWidth+"x"+secondaryHeight+" admitted="+admittedS+" codecInput="+
                     factory.inputCount(111)+" outputSurfaceSubmissions="+sOut);
             record("MEDIACODEC_METRICS durationMs="+(runNanos/1000000L)+" inputFps="+
                     (((long)(admittedP+admittedS)*1000000000L)/Math.max(1L,runNanos))+
@@ -1569,17 +1593,21 @@ public final class R7C2RuntimeActivity extends Activity {
                 throw new IllegalStateException("primary did not continue after secondary decoder failure");
             record("MEDIACODEC_SECONDARY_FAILURE_ISOLATION=PASS primary_continued=true");
 
-            if (!NativeBridge.nativeTestSetupStreamWithFormat(receiver,generation,111,1102,64,64))
+            if (!NativeBridge.nativeTestSetupStreamWithFormat(receiver,generation,111,1102,secondaryWidth,secondaryHeight))
                 throw new IllegalStateException("secondary re-admission after isolated failure failed");
             synchronized (integratedLifecycleLock) { integratedSecondaryGeneration = 2; }
             if(NativeBridge.nativeTestProviderIngestAt(receiver,generation,
-                    config111,packet(generation,111,1101,secondaryFrames[0]),205000L,64,64,1))
+                    config111,packet(generation,111,1101,secondaryFrames[0]),205000L,secondaryWidth,secondaryHeight,1))
                 throw new IllegalStateException("retired Type111 binding accepted a delayed frame");
-            admitFixtureSecondary(receiver, generation, 1102, 2, config111, secondaryFrames[0]);
+            if (!qualification) admitFixtureSecondary(receiver, generation, 1102, 2, config111, secondaryFrames[0]);
+            else if (NativeBridge.nativeTestSecondaryEvent(receiver,generation,1102,2,true) ||
+                    !NativeBridge.nativeTestSecondaryEvent(receiver,generation,1102,2,false) ||
+                    !NativeBridge.nativeTestSecondaryEvent(receiver,generation,1102,2,true))
+                throw new IllegalStateException("recreated qualification Type111 peer event failed");
             int restartedFrames=0;
-            for(int i=0;i<secondaryFrames.length;i++) {
+            for(int i=0;i<(qualification?Math.min(6,secondaryFrames.length):secondaryFrames.length);i++) {
                 if (!NativeBridge.nativeTestProviderIngestAt(receiver,generation,
-                        config111,packet(generation,111,1102,secondaryFrames[i]),210000L+i*40000L,64,64,2))
+                        config111,packet(generation,111,1102,secondaryFrames[i]),210000L+i*40000L,secondaryWidth,secondaryHeight,2))
                     throw new IllegalStateException("recreated secondary decoder failed");
                 restartedFrames++;
             }
@@ -1629,21 +1657,47 @@ public final class R7C2RuntimeActivity extends Activity {
             final long soakSurface110Start=factory.outputCount(110);
             final long soakSurface111Start=factory.outputCount(111);
             int soak110=0,soak111=0,soakIndex110=0,soakIndex111=0;
+            long missedPrimarySlots=0, missedSecondarySlots=0;
             ArrayList<Long> soakLatency110=new ArrayList<Long>();
             ArrayList<Long> soakLatency111=new ArrayList<Long>();
             long soakPts=400000L;
-            while(SystemClock.elapsedRealtimeNanos()<soakDeadline) {
+            if (qualification) {
+                final long periodNs=TimeUnit.SECONDS.toNanos(1)/30L;
+                long slot=0;
+                while (SystemClock.elapsedRealtimeNanos()<soakDeadline) {
+                    long due=soakStart+slot*periodNs;
+                    long now=SystemClock.elapsedRealtimeNanos();
+                    if(now<due) Thread.sleep(Math.max(1L,(due-now)/1000000L));
+                    now=SystemClock.elapsedRealtimeNanos();
+                    if(now-due>periodNs) { long skipped=(now-due)/periodNs; missedPrimarySlots+=skipped; missedSecondarySlots+=skipped; slot+=skipped; continue; }
+                    long frameStart=SystemClock.elapsedRealtimeNanos();
+                    if(!NativeBridge.nativeTestProviderIngestAt(receiver,generation,
+                            config110,packet(generation,110,1100,primaryFrames[soakIndex110++%primaryFrames.length]),
+                            400000L+slot*33333L,primaryWidth,primaryHeight,1))
+                        throw new IllegalStateException("paced Type110 provider delivery failed");
+                    soakLatency110.add((SystemClock.elapsedRealtimeNanos()-frameStart)/1000L); soak110++;
+                    frameStart=SystemClock.elapsedRealtimeNanos();
+                    if(!NativeBridge.nativeTestProviderIngestAt(receiver,generation,
+                            config111,packet(generation,111,1102,secondaryFrames[soakIndex111++%secondaryFrames.length]),
+                            400000L+slot*33333L,secondaryWidth,secondaryHeight,2))
+                        throw new IllegalStateException("paced Type111 provider delivery failed");
+                    soakLatency111.add((SystemClock.elapsedRealtimeNanos()-frameStart)/1000L); soak111++;
+                    slot++;
+                }
+                missedPrimarySlots+=Math.max(0L,1800L-slot);
+                missedSecondarySlots+=Math.max(0L,1800L-slot);
+            } else while(SystemClock.elapsedRealtimeNanos()<soakDeadline) {
                 long frameStart=SystemClock.elapsedRealtimeNanos();
                 if(!NativeBridge.nativeTestProviderIngestAt(receiver,generation,
                         config110,packet(generation,110,1100,primaryFrames[soakIndex110++%primaryFrames.length]),
-                        soakPts,32,32,1))
+                        soakPts,primaryWidth,primaryHeight,1))
                     throw new IllegalStateException("sustained Type110 provider delivery failed");
                 soakLatency110.add((SystemClock.elapsedRealtimeNanos()-frameStart)/1000L);
                 soak110++; soakPts+=40000L;
                 frameStart=SystemClock.elapsedRealtimeNanos();
                 if(!NativeBridge.nativeTestProviderIngestAt(receiver,generation,
                         config111,packet(generation,111,1102,secondaryFrames[soakIndex111++%secondaryFrames.length]),
-                        soakPts,64,64,2))
+                        soakPts,secondaryWidth,secondaryHeight,2))
                     throw new IllegalStateException("sustained Type111 provider delivery failed");
                 soakLatency111.add((SystemClock.elapsedRealtimeNanos()-frameStart)/1000L);
                 soak111++; soakPts+=40000L;
@@ -1661,6 +1715,8 @@ public final class R7C2RuntimeActivity extends Activity {
                     " type110_p50_us="+percentileUs(soakLatency110,50)+" type110_p95_us="+
                         percentileUs(soakLatency110,95)+" type111_p50_us="+percentileUs(soakLatency111,50)+
                     " type111_p95_us="+percentileUs(soakLatency111,95)+
+                    " targetFpsPerStream="+(qualification?30:0)+
+                    " type110MissedScheduleSlots="+missedPrimarySlots+" type111MissedScheduleSlots="+missedSecondarySlots+
                     " synthetic=true;Surface_submissions_are_not_scanout");
             // Withdraw while Type111 is live. The hosted Surface callback must
             // synchronously close only its provider binding and decoder before

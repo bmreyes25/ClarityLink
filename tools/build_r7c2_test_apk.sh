@@ -20,17 +20,22 @@ esac
 mkdir -p "$out/classes" "$out/gen" "$out/assets" "$out/dex" "$out/package/lib/$abi"
 ANDROID_HOME="$sdk_root" "$repo/tools/compile_android_api17_java.sh"
 main="$repo/build/r7c/java-api17"
-find "$repo/android/r7c2-test/java" -name '*.java' -print > "$out/test-sources.txt"
-"${JAVAC:-javac}" -source 1.7 -target 1.7 -Xlint:all -bootclasspath "$platform/android.jar" \
-  -classpath "$main" -d "$out/classes" @"$out/test-sources.txt"
+(cd "$repo" && find android/r7c2-test/java -name '*.java' -print > "$out/test-sources.txt")
+(cd "$repo" && "${JAVAC:-javac}" -source 1.7 -target 1.7 -Xlint:all -bootclasspath "$platform/android.jar" \
+  -classpath "$main" -d "$out/classes" @"$out/test-sources.txt")
 cp "$repo/tests/fixtures/r7b/type110-red.h264.b64" "$out/assets/type110-red.h264.b64"
 cp "$repo/tests/fixtures/r7b/type111-blue.h264.b64" "$out/assets/type111-blue.h264.b64"
 cp "$repo/tests/fixtures/cl-imp-08/type111-green-64x64.h264.b64" "$out/assets/type111-green-64x64.h264.b64"
 cp "$repo/tests/fixtures/cl-imp-08/type110-red-32x32-4frames.h264.b64" "$out/assets/type110-red-32x32.h264.b64"
+if [ "${R7C2_QUALIFICATION_MEDIA:-0}" = 1 ]; then
+  python3 "$repo/tools/generate_civic_qualification_media.py" --output-dir "$out/assets/qualification" >/dev/null
+else
+  rm -rf "$out/assets/qualification"
+fi
 "$tools/aapt" package -f -M "$repo/android/r7c2-test/AndroidManifest.xml" -I "$platform/android.jar" \
   -A "$out/assets" -F "$out/unaligned.apk"
-"$tools/d8" --min-api 17 --lib "$platform/android.jar" --output "$out/dex" \
-  $(find "$main" "$out/classes" -name '*.class' -print)
+(cd "$repo" && find build/r7c/java-api17 build/r7c2/apk/classes -name '*.class' -print > "$out/dex-sources.txt")
+(cd "$repo" && xargs "$tools/d8" --min-api 17 --lib "$platform/android.jar" --output "$out/dex" < "$out/dex-sources.txt")
 (cd "$out/dex" && "$tools/aapt" add "$out/unaligned.apk" classes.dex)
 cp "$native_lib" "$out/package/lib/$abi/libclaritylink_android.so"
 (cd "$out/package" && "$tools/aapt" add "$out/unaligned.apk" "lib/$abi/libclaritylink_android.so")

@@ -10,6 +10,10 @@ A configuration change reproduced a blocked queue observer during secondary deco
 
 The API17 ARMv7 synthetic pair submitted 821 frames per stream over 60 seconds and retained primary decoding after withdrawal. Explicit lab readiness events fixed stale startup. Two test package removals passed. Optional layout editing stays emulator-only. Vehicle concurrency and permanent installation remain unqualified.
 
+## Civic source qualification — incomplete
+
+[CL-T111-CIVIC-QUALIFICATION](../../step-reports/CL-T111-CIVIC-QUALIFICATION.md) reviewed CivicAltScreen source `4d1bb75508142f1fbaed76ca6445208072f3cb56`; the owner reports source permission, but exact grant terms were not inspected. No source was imported. Civic's renderer is coupled to Xposed/OEM hooks and overlaps existing ClarityLink rendering; protected JMCS interception, key handling and boot persistence remain excluded. A new synthetic 30 fps/API17 ARMv7 test generated and packaged 800×480, 640×400 and 584×192 clips. On the preserved guest, six 640×400 secondary access units produced one Surface submission while six 800×480 primary access units produced none. The test failed before its long workload; no physical Clarity display, Tegra decode, Civic 584×192 run, or permanent-startup behavior is established. The disposable package was removed and emulator stopped. **0.0.1.16 remains accepted; `safeForHonda() == false`.**
+
 ## Offline secondary configuration
 
 A lab caller can now construct and validate a geometry-bearing descriptor without a receiver or peer. Host and ARMv7 fixtures exercise ownership and release. Registration still requires the current initialized owner and accepted capability. The candidate never enters receiver state. **0.0.1.16 remains accepted.** The next .17 input is a versioned field definition with an authoritative geometry mapping and validation cases.
