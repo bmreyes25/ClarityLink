@@ -6,9 +6,9 @@ ClarityLink is an independent research and Android integration project for the 2
 
 ClarityLink is not affiliated with Honda, Mitsubishi Electric, or Apple.
 
-## Special thanks & credits
+## Credits
 
-A special thank you to [@carl0sra1n](https://github.com/carl0sra1n), creator of **[CivicAltScreen](https://github.com/carl0sra1n/CivicAltScreen)**, for sharing his dual-screen CarPlay implementation, answering our compatibility questions, and helping advance native cluster navigation research on Honda's MY16ADA platform. On December 15, 2026, he explicitly granted ClarityLink permission to reuse and adapt his work with attribution. His reported successful Civic implementation is an important reference for our Clarity research.
+A special thank you to [@carl0sra1n](https://github.com/carl0sra1n), creator of **[CivicAltScreen](https://github.com/carl0sra1n/CivicAltScreen)**, for sharing his dual-screen CarPlay implementation, answering our compatibility questions, and helping advance native cluster navigation research on Honda's MY16ADA platform. 
 
 Thank you also to [@alexpotv](https://github.com/alexpotv) and the authors and contributors of the following projects for their work and inspiration:
 
