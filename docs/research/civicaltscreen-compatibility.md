@@ -4,6 +4,8 @@
 
 **Reported.** The author describes Apple and Google Maps on a 2016 Civic cluster alongside center CarPlay with iOS 27.0.1, page changes, reconnect and compass restoration. The tree contains implementation and build material. No committed demonstration, timing trace, capture or hardware test result independently establishes simultaneous output, warning priority, stability or passenger controls. The current generator defaults agree with the left artwork layout (x 196, width 388) while an older setup paragraph describes a different inset. Treat neither as Clarity calibration.
 
+**Clarity adaptation decision.** The checked-in deployment path depends on a root-loaded Xposed module, an `LD_PRELOAD` wrapper that intercepts and patches the running Civic JMCS process, direct Type111 decryption inside that process, and an optional boot script change. Do not run these scripts against the Clarity or carry over the Civic firmware offsets, display geometry, service hooks, or persistence method. The Clarity integration remains Architecture A: preserve the factory JMCS session and Type110, and connect through a documented, authorized owner boundary to the existing ClarityLink provider and display host. That owner boundary and the Clarity-specific page, warning, camera, and restoration contracts are not established. No Clarity build or physical output can be claimed from this comparative repository.
+
 | Layer | Civic evidence | Clarity comparison | Classification |
 | --- | --- | --- | --- |
 | Hardware | MY16ADA Andromeda, Tegra 3 | MY16ADA HMCTRT, Tegra family | Comparative |
