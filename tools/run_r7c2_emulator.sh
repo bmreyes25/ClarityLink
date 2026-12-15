@@ -12,6 +12,7 @@ smoke_only=0
 [ "${1:-}" != "--smoke-only" ] || smoke_only=1
 focused_case=
 focused_repeats=1
+r7c6_profile=
 r7d_long_run=0
 r7d_mode=
 r7d_minutes=30
@@ -29,9 +30,15 @@ if [ "$r7d_long_run" -eq 1 ]; then
 fi
 if [ "${1:-}" = "--case" ]; then
   focused_case=${2:?case name required}
-  case "$focused_case" in socket-read|socket-read-after-dismiss|primary-surface|activity-destroy|integrated-mediacodec) : ;; *) echo 'Unsupported focused case.' >&2; exit 2 ;; esac
+  case "$focused_case" in socket-read|socket-read-after-dismiss|primary-surface|activity-destroy|integrated-mediacodec|civic-qualification-media|civic-primary-only-media) : ;; *) echo 'Unsupported focused case.' >&2; exit 2 ;; esac
   shift 2
   if [ "${1:-}" = "--repeat" ]; then focused_repeats=${2:?repeat count required}; shift 2; fi
+fi
+if [ "${1:-}" = "--profile" ]; then
+  r7c6_profile=${2:?qualification profile required}
+  case "$r7c6_profile" in clarity-secondary|civic-reference) : ;; *) echo 'Unsupported qualification profile.' >&2; exit 2 ;; esac
+  [ "$focused_case" = civic-qualification-media ] || { echo '--profile requires civic-qualification-media.' >&2; exit 2; }
+  shift 2
 fi
 case "$focused_repeats" in ''|*[!0-9]*) echo 'Repeat count must be an integer.' >&2; exit 2;; esac
 [ "$focused_repeats" -ge 1 ] && [ "$focused_repeats" -le 25 ] || { echo 'Repeat count must be between 1 and 25.' >&2; exit 2; }
@@ -251,8 +258,21 @@ else
     "$adb" -s "$serial" shell am start -n "$package/org.claritylink.android.R7C7LifecycleGuardActivity" \
       --es r7dMode "$r7d_mode" --ei r7dMinutes "$r7d_minutes" --ei r7dFps "$r7d_fps" >/dev/null
   elif [ -n "$focused_case" ]; then
-    "$adb" -s "$serial" shell am start -n "$package/org.claritylink.android.R7C7LifecycleGuardActivity" \
-      --es r7c6Case "$focused_case" --ei r7c7Repeat 1 >/dev/null
+    if [ "$focused_case" = civic-primary-only-media ]; then
+      "$adb" -s "$serial" shell am start -n "$package/org.claritylink.android.R7C2RuntimeActivity" \
+        --es r7c6Case "$focused_case" >/dev/null
+    elif [ "$focused_case" = civic-qualification-media ]; then
+      if [ -n "$r7c6_profile" ]; then
+        "$adb" -s "$serial" shell am start -n "$package/org.claritylink.android.R7C2RuntimeActivity" \
+          --es r7c6Case "$focused_case" --es r7c6Profile "$r7c6_profile" >/dev/null
+      else
+        "$adb" -s "$serial" shell am start -n "$package/org.claritylink.android.R7C2RuntimeActivity" \
+          --es r7c6Case "$focused_case" >/dev/null
+      fi
+    else
+      "$adb" -s "$serial" shell am start -n "$package/org.claritylink.android.R7C7LifecycleGuardActivity" \
+        --es r7c6Case "$focused_case" --ei r7c7Repeat 1 >/dev/null
+    fi
   else
     "$adb" -s "$serial" shell am start -n "$package/org.claritylink.android.R7C7LifecycleGuardActivity" >/dev/null
   fi

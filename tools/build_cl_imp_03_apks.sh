@@ -168,7 +168,7 @@ fixtures = {"assets/type110-red-32x32.h264.b64", "assets/type111-blue-32x32.h264
 if not fixtures.issubset(set(lab.namelist())):
     raise SystemExit("lab APK is missing CL-IMP-08 synthetic fixtures")
 if fixtures.intersection(candidate.namelist()):
-    raise SystemExit("disabled candidate APK must not package synthetic lab fixtures")
+    raise SystemExit("independent app candidate APK must not package synthetic lab fixtures")
 PY
 python3 - "$repo/android/cl-imp-03-app/AndroidManifest.candidate.xml" <<'PY'
 import sys
@@ -176,12 +176,31 @@ import xml.etree.ElementTree as ET
 root = ET.parse(sys.argv[1]).getroot()
 android = "{http://schemas.android.com/apk/res/android}"
 app = root.find("application")
-activity = app.find("activity") if app is not None else None
-if app is None or activity is None or app.get(android + "enabled") != "false" or activity.get(android + "enabled") != "false":
-    raise SystemExit("candidate APK must remain disabled at application and activity level")
+activities = app.findall("activity") if app is not None else []
+activity = next((node for node in activities if node.get(android + "name", "").endswith("ClarityLinkDisplayActivity")), None)
+services = app.findall("service") if app is not None else []
+compositor = next((node for node in services if node.get(android + "name", "").endswith("CompositorService")), None)
+if app is None or activity is None or app.get(android + "enabled") != "true" or activity.get(android + "enabled") != "true":
+    raise SystemExit("candidate app and manual launch activity must be enabled")
+if activity.get(android + "exported") != "true" or app.get(android + "debuggable") != "false":
+    raise SystemExit("candidate must expose only the deliberate launcher entry and remain non-debuggable")
+if compositor is None or compositor.get(android + "enabled") != "false":
+    raise SystemExit("candidate compositor service must remain disabled")
+if not any(any(node.tag == "action" and node.get(android + "name") == "android.intent.action.MAIN" for node in f) and
+           any(node.tag == "category" and node.get(android + "name") == "android.intent.category.LAUNCHER" for node in f)
+           for f in activity.findall("intent-filter")):
+    raise SystemExit("candidate must have a manual launcher entry")
 if root.findall("uses-permission"):
     raise SystemExit("candidate APK must declare no permissions")
 PY
+candidate_badging=$("$build_tools/aapt" dump badging "$out/claritylink-disabled-candidate.apk")
+printf '%s\n' "$candidate_badging" | grep -q "package: name='org.claritylink.independentdisplay.candidate'"
+printf '%s\n' "$candidate_badging" | grep -q "sdkVersion:'17'"
+printf '%s\n' "$candidate_badging" | grep -q "targetSdkVersion:'17'"
+candidate_permissions=$("$build_tools/aapt" dump permissions "$out/claritylink-disabled-candidate.apk")
+printf '%s\n' "$candidate_permissions" | grep -E -q '^uses-permission:' && {
+  echo "Independent candidate must request no permissions: $candidate_permissions" >&2; exit 3;
+}
 shasum -a 256 "$out/claritylink-display-lab.apk" "$out/claritylink-disabled-candidate.apk"
 shasum -a 256 "$attacker_out/cl-r4-boundary-attacker.apk"
-echo 'CL_IMP_03_APKS_BUILT lab=emulator-only candidate=disabled boundary_attacker=separate_uid instrumentation=none permissions=none'
+echo 'CL_IMP_03_APKS_BUILT lab=emulator-only candidate=manual-launch-status-only compositor=disabled boundary_attacker=separate_uid instrumentation=none permissions=none'

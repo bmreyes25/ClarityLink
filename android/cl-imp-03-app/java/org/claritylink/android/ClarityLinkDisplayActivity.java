@@ -404,7 +404,7 @@ public final class ClarityLinkDisplayActivity extends Activity
         type110SinkFailureTest = getIntent() != null &&
                 getIntent().getBooleanExtra("type110_sink_failure_test", false);
         recreation = state != null;
-        showStatus("ClarityLink disabled candidate. No display is selected automatically.");
+        showStatus("ClarityLink candidate. No display is selected automatically.");
         log("ACTIVITY_READY api=" + Build.VERSION.SDK_INT + " pid=" + android.os.Process.myPid()
                 + " permissions_requested=none");
         if (!recreation && isExplicitLabRequest(getIntent().getExtras())) startEmulatorLab();

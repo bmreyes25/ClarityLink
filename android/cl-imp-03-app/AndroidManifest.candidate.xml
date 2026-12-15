@@ -2,11 +2,16 @@
     package="org.claritylink.independentdisplay.candidate">
     <uses-sdk android:minSdkVersion="17" android:targetSdkVersion="17" />
     <application android:name="org.claritylink.android.ClarityLinkDisplayApplication"
-        android:label="ClarityLink Disabled Candidate" android:allowBackup="false"
-        android:enabled="false" android:debuggable="false">
+        android:label="ClarityLink Display Candidate" android:allowBackup="false"
+        android:enabled="true" android:debuggable="false">
         <service android:name="org.claritylink.android.CompositorService"
             android:process=":compositor" android:enabled="false" android:exported="false" />
         <activity android:name="org.claritylink.android.ClarityLinkDisplayActivity"
-            android:enabled="false" android:exported="false" />
+            android:enabled="true" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
     </application>
 </manifest>

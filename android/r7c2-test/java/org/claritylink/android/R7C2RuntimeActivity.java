@@ -116,8 +116,9 @@ public final class R7C2RuntimeActivity extends Activity {
             public void surfaceChanged(SurfaceHolder holder,int format,int width,int height) { }
             public void surfaceDestroyed(SurfaceHolder holder) { record("SECONDARY_SURFACE_DESTROYED"); synchronized(surfaceLock) { fallbackSecondarySurface=null; } }
         });
-        boolean clarityQualification = "civic-qualification-media".equals(
-                getIntent().getStringExtra("r7c6Case"));
+        String requestedCase = getIntent().getStringExtra("r7c6Case");
+        boolean clarityQualification = "civic-qualification-media".equals(requestedCase) ||
+                "civic-primary-only-media".equals(requestedCase);
         if (clarityQualification && getActionBar() != null) getActionBar().hide();
         int primaryHostWidth = clarityQualification ? 800 : 640;
         int primaryHostHeight = 480;
@@ -766,13 +767,51 @@ public final class R7C2RuntimeActivity extends Activity {
 
     private boolean isIntegratedMediaCodecCase() {
         String value=getIntent().getStringExtra("r7c6Case");
-        return "integrated-mediacodec".equals(value) || "civic-qualification-media".equals(value);
+        return "integrated-mediacodec".equals(value) || "civic-qualification-media".equals(value) ||
+                "civic-primary-only-media".equals(value);
+    }
+
+    private void runPrimaryOnlyQualification(Surface primary) throws Exception {
+        Api17SurfaceH264Decoder decoder = null;
+        try {
+            byte[] stream = rawAsset("qualification/primary.h264");
+            byte[] config = Api17SurfaceH264Decoder.extractCodecConfig(stream);
+            byte[][] frames = Api17SurfaceH264Decoder.extractVclFrames(stream);
+            decoder = new Api17SurfaceH264Decoder(800, 480, primary, activityGeneration, config);
+            long startedAt = SystemClock.elapsedRealtimeNanos();
+            int submitted = 0;
+            for (int i = 0; i < Math.min(6, frames.length); i++) {
+                submitted += decoder.decode(frames[i], 1000L + i * 40000L, activityGeneration, 5000L);
+            }
+            int eos = decoder.signalEndOfStream(300000L, activityGeneration, 5000L);
+            long elapsedMs = (SystemClock.elapsedRealtimeNanos() - startedAt) / 1000000L;
+            focusedEvidence = "single_type110=800x480;input=" + decoder.getInputAccessUnitCount() +
+                    ";decoded_output_frames=" + decoder.getOutputFrameCount() + ";decode_returns=" + submitted +
+                    ";eos_outputs=" + eos + ";elapsedMs=" + elapsedMs + ";pssKb=" + Debug.getPss() +
+                    ";surfaceGeometry=" + primarySurfaceGeometry;
+            record("CIVIC_PRIMARY_ONLY_METRICS " + focusedEvidence);
+            if (decoder.getInputAccessUnitCount() < 6 || decoder.getOutputFrameCount() < 1)
+                throw new IllegalStateException("single Type110 decoder emitted no 800x480 output frames");
+        } finally {
+            if (decoder != null) decoder.close();
+        }
     }
 
     private void runIntegration(Surface primary,Surface secondary) {
         int cycles=0; boolean allFrames=true; String error=runtimeFailure;
         String focusedCase=getIntent().getStringExtra("r7c6Case");
         activeTestCase=focusedCase==null?"combined":focusedCase;
+        if("civic-primary-only-media".equals(focusedCase)) {
+            try { runPrimaryOnlyQualification(primary); saveResult(0,null); }
+            catch(Throwable t) {
+                error=t.getClass().getName()+":"+String.valueOf(t.getMessage());
+                Log.e(TAG,"primary-only API17 MediaCodec case failed",t); saveResult(0,error);
+            } finally {
+                if(secondaryHost!=null) runOnUiThread(new Runnable(){public void run(){secondaryHost.close();}});
+                runOnUiThread(new Runnable(){public void run(){finish();}});
+            }
+            return;
+        }
         if(isIntegratedMediaCodecCase()) {
             try { runIntegratedMediaCodec(primary, secondary, "civic-qualification-media".equals(focusedCase)); saveResult(0, null); }
             catch(Throwable t) {
