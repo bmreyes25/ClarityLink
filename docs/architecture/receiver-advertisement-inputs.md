@@ -240,3 +240,40 @@ For 0.0.1.19 compare actual receiver output before registration, with both
 displays and after withdrawal. Require unchanged Type110 throughout, distinct
 Type111 only in the middle and restoration of the original primary-only
 response. Peer acceptance is separate. No factory run was performed.
+
+## CivicAltScreen comparison
+
+[Reviewed tree](https://github.com/carl0sra1n/CivicAltScreen/tree/4d1bb75508142f1fbaed76ca6445208072f3cb56) by carl0sra1n, repository created December 14, 2026 UTC. [Six commits](https://github.com/carl0sra1n/CivicAltScreen/commits/4d1bb75508142f1fbaed76ca6445208072f3cb56) cover release (82d0164), rename (cdf5477), main frame rate (cef75f1), metadata and recovery (fccef58), both rates (a4edef7) and left artwork layout (4d1bb75). The README credits ClarityLink 37c43aff as inspiration. No license identified. No source imported or deployment executed.
+
+**Reported.** The author describes Apple and Google Maps on a 2016 Civic cluster alongside center CarPlay with iOS 27.0.1, page changes, reconnect and compass restoration. The tree contains implementation and build material. No committed demonstration, timing trace, capture or hardware test result independently establishes simultaneous output, warning priority, stability or passenger controls. The current generator defaults agree with the left artwork layout (x 196, width 388) while an older setup paragraph describes a different inset. Treat neither as Clarity calibration.
+
+| Layer | Civic evidence | Clarity comparison | Classification |
+| --- | --- | --- | --- |
+| Hardware | MY16ADA Andromeda, Tegra 3 | MY16ADA HMCTRT, Tegra family | Comparative |
+| ABI | ARMv7 | ARMv7 Android builds, private ABI unverified | Compatible at target level |
+| Runtime | 4.2.2 API17 | 4.2.2 API17 | Identical declared level |
+| Factory apps and receiver | Mitsubishi JMCS 1.F186.69 platform | 1.F1A2.45 platform, JMCS, shared receiver revision unknown | Different firmware |
+| Graphics | Display 1 SurfaceView | Display-specific context and TextureView | Compatible API, different ownership |
+| Decoder | Concurrent hardware decode reported | Two NVIDIA instances each produced 28/30 frames with CarPlay disconnected | Comparative |
+| ExternalDisplay | Factory page integration | No authorized page and visibility contract | Unknown |
+| Logical screens | Main 800×480, secondary content 584×192 | Both logical modes 800×480, EDID timing separate | Different coordinate layers |
+| Physical aperture | Offset content with nested safe region | Visible bounds and scale unmeasured | Unknown |
+| Warnings and camera | No Clarity evidence | Require priority and restoration evidence independently | Unknown |
+| Native dependencies | Platform-specific additions | NDK and ordinary linkage tested, private compatibility unknown | Inferred subset only |
+| Lifecycle | Page hiding and unplug restoration reported | Host invalidation and lab withdrawal tested | Comparative |
+
+**Component decisions.** A means implemented locally, B partial, C needs qualification, D independent gap, E external prerequisite. No category implies vehicle acceptance.
+
+| Gate | Responsibility and decision |
+| --- | --- |
+| .17 | A lab construction and validation. D map a safe region through scaling and clipping. E applicable field definitions, mapping, feature semantics and validator. |
+| .18–.19 | E initialized owner, publication and revocation. B generation checks and local restoration. Firmware-specific interception supplies no transferable owner API. An authorized host can retain the primary and validate a generation-bound request itself. |
+| .2 | E genuine iPhone negotiation. Keep both streams distinct. No inferred capability from UI. |
+| .3–.4 | B staged setup, delivery confirmation and transport abstractions. E actual authorized peer and transport. |
+| .5–.6 | E legitimate media source and security integration. A bounded AuthorizedMediaProvider and ReceiverGeneration handoff. C recovery at configuration and random-access boundaries. Avoid replay across generations. |
+| .7 | C JNI, API17 buffer and surface codecs, independent window and cleanup. B visibility. Unknown page, warning or camera priority must withhold display. Keep Now Playing deferred and factory controls untouched. |
+| Stability | C repeated withdrawal, loss of surface and fresh generation. Require concurrent primary continuity, bounded latency, memory and restoration on target. |
+
+[Clusters](https://github.com/alexpotv/Clusters/tree/2b9844e4c174df281de99e8e084ae7ee52ad1f61) by alexpotv supports separating Android presentation from receiver internals. Alex offered attributed adaptation. No repository license identified, redistribution terms unresolved. [CarPlay-CRV](https://github.com/lylechencm-xh/CarPlay-CRV/tree/5258a3feaa950bdd12b0c7ae0804bcc05c769b78) and [DiPlay](https://github.com/shihabal3amri/DiPlay/tree/bf1238ee49dde1f23dd0b8ced1f46893107095f8) identify GPL-3.0 at repository level. CR-V queue capacity and keyframe retry pacing are useful comparisons. Inherited DiLink display logic supplies no Honda Type111 evidence. No third-party code incorporated.
+
+**Decision.** Prioritize Civic for downstream Honda comparisons and retain Audi for responsibility separation. A fixed navigation window need not own the receiver. Neither a firmware update nor preexisting secondary constructor is logically necessary. No authorized integration boundary was established. Preserve Type110 and all factory functions. The existing owner-only visual check can constrain visible bounds only.
