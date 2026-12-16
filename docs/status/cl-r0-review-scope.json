@@ -30,11 +30,11 @@
     },
     {
       "path": "README.md",
-      "sha256": "a1d557c9beb67209781198d1c50b5f60f27903c344bf4e3e2a75cc654bdf83f5"
+      "sha256": "41f8fc875d9dfe93b8b2dbc3fa967fbf001f5aa4a860be71b2d1af21259bc260"
     },
     {
       "path": "android/cl-imp-03-app/java/org/claritylink/android/ClarityLinkDisplayActivity.java",
-      "sha256": "caef88f098f046df9ec1297809d99a03972a1d806481bce1d545ee72cd8de3a5"
+      "sha256": "8af0b78c2abbb98033e5e5f9cfb20be73a0b83750d662c12714cca809402641e"
     },
     {
       "path": "android/cl-imp-03-app/java/org/claritylink/android/CompositorService.java",
@@ -94,7 +94,7 @@
     },
     {
       "path": "docs/status/current.md",
-      "sha256": "e233efc131da10f070275ccca730c9b61b80725953bff423e436eefdc01fd717"
+      "sha256": "e23db984bcce78b21a7964472a25a096ec0c7dfdb903db6b246d33664b37d719"
     },
     {
       "path": "docs/status/milestones.json",
@@ -142,7 +142,7 @@
     },
     {
       "path": "tools/build_cl_imp_03_apks.sh",
-      "sha256": "33b19d13d3e39c733dce64ad32ed0539a790436e978173cdf536f12408329da3"
+      "sha256": "bc1504d0226c68e3bbe2acd7d8c34d58192ae27ca549123b23282cb8ded9d4f5"
     },
     {
       "path": "tools/check_repo_health.py",
@@ -182,7 +182,7 @@
     },
     {
       "path": "tests/display/test_cl_imp_03_application_contract.py",
-      "sha256": "d875cc1870bf4452e0abc62f664a391cec3119530b5658b80cfa07bf669c611c"
+      "sha256": "da82b0ebcb8306a36874f384d883b56cd4c5f25233360dbf62d1f16c630a8068"
     },
     {
       "path": "tests/display/test_cl_r4b_view_close_contract.py",
@@ -232,5 +232,6 @@
   "cl_policy_02_scope_refresh_note": "CL-POLICY-02 integrity refresh (2026-10-26): refreshed hashes for the changed files already pinned by the CL-R0 scope checker after reconciling the current main baseline and merged PRs #92/#97. This records exact contents only; it adds no ECC or independent review, does not alter review_status or historical ranges, and keeps approval_claimed=false.",
   "cl_t111_speckit_scope_refresh_note": "CL-T111-SPECKIT-FOUNDATION (2026-10-28): refreshed only the .gitignore digest after narrowing Spec Kit unignore rules to the exact versioned config, Claude/Codex SKILL.md files, and the single Type111 spec documents. Local feature pointer, extension/package/cache state, unrelated Claude settings, extra skill files, and other spec files remain ignored. Integrity refresh only; no independent CL-R0 approval is claimed, review_status is unchanged, approval_claimed remains false. Prior digest dd8d43bd72940b06631d7f7266c31e48fb99ad67c0b5c39c31cfee03301ceebd; current exact-content SHA-256 7995bfa732164e30dd6d2071a19a8992eb13125d5935c0f067b0a07dedfd8e1c.",
   "cl_honda_cp_policy_scope_refresh_note": "CL-HONDA-CP-SINGLE-OWNER-POLICY (2026-10-30): refreshed AGENTS.md exact-content integrity digest and current.md, blockers.md, integration-readiness.md hashes after the prospective C-P-MA-OWNER-ASSUMED-RISK amendment. This integrity refresh does not claim independent human safety review, AI review completion, owner session authorization or policy adoption; review_status and approval_claimed=false remain unchanged.",
-  "cl_t111_hardware_first_01_integrity_note": "CL-T111-HARDWARE-FIRST-01 (2026-12-15): refreshed exact-content digests for README.md, docs/status/current.md, and docs/status/blockers.md after removing simulator/emulator qualification from the active Type111 path and recording the hardware-first application/bench sequence. Integrity refresh only; it does not extend historical CL-R0 review, change review_status, reviewed_head, review ranges, or approval_claimed, and it adds no independent review or approval claim."
+  "cl_t111_hardware_first_01_integrity_note": "CL-T111-HARDWARE-FIRST-01 (2026-12-15): refreshed exact-content digests for README.md, docs/status/current.md, and docs/status/blockers.md after removing simulator/emulator qualification from the active Type111 path and recording the hardware-first application/bench sequence. Integrity refresh only; it does not extend historical CL-R0 review, change review_status, reviewed_head, review ranges, or approval_claimed, and it adds no independent review or approval claim.",
+  "cl_t111_nav_app_01_integrity_note": "CL-T111-NAV-APP-01 (2026-12-15): refreshed exact-content hashes for already-pinned files changed by the API 17 candidate build checkpoint, including source, focused contracts, README, and current status. The candidate remains disabled and DEX-only. Integrity refresh only; historical CL-R0 review_status, reviewed_head, review ranges, and approval_claimed are unchanged, with no added review or approval claim."
 }

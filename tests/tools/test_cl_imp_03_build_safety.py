@@ -8,6 +8,19 @@ REPO = Path(__file__).resolve().parents[2]
 BUILD_SCRIPT = REPO / "tools/build_cl_imp_03_apks.sh"
 
 
+def test_build_tools_version_is_pinned_by_default_and_explicitly_configurable():
+    source = BUILD_SCRIPT.read_text()
+    assert 'build_tools_version=${CL_IMP_03_BUILD_TOOLS_VERSION:-35.0.0}' in source
+    assert 'case "$build_tools_version" in \'\'|*[!0-9.]*)' in source
+    assert 'build_tools="$sdk/build-tools/$build_tools_version"' in source
+    assert 'class_files=$(cd "$out/classes" && find .' in source
+    assert 'attacker_class_files=$(cd "$attacker_classes" && find .' in source
+    assert '(cd "$out/classes" && "$build_tools/d8"' in source
+    assert '(cd "$attacker_classes" && "$build_tools/d8"' in source
+    assert '$(find "$out/classes"' not in source
+    assert '$(find "$attacker_classes"' not in source
+
+
 def run_build_guard(path: Path) -> subprocess.CompletedProcess:
     env = os.environ.copy()
     env["CL_IMP_03_BUILD_DIR"] = str(path)
