@@ -1,14 +1,14 @@
 # ClarityLink
 
-ClarityLink is an independent research and Android integration project for the 2018 Honda Clarity PHEV. Its goal is to preserve factory Type110 Apple CarPlay on the center display while adding independent, iPhone-origin Type111 navigation video to the instrument cluster.
+ClarityLink is an independent Android integration project for the 2018 Honda Clarity PHEV. Phase 1 aims to show native Apple Maps and Google Maps in the cluster's existing navigation region while factory Type110 CarPlay, audio, controls, gauges, and warnings remain on their normal factory paths. ClarityLink is adding secondary-display support the original receiver does not provide.
 
-> **Project status — December 15, 2026:** Offline integration and display qualification are in progress. The latest published Civic comparison and Clarity display work is in [draft PR #215](https://github.com/bmreyes25/ClarityLink/pull/215), stacked on [PR #213](https://github.com/bmreyes25/ClarityLink/pull/213) and [PR #210](https://github.com/bmreyes25/ClarityLink/pull/210). These changes are not yet merged into main. Accepted development checkpoint: **0.0.1.16**. Genuine Type111 playback on the Clarity has not been demonstrated. No car-ready release is available.
+> **Project status — December 15, 2026:** The repository reset and navigation-only plan are tracked by [issue #217](https://github.com/bmreyes25/ClarityLink/issues/217) on branch `integration/civicaltscreen`, based on `origin/main` at `c128322a7727df4dbe967f0e3983fbe596f1acea`. PR #215 was closed as non-mergeable; its public branch and history remain preserved for audit and have not been purged. PRs [#210](https://github.com/bmreyes25/ClarityLink/pull/210) and [#213](https://github.com/bmreyes25/ClarityLink/pull/213) remain open for separate review. Genuine iPhone-origin Type111 playback and physical Clarity presentation have not been demonstrated. No vehicle-ready release is available.
 
 ClarityLink is not affiliated with Honda, Mitsubishi Electric, or Apple.
 
 ## Credits
 
-A special thank you to [@carl0sra1n](https://github.com/carl0sra1n), creator of **[CivicAltScreen](https://github.com/carl0sra1n/CivicAltScreen)**, for sharing his dual-screen CarPlay implementation, answering our compatibility questions, and helping advance native cluster navigation research on Honda's MY16ADA platform. 
+A special thank you to [@carl0sra1n](https://github.com/carl0sra1n), creator of **[CivicAltScreen](https://github.com/carl0sra1n/CivicAltScreen)**, for demonstrating dual-screen CarPlay on his Civic and answering our compatibility questions. His public [compatibility discussion](https://github.com/carl0sra1n/CivicAltScreen/issues/1) grants reuse and adaptation with attribution. The upstream repository has no declared license; ClarityLink will confirm public redistribution terms before importing source code.
 
 Thank you also to [@alexpotv](https://github.com/alexpotv) and the authors and contributors of the following projects for their work and inspiration:
 
@@ -22,19 +22,19 @@ Thank you also to [@alexpotv](https://github.com/alexpotv) and the authors and c
 | xcertplay, [LIVI](https://github.com/f-io/LIVI) and [OCBM](https://github.com/lvalen91/ocbm) | Comparative CarPlay receiver and adapter research |
 | [REA](https://github.com/morluto/rea), 0xMovez and [Ghidra](https://github.com/NationalSecurityAgency/ghidra) | Research methodology and analysis tooling |
 
-We appreciate the developers who have shared their work and offered feedback. References and inspiration do not imply that upstream code has been incorporated, that the authors endorse ClarityLink, or that their software is compatible with the Clarity. Upstream licenses, attribution notices and redistribution terms remain applicable. See [research references and provenance](docs/research/references/README.md) and the [Civic compatibility research on the development branch](https://github.com/bmreyes25/ClarityLink/blob/0e499210825d1f7543d949dce6f08b8f858ab781/docs/research/civicaltscreen-compatibility.md).
+We appreciate the developers who have shared their work and offered feedback. References and inspiration do not imply that upstream code has been incorporated, that the authors endorse ClarityLink, or that their software is compatible with the Clarity. See [research references and provenance](docs/research/references/README.md) and the [consolidation report](docs/status/consolidation-reset.md).
 
 ## Project goals
 
 - Preserve the original factory receiver and center-display CarPlay experience.
-- Establish an independent authorized secondary video stream and a reliable Android API 17 / ARMv7 media and display path.
+- Build a navigation-only API 17 / ARMv7 app on the existing ClarityLink media and display engine. The authorized Type111 media source remains an unresolved integration boundary.
 - Retain factory audio, input controls, speedometer, power indicator, warnings and reverse-camera priority.
 - Support safe withdrawal, resource cleanup and complete factory restoration.
-- Explore expanded cluster navigation only after the initial navigation region and factory display priorities are qualified.
+- Defer expanded cluster navigation until Phase 1 works reliably. Music overlays, custom music menus, and popup suppression are out of scope.
 
 ## Selected architecture
 
-The intended design retains the original Honda JMCS receiver and the existing ClarityLink media engine. Secondary navigation is rendered through an independent Android display host, while Type110 remains on the center screen.
+The intended design retains the original Honda JMCS and factory Type110 path while ClarityLink adds a separate navigation display/render path using the existing media engine. A supported source of authorized iPhone-origin Type111 media and a supported Clarity display handoff remain unverified; the design does not assume the receiver already implements Type111 for this display.
 
 ```mermaid
 flowchart LR
@@ -56,7 +56,7 @@ The laboratory pipeline is not a demonstration of a production receiver integrat
 | Factory platform | Offline research identifies Android 4.2.2/API 17, ARMv7 and NVIDIA Tegra, with two logical 800×480 displays. Physical cluster aperture and speedometer composition are unresolved. |
 | Independent display engine | Project-owned synthetic media, renderer lifecycle and withdrawal tests have run in laboratory environments. Factory Display 1 ownership and presentation are not established. |
 | Hardware capacity | An earlier limited NVIDIA decoder probe reported concurrent output at 15 FPS with factory CarPlay disconnected; this is not an integrated vehicle test. |
-| Civic compatibility | Offline comparison and API 17 build work are documented in PR #215. The upstream developer reports working dual-screen playback on his Civic at revision 8b3c5ed; that is not proof of Clarity compatibility. |
+| Civic compatibility | The developer reports working dual-screen playback on his Civic at revision 8b3c5ed. PR #215 was closed as non-mergeable because it contains receiver interception and privileged deployment material; its branch is not a Clarity compatibility result. |
 | Realistic software-emulator media | Primary 800×480 decoding remains unqualified; the reported dual-stream test produced no primary output and partial secondary output. Do not equate this with Tegra hardware performance. |
 | Recovery and installation | No qualified vehicle installation or complete restoration has been demonstrated. |
 
@@ -71,7 +71,7 @@ Earlier synthetic pipeline results are recorded in [PR #204](https://github.com/
 5. Consider vehicle integration only after the required technical and vehicle-safety review, independent recovery evidence and explicit owner approval.
 6. Evaluate expanded navigation layout after initial integration is demonstrated.
 
-Follow [Issue #62](https://github.com/bmreyes25/ClarityLink/issues/62) and the [development board](https://github.com/users/bmreyes25/projects/2) for active work. The integration PRs contain newer evidence than the corresponding main-branch status documents until normal review and merge are complete.
+Follow [Issue #217](https://github.com/bmreyes25/ClarityLink/issues/217), [current status](docs/status/current.md), [blockers](docs/status/blockers.md), and the [next action](docs/status/next-action.md). The existing [master roadmap](docs/roadmap/claritylink-master-plan.md) is the sole active roadmap; older campaign material in it is labeled historical.
 
 ## Repository guide
 

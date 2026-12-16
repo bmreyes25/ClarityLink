@@ -1,33 +1,21 @@
-# Current next action
+# Next action — 2026-12-15
 
-This is the one authoritative active roadmap. The project goal remains the original Honda JMCS architecture with factory Type110 preserved. No vehicle work is authorized, and `safeForHonda() == false`.
+This file names the single active implementation task. The [master roadmap](../roadmap/claritylink-master-plan.md) is the only active project roadmap.
 
-## Next engineering task
+## CL-T111-DECODER-AB-01 — isolate the API 17 first-frame failure
 
-**CL-T111-DIRECT-INTEGRATION-53 — complete an offline, stock-preserving original JMCS secondary-display prototype.** Use the exact version-matched JMCS evidence already preserved in the repository and the existing Type110 response path. Establish the callback inputs, return contract, ownership, and rollback behavior before adding an independent display descriptor. Prove the Type110 response and listener remain byte-for-byte and behaviorally unchanged in the synthetic/offline regression.
+**Accepted baseline:** fetched `origin/main` `c128322a7727df4dbe967f0e3983fbe596f1acea`; product-level Phase 1 acceptance remains 0/13. Do not advance a product version from this laboratory test.
 
-Do not fabricate an initialized JMCS session or infer an ABI from another receiver. If the preserved offline runtime cannot create a genuine JMCS session, record that exact boundary and continue only with source-backed offline analysis. Do not install or exercise the prototype in a vehicle.
+**Question:** Does the existing API 17 decoder produce frames from the same 800×480 H.264 fixture when input is supplied as MediaExtractor format/CSD versus the current Annex-B/CSD adapter?
 
-### Primary Honda display reference
+**Method:** Reuse the current decoder, JNI, Surface output, and API 17 lab. Hold fixture bytes, codec, dimensions, Surface, pacing, and run duration constant. Instrument input format/CSD, queued access units, decoder output buffers, EOS, and Surface frame callbacks. Run one bounded primary-only A/B, then stop on first reproducible difference or a confirmed zero-output result.
 
-Use [`alexpotv/Clusters`](https://github.com/alexpotv/Clusters/tree/2b9844e4c174df281de99e8e084ae7ee52ad1f61) as the primary comparative Honda external-display reference for this campaign. Pin the reviewed source to commit `2b9844e4c174df281de99e8e084ae7ee52ad1f61`; the relevant entrypoints are [`ClusterDisplayService.java`](https://github.com/alexpotv/Clusters/blob/2b9844e4c174df281de99e8e084ae7ee52ad1f61/app/src/main/java/com/example/clusterapp/ClusterDisplayService.java) and [`INSTALL.md`](https://github.com/alexpotv/Clusters/blob/2b9844e4c174df281de99e8e084ae7ee52ad1f61/INSTALL.md). The project describes a 2016–2021 10th-generation Civic Android 4.2.2 head unit and shows an external-display service, display-context/window handling, and Mitsubishi service bindings. It is a comparative implementation, not proof of 2018 Clarity compatibility, a supported JMCS callback, factory-display restoration, or safe vehicle behavior. Extract lifecycle and ownership questions from it; do not copy its code or installation procedure, reuse its undocumented Binder transaction values, or perform vehicle operations.
+**Implementation and focused verification:** Add only the smallest decoder-lab instrumentation or adapter correction justified by source inspection. Add/update focused host/API 17 checks for format parsing, first keyframe, output-buffer accounting, EOS, and cleanup. Do not change the production decoder path unless the A/B isolates a concrete defect.
 
-## Roadmap
+**Success criteria:** The report identifies which input path reaches output buffers and Surface callbacks using the identical fixture and codec, or establishes that both paths fail under the same measured conditions. Record exact fixture/source hashes, API 17 guest identity, frame counts, timing, and limitations. A pass is decoder evidence only; it does not prove Civic compatibility, Clarity hardware performance, Type111 delivery, or physical display output.
 
-1. Implement the missing original JMCS secondary-display functionality through an evidence-backed, version-matched boundary while preserving stock Type110.
-2. Establish legitimate independent Type111 media delivery tied to the authenticated JMCS session, with receiver-owned format, stream identity, and teardown.
-3. Connect genuine authorized video through the existing media provider, ReceiverGeneration, JNI, and MediaCodec path.
-4. Establish standalone Android Presentation ownership on Mitsubishi Display 1, including normal factory-host release, warning precedence, withdrawal, process-death recovery, and restoration.
-5. Complete physical integration only after technical review, qualified vehicle-safety review, exact owner authorization, and independently evidenced restoration prerequisites.
-6. Refine display sizing and image quality after the integration contract is established.
+**Existing components:** `Api17SurfaceH264Decoder`, `Api17BufferH264Decoder`, `NativeBridge`, the existing primary fixture, and the current API 17 lab/build scripts. Do not add another media engine, general simulator, or receiver model.
 
-## Existing work to reuse
+**Stop conditions:** Stop if the environment cannot prove the guest/API/codec/fixture identity or if a valid secondary display is absent for later Presentation testing. Do not substitute a different codec, fixture, transport, or guest and call it an A/B.
 
-- PR #204 contains the Campaign 47 synthetic provider-to-renderer pipeline and the Campaign 48 stream-withdrawal correction. It is open and unmerged.
-- Campaign 47 is synthetic API 17 evidence. It does not establish genuine iPhone media, Honda Display 1 admission, or physical scanout.
-- Campaign 48's native regression passed, but the intermittent trigger remains unknown and its Android failure-path assertion has not run.
-- Genuine iPhone Type111 negotiation observed with a separate PlayPort receiver is prior-art evidence only.
-
-Do not restart completed native, provider, ReceiverGeneration, JNI, MediaCodec, TextureView, or Presentation work. Do not expand generic simulators or start another synthetic benchmark.
-
-See [current status](current.md), [active blockers](blockers.md), [integration readiness](integration-readiness.md), and [architecture](../architecture/overview.md).
+**Next decision:** If output appears, continue to a bounded Presentation/reconnect/teardown run only on a guest with a verified second display. If both paths produce zero output, keep the display work separate and seek a specific decoder input defect supported by the logs before editing production code.

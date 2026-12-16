@@ -1,4 +1,60 @@
-# CL-MASTER-01 — historical end-to-end Type111 Honda integration program
+# ClarityLink Master Roadmap — 2026-12-15 reset
+
+This opening section is the one active project roadmap. The older CL-MASTER-01 material below is preserved as historical evidence and is not an active work order. Current details are linked from [status](../status/current.md), [blockers](../status/blockers.md), and [next action](../status/next-action.md).
+
+## Product direction
+
+ClarityLink is adding secondary-display support that the original 2018 Clarity receiver does not implement. Reuse one ClarityLink media/display engine. Keep original JMCS, factory Type110 center-screen CarPlay, audio, touch, Siri, controls, gauges, warnings, reverse camera, and recovery requirements intact. Do not implement protected key interception, protocol manipulation, or privileged receiver deployment.
+
+### Phase 1 — native dual-screen navigation
+
+Show native Apple Maps and Google Maps in the existing Clarity navigation region while factory Type110 remains on the center display. There is no music overlay, custom music menu, Now Playing UI, or factory popup suppression.
+
+Use an adjustable laboratory starting profile only: logical display 800×480; navigation region 584×192 at y=20; target 60 FPS. These dimensions and rate are Civic-derived assumptions, not a qualified Clarity display profile. Keep display geometry configurable.
+
+Vehicle-level acceptance remains **0/13 demonstrated**:
+
+1. Genuine independent iPhone-origin Type111 navigation.
+2. Simultaneous factory Type110 continuity.
+3. Apple Maps operation.
+4. Google Maps operation.
+5. Correct presentation in the Clarity navigation region.
+6. Speedometer and power indicator preserved.
+7. Factory warning and reverse-camera priority preserved.
+8. Factory audio, Siri, touch, and steering controls preserved.
+9. Reliable startup and stable frame delivery.
+10. Clean disconnect and reconnect.
+11. Acceptable CPU, memory, and thermal performance.
+12. Complete independently verified factory restoration.
+13. Public source, privacy, and safety review passed.
+
+No synthetic fixture, emulator result, or Civic result closes a vehicle-level item.
+
+### Phase 2 — deferred
+
+Expand navigation across the usable inner cluster beneath the original speedometer while retaining the power indicator and warnings. Do not spend engineering time here until Phase 1 works reliably.
+
+## Consolidation state
+
+Canonical shared implementation: `main`. Navigation compatibility work: `integration/civicaltscreen`, based on the fetched main checkpoint. Existing directories and the existing shared engine are reused; no second application or media engine is planned. Receiver feasibility work is parked unless new authoritative evidence answers a specific open question. PR disposition and public exposure are recorded in the [consolidation report](../status/consolidation-reset.md) and tracked by [issue #217](https://github.com/bmreyes25/ClarityLink/issues/217).
+
+PR #215 is closed as non-mergeable and its branch/history is preserved. It has not been purged from GitHub. CivicAltScreen has no declared repository license; confirm public redistribution terms before importing source code. Continue using the developer's display/media results as compatibility evidence, not Clarity acceptance.
+
+## Ordered implementation roadmap
+
+1. Complete the same-fixture API 17 decoder A/B in the [next action](../status/next-action.md), using the existing engine and one fixed H.264 fixture.
+2. Qualify decoder first-frame, buffering, keyframe, EOS, cleanup, and resource behavior with measured output-buffer and Surface callbacks.
+3. Qualify secondary-display Presentation, reconnect, and teardown on an API 17 guest only when a second display is verified.
+4. Measure Clarity navigation-region geometry from available factory evidence; request no duplicate collection when the private archive already answers a question.
+5. Qualify resource limits, factory priority, recovery prerequisites, and restoration evidence before considering any vehicle activity.
+6. Revisit the authorized iPhone-origin media interface as a separate documented integration boundary. Do not implement protected interception or substitute synthetic authority for it.
+7. Review all thirteen Phase 1 acceptance items independently. Phase 2 remains deferred until they pass reliably.
+
+Keep `safeForHonda() == false`. A project readiness review is not deployment approval.
+
+---
+
+## Historical CL-MASTER-01 — end-to-end Type111 Honda integration program
 
 > This plan preserves its original evidence gates and decisions for provenance. Its campaign ordering and next actions are historical. Current architecture, blockers, and work order live in [current status](../status/current.md), [integration readiness](../status/integration-readiness.md), and [the authoritative next-action roadmap](../status/next-action.md).
 
