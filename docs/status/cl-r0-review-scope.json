@@ -30,7 +30,7 @@
     },
     {
       "path": "README.md",
-      "sha256": "3bf7957763db042763a1492798033b90ef55cc751731dfdf6d6dcaab4c565a68"
+      "sha256": "1227bf37f68f8c78c8c3e7b461666f1d0e9566e976d4c27464738af0e0ef0b60"
     },
     {
       "path": "android/cl-imp-03-app/java/org/claritylink/android/ClarityLinkDisplayActivity.java",
@@ -94,7 +94,7 @@
     },
     {
       "path": "docs/status/current.md",
-      "sha256": "950af8e7864ac277057e075c9a87775d46419acf989d4c9ebd59f8a52f60c7f9"
+      "sha256": "25d9cb8d472753264ad7f028e6e7e0f2931ab2317462e54ec99180b04a470f85"
     },
     {
       "path": "docs/status/milestones.json",
@@ -234,5 +234,5 @@
   "cl_honda_cp_policy_scope_refresh_note": "CL-HONDA-CP-SINGLE-OWNER-POLICY (2026-10-30): refreshed AGENTS.md exact-content integrity digest and current.md, blockers.md, integration-readiness.md hashes after the prospective C-P-MA-OWNER-ASSUMED-RISK amendment. This integrity refresh does not claim independent human safety review, AI review completion, owner session authorization or policy adoption; review_status and approval_claimed=false remain unchanged.",
   "cl_t111_hardware_first_01_integrity_note": "CL-T111-HARDWARE-FIRST-01 (2026-12-15): refreshed exact-content digests for README.md, docs/status/current.md, and docs/status/blockers.md after removing simulator/emulator qualification from the active Type111 path and recording the hardware-first application/bench sequence. Integrity refresh only; it does not extend historical CL-R0 review, change review_status, reviewed_head, review ranges, or approval_claimed, and it adds no independent review or approval claim.",
   "cl_t111_nav_app_01_integrity_note": "CL-T111-NAV-APP-01 (2026-12-15): refreshed exact-content hashes for already-pinned files changed by the API 17 candidate build checkpoint, including source, focused contracts, README, and current status. The candidate remains disabled and DEX-only. Integrity refresh only; historical CL-R0 review_status, reviewed_head, review ranges, and approval_claimed are unchanged, with no added review or approval claim.",
-  "cl_t111_nav_app_02_integrity_note": "CL-T111-NAV-APP-02 (2026-12-15): refreshed exact-content hashes for README.md and docs/status/current.md after recording the independent navigation candidate, generated H.264 queue results, API 17 APK, test results, and remaining hardware gates. Integrity refresh only; no independent technical review, vehicle approval, or CL-R0 approval is claimed. Historical review_status, reviewed_head, ranges, and approval_claimed remain unchanged."
+  "cl_t111_nav_app_02_integrity_note": "CL-T111-NAV-APP-02 (2026-12-15): refreshed exact-content hashes for README.md and docs/status/current.md after recording published stacked PR #224, the independent navigation candidate, generated H.264 gate results, API 17 APK, test results, and remaining hardware gates. Integrity refresh only; no independent technical review, vehicle approval, or CL-R0 approval is claimed. Historical review_status, reviewed_head, ranges, and approval_claimed remain unchanged."
 }
