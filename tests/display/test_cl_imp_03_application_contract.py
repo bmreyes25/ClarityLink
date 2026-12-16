@@ -105,6 +105,18 @@ def test_renderer_viewport_is_synthetic_bounded_and_clips_protected_regions():
     assert "MAX_RGBA_BYTES" in renderer
 
 
+def test_navigation_only_profile_uses_configurable_provisional_civic_geometry():
+    profile = (REPO / "src/claritylink-renderer/android-api17/NavigationDisplayProfile.java").read_text()
+    build = (REPO / "tools/build_cl_imp_03_apks.sh").read_text()
+    assert "LOGICAL_WIDTH = 800" in profile and "LOGICAL_HEIGHT = 480" in profile
+    assert "new NavigationDisplayProfile(0, 20, 584, 192, 60)" in profile
+    assert "navigation region must fit the 800x480 logical display" in profile
+    assert "target frame rate must be in 1..60 FPS" in profile
+    assert "RendererViewport" not in profile
+    assert "syntheticRendererViewport" not in profile
+    assert "NavigationDisplayProfile.java" in build
+
+
 def test_accepted_type111_geometry_is_fenced_into_live_api17_output_view():
     activity = (REPO / "android/cl-imp-03-app/java/org/claritylink/android/ClarityLinkDisplayActivity.java").read_text()
     backend = (REPO / "src/claritylink-renderer/android-api17/Display1OutputBackend.java").read_text()

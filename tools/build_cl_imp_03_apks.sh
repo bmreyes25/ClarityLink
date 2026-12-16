@@ -3,7 +3,11 @@ set -eu
 repo=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 sdk=${CL_IMP_03_SDK_ROOT:-"$HOME/Android/r7c2-sdk"}
 platform="$sdk/platforms/android-17"
-build_tools="$sdk/build-tools/35.0.0"
+build_tools_version=${CL_IMP_03_BUILD_TOOLS_VERSION:-35.0.0}
+case "$build_tools_version" in ''|*[!0-9.]*)
+  echo 'Android build-tools version must contain only digits and dots.' >&2; exit 2 ;;
+esac
+build_tools="$sdk/build-tools/$build_tools_version"
 java_home=${JAVA_HOME:-"$HOME/.local/toolchains/temurin-17.0.20.1+1-aarch64/jdk-17.0.20.1+1/Contents/Home"}
 out=${CL_IMP_03_BUILD_DIR:-"$repo/build/cl-imp-03"}
 # CL_IMP_03_BUILD_DIR is caller-controlled. Require a fresh, atomically created
@@ -81,6 +85,7 @@ mkdir -p "$out/classes" "$out/dex"
   "$repo/src/claritylink-renderer/android-api17/FrameSource.java" \
   "$repo/src/claritylink-renderer/android-api17/DiagnosticFrameSource.java" \
   "$repo/src/claritylink-renderer/android-api17/ClarityLinkContentView.java" \
+  "$repo/src/claritylink-renderer/android-api17/NavigationDisplayProfile.java" \
   "$repo/src/claritylink-renderer/android-api17/RendererViewport.java" \
   "$repo/src/claritylink-renderer/android-api17/PaneEvent.java" \
   "$repo/src/claritylink-renderer/android-api17/PaneLease.java" \
@@ -92,8 +97,12 @@ mkdir -p "$out/assets"
 cp "$repo/tests/fixtures/cl-imp-08/type110-red-32x32.h264.b64" "$out/assets/type110-red-32x32.h264.b64"
 cp "$repo/tests/fixtures/cl-imp-08/type111-blue-32x32.h264.b64" "$out/assets/type111-blue-32x32.h264.b64"
 cp "$repo/tests/fixtures/cl-imp-08/type111-green-64x64.h264.b64" "$out/assets/type111-green-64x64.h264.b64"
-"$build_tools/d8" --min-api 17 --lib "$platform/android.jar" --output "$out/dex" \
-  $(find "$out/classes" -name '*.class' -print)
+# Pass paths relative to the class root: the Studio worktree path contains spaces.
+class_files=$(cd "$out/classes" && find . -type f -name '*.class' -print)
+# Generated Java class names are whitespace-free; D8 needs the complete source set at once.
+# shellcheck disable=SC2086
+(cd "$out/classes" && "$build_tools/d8" --min-api 17 --lib "$platform/android.jar" \
+  --output "$out/dex" $class_files)
 key=${CL_IMP_03_KEYSTORE:-"$out/cl-imp-03-debug.keystore"}
 if [ ! -f "$key" ]; then
   "$java_home/bin/keytool" -genkeypair -keystore "$key" -storepass android -keypass android \
@@ -133,8 +142,10 @@ mkdir -p "$attacker_classes" "$attacker_dex"
   -d "$attacker_classes" \
   "$repo/android/cl-r4-boundary-attacker/java/org/claritylink/attacker/ExportBoundaryAttackActivity.java" \
   "$repo/android/cl-r4-boundary-attacker/java/org/claritylink/attacker/ExportBoundaryAttackService.java"
-"$build_tools/d8" --min-api 17 --lib "$platform/android.jar" --output "$attacker_dex" \
-  $(find "$attacker_classes" -type f -name '*.class' -print)
+attacker_class_files=$(cd "$attacker_classes" && find . -type f -name '*.class' -print)
+# shellcheck disable=SC2086
+(cd "$attacker_classes" && "$build_tools/d8" --min-api 17 --lib "$platform/android.jar" \
+  --output "$attacker_dex" $attacker_class_files)
 attacker_unsigned="$attacker_out/cl-r4-boundary-attacker-unsigned.apk"
 attacker_aligned="$attacker_out/cl-r4-boundary-attacker-aligned.apk"
 "$build_tools/aapt" package -f \
