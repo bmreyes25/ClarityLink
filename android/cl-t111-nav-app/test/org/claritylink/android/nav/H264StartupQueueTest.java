@@ -24,6 +24,7 @@ public final class H264StartupQueueTest {
             if (type == 1 && predictive < 0) predictive = i;
         }
         check(idr >= 0 && predictive >= 0, "fixture has IDR and P picture");
+        NavigationVideoSessionTest.run(config, frames.get(idr), frames.get(predictive));
 
         H264StartupQueue queue = new H264StartupQueue(config, 1, 2, 1024 * 1024);
         check(queue.offer(frames.get(predictive), 10, 1) == H264StartupQueue.OfferResult.WAITING_FOR_IDR,

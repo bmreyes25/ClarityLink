@@ -28,6 +28,7 @@ javac -source 1.7 -target 1.7 -Xlint:all -bootclasspath "$platform/android.jar" 
  "$repo/android/src/main/java/org/claritylink/android/Api17SurfaceH264Decoder.java" \
  "$repo/src/claritylink-renderer/android-api17/NavigationDisplayProfile.java" \
  "$repo/android/cl-t111-nav-app/java/org/claritylink/android/nav/H264StartupQueue.java" \
+ "$repo/android/cl-t111-nav-app/java/org/claritylink/android/nav/NavigationStreamState.java" \
  "$repo/android/cl-t111-nav-app/java/org/claritylink/android/nav/NavigationVideoSession.java" \
  "$repo/android/cl-t111-nav-app/java/org/claritylink/android/nav/NavigationPresentation.java" \
  "$repo/android/cl-t111-nav-app/java/org/claritylink/android/nav/NavigationOnlyActivity.java"

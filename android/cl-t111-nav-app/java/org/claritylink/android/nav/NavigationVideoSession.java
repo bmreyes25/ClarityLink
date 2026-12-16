@@ -15,122 +15,103 @@ public final class NavigationVideoSession {
 
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final Listener listener;
-    private volatile H264StartupQueue queue;
-    private volatile Api17SurfaceH264Decoder decoder;
-    private volatile Surface surface;
-    private volatile byte[] codecConfig;
-    private volatile int width;
-    private volatile int height;
-    private volatile long generation;
-    private volatile boolean closed;
-    private volatile boolean accepting;
+    private final NavigationStreamState state = new NavigationStreamState();
+    // Codec and bound Surface are accessed exclusively by the serial worker.
+    private Api17SurfaceH264Decoder decoder;
+    private Surface surface;
+    private int width;
+    private int height;
+    private boolean closed;
 
     public NavigationVideoSession(Listener listener) { this.listener = listener; }
 
-    /** Starts a stream from its SPS/PPS configuration and current presentation surface. */
-    public synchronized void connect(final int width, final int height, byte[] config,
-            final Surface surface, final long generation) {
+    public synchronized void connect(int width, int height, byte[] config,
+            Surface surface, long generation) {
         ensureOpen();
-        if (generation <= this.generation || config == null || config.length == 0)
-            throw new IllegalArgumentException("invalid_stream_epoch");
-        accepting = false;
-        this.generation = generation;
-        final byte[] ownedConfig = config.clone();
-        worker.execute(new Runnable() { public void run() {
-            stopDecoder();
-            if (queue != null) queue.close();
-            if (codecConfig != null) Arrays.fill(codecConfig, (byte) 0);
-            NavigationVideoSession.this.width = width;
-            NavigationVideoSession.this.height = height;
-            NavigationVideoSession.this.codecConfig = ownedConfig;
-            NavigationVideoSession.this.surface = surface;
-            NavigationVideoSession.this.generation = generation;
-            try {
-                queue = new H264StartupQueue(ownedConfig, generation);
-                if (surface != null && surface.isValid()) decoder = new Api17SurfaceH264Decoder(
-                        width, height, surface, generation, ownedConfig);
-                accepting = true;
-            } catch (RuntimeException failure) { report("decoder_start_failed"); }
-        }});
+        state.connect(config, generation);
+        this.width = width;
+        this.height = height;
+        bind(surface, generation, width, height);
     }
 
-    /** Enqueues a clear access unit. Calls from the authorized media adapter only. */
     public synchronized H264StartupQueue.OfferResult submit(byte[] accessUnit, long ptsUs,
-            long frameGeneration) {
+            final long frameGeneration) {
         ensureOpen();
-        if (!accepting || queue == null) return H264StartupQueue.OfferResult.STALE_GENERATION;
-        H264StartupQueue.OfferResult result = queue.offer(accessUnit, ptsUs, frameGeneration);
+        H264StartupQueue.OfferResult result = state.offer(accessUnit, ptsUs, frameGeneration);
         if (result == H264StartupQueue.OfferResult.ACCEPTED) {
-            worker.execute(new Runnable() { public void run() { drain(); }});
+            worker.execute(new Runnable() { public void run() { drain(frameGeneration); }});
         }
         return result;
     }
 
-    /** Surface loss drops queued dependent frames; a new surface requires a new IDR. */
-    public synchronized void surfaceChanged(final Surface nextSurface) {
+    public synchronized void surfaceChanged(Surface nextSurface) {
         if (closed) return;
-        if (queue == null || codecConfig == null) { surface = nextSurface; return; }
-        final long nextGeneration = generation + 1L;
-        generation = nextGeneration;
-        accepting = false;
+        long epoch = state.changeSurface();
+        if (epoch != 0) bind(nextSurface, epoch, width, height);
+        else if (state.generation() == Long.MAX_VALUE) releaseAsync();
+    }
+
+    private void bind(final Surface target, final long epoch, final int w, final int h) {
         worker.execute(new Runnable() { public void run() {
             stopDecoder();
-            surface = nextSurface;
+            if (target == null || !target.isValid()) return;
+            byte[] config = state.configFor(epoch);
+            if (config == null) return;
             try {
-                queue.beginStream(codecConfig, nextGeneration);
-                if (surface != null && surface.isValid()) decoder = new Api17SurfaceH264Decoder(
-                        width, height, surface, generation, codecConfig);
-                accepting = true;
-            } catch (RuntimeException failure) { report("surface_rebind_failed"); }
+                decoder = new Api17SurfaceH264Decoder(w, h, target, epoch, config);
+                surface = target;
+                if (!state.decoderStarted(epoch)) stopDecoder();
+            } catch (RuntimeException failure) {
+                if (state.current(epoch)) report("decoder_start_failed");
+            } finally { Arrays.fill(config, (byte) 0); }
         }});
     }
 
-    public synchronized long generation() { return generation; }
+    public long generation() { return state.generation(); }
 
-    /** Disconnect and release codec, queue, configuration, and worker resources. */
     public synchronized void disconnect() {
         if (closed) return;
-        accepting = false;
-        worker.execute(new Runnable() { public void run() { cleanup(); }});
+        state.disconnect();
+        releaseAsync();
+    }
+
+    private void releaseAsync() {
+        worker.execute(new Runnable() { public void run() { stopDecoder(); }});
     }
 
     public synchronized void close() {
         if (closed) return;
+        disconnect();
         closed = true;
-        accepting = false;
-        worker.execute(new Runnable() { public void run() { cleanup(); }});
         worker.shutdown();
     }
 
-    private void drain() {
-        while (!closed && decoder != null && queue != null && surface != null && surface.isValid()) {
-            H264StartupQueue.Frame frame = queue.poll();
+    private void drain(long epoch) {
+        while (decoder != null) {
+            H264StartupQueue.Frame frame = state.poll(epoch);
             if (frame == null) return;
+            if (!surface.isValid()) {
+                state.decoderFailed(epoch);
+                stopDecoder();
+                return;
+            }
             byte[] bytes = frame.copyAccessUnit();
             try {
-                int output = decoder.decode(bytes, frame.presentationTimeUs, frame.generation, 500);
-                if (output > 0) notifyRendered(frame.generation, frame.presentationTimeUs);
+                int output = decoder.decode(bytes, frame.presentationTimeUs, epoch, 500);
+                if (output > 0 && state.current(epoch)) notifyRendered(epoch, frame.presentationTimeUs);
             } catch (RuntimeException failure) {
-                report("decoder_runtime_failed");
+                state.decoderFailed(epoch);
                 stopDecoder();
-                if (queue != null) queue.resetForSurface();
+                if (state.current(epoch)) report("decoder_runtime_failed");
                 return;
             } finally { Arrays.fill(bytes, (byte) 0); }
         }
     }
 
-    private void cleanup() {
-        stopDecoder();
-        if (queue != null) { queue.close(); queue = null; }
-        if (codecConfig != null) Arrays.fill(codecConfig, (byte) 0);
-        codecConfig = null;
-        surface = null;
-        width = height = 0;
-    }
-
     private void stopDecoder() {
         Api17SurfaceH264Decoder old = decoder;
         decoder = null;
+        surface = null;
         if (old != null) old.close();
     }
 

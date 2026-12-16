@@ -21,16 +21,21 @@ public final class NavigationOnlyActivity extends Activity {
         status.setTextColor(0xffffffff);
         status.setBackgroundColor(0xff000000);
         setContentView(status);
-        videoSession = new NavigationVideoSession(null);
+        synchronized (this) { videoSession = new NavigationVideoSession(null); }
         navigationPresentation = new NavigationPresentation(this,
                 NavigationDisplayProfile.provisionalCivic(), new NavigationPresentation.SurfaceListener() {
                     public void onSurface(Surface surface) {
-                        currentSurface = surface;
-                        if (videoSession != null && videoSession.generation() > 0)
-                            videoSession.surfaceChanged(surface);
+                        updateSurface(surface);
                     }
                 });
         navigationPresentation.openIfUnambiguous();
+    }
+
+    // Serialize Surface snapshots with adapter calls, including startup and withdrawal.
+    private synchronized void updateSurface(Surface surface) {
+        if (videoSession == null) return;
+        currentSurface = surface;
+        if (videoSession.generation() > 0) videoSession.surfaceChanged(surface);
     }
 
     /**
@@ -38,31 +43,33 @@ public final class NavigationOnlyActivity extends Activity {
      * Annex-B codec configuration and access units; this activity implements no receiver
      * interception, authentication, or media acquisition.
      */
-    public void beginAuthorizedStream(int width, int height, byte[] spsPps, long generation) {
+    public synchronized void beginAuthorizedStream(int width, int height, byte[] spsPps, long generation) {
         if (videoSession == null) throw new IllegalStateException("activity_not_ready");
         videoSession.connect(width, height, spsPps, currentSurface, generation);
     }
 
-    public H264StartupQueue.OfferResult submitAuthorizedAccessUnit(byte[] accessUnit,
+    public synchronized H264StartupQueue.OfferResult submitAuthorizedAccessUnit(byte[] accessUnit,
             long presentationTimeUs, long generation) {
         if (videoSession == null) return H264StartupQueue.OfferResult.CLOSED;
         return videoSession.submit(accessUnit, presentationTimeUs, generation);
     }
 
-    public long activeStreamGeneration() {
+    public synchronized long activeStreamGeneration() {
         return videoSession == null ? 0L : videoSession.generation();
     }
 
-    public void endAuthorizedStream() {
+    public synchronized void endAuthorizedStream() {
         if (videoSession != null) videoSession.disconnect();
     }
 
     protected void onDestroy() {
+        synchronized (this) {
+            if (videoSession != null) videoSession.close();
+            videoSession = null;
+            currentSurface = null;
+        }
         if (navigationPresentation != null) navigationPresentation.close();
         navigationPresentation = null;
-        if (videoSession != null) videoSession.close();
-        videoSession = null;
-        currentSurface = null;
         super.onDestroy();
     }
 }
