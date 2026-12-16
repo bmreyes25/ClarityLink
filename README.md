@@ -2,7 +2,7 @@
 
 ClarityLink is an independent Android integration project for the 2018 Honda Clarity PHEV. Phase 1 aims to show native Apple Maps and Google Maps in the cluster's existing navigation region while factory Type110 CarPlay, audio, controls, gauges, and warnings remain on their normal factory paths. ClarityLink is adding secondary-display support the original receiver does not provide.
 
-> **Project status — December 15, 2026:** The repository reset and navigation-only plan are tracked by [issue #217](https://github.com/bmreyes25/ClarityLink/issues/217) on branch `integration/civicaltscreen`, based on `origin/main` at `c128322a7727df4dbe967f0e3983fbe596f1acea`. PR #215 was closed as non-mergeable; its public branch and history remain preserved for audit and have not been purged. PRs [#210](https://github.com/bmreyes25/ClarityLink/pull/210) and [#213](https://github.com/bmreyes25/ClarityLink/pull/213) remain open for separate review. Genuine iPhone-origin Type111 playback and physical Clarity presentation have not been demonstrated. No vehicle-ready release is available.
+> **Project status — December 15, 2026:** Repository consolidation is tracked by [issue #217](https://github.com/bmreyes25/ClarityLink/issues/217) and documented in [PR #218](https://github.com/bmreyes25/ClarityLink/pull/218); the hardware-first follow-up is [issue #219](https://github.com/bmreyes25/ClarityLink/issues/219) with a stacked review PR in progress. The active path is a navigation-only API 17 / ARMv7 build using the existing ClarityLink media engine, followed by representative NVIDIA hardware qualification. Generic simulator development, QEMU, and repeated emulator decoder experiments are out of the Type111 critical path; existing code and evidence remain available for historical regression. PR #215 was closed as non-mergeable; its public branch and history remain preserved for audit and have not been purged. Genuine iPhone-origin Type111 playback and physical Clarity presentation have not been demonstrated. No vehicle-ready release is available.
 
 ClarityLink is not affiliated with Honda, Mitsubishi Electric, or Apple.
 
@@ -57,7 +57,7 @@ The laboratory pipeline is not a demonstration of a production receiver integrat
 | Independent display engine | Project-owned synthetic media, renderer lifecycle and withdrawal tests have run in laboratory environments. Factory Display 1 ownership and presentation are not established. |
 | Hardware capacity | An earlier limited NVIDIA decoder probe reported concurrent output at 15 FPS with factory CarPlay disconnected; this is not an integrated vehicle test. |
 | Civic compatibility | The developer reports working dual-screen playback on his Civic at revision 8b3c5ed. PR #215 was closed as non-mergeable because it contains receiver interception and privileged deployment material; its branch is not a Clarity compatibility result. |
-| Realistic software-emulator media | Primary 800×480 decoding remains unqualified; the reported dual-stream test produced no primary output and partial secondary output. Do not equate this with Tegra hardware performance. |
+| Software-emulator media | Earlier primary/dual-stream failures are retained as historical environment results. They do not represent Tegra behavior and do not gate Type111 integration. |
 | Recovery and installation | No qualified vehicle installation or complete restoration has been demonstrated. |
 
 Earlier synthetic pipeline results are recorded in [PR #204](https://github.com/bmreyes25/ClarityLink/pull/204). A separate PlayPort receiver observed iPhone Type111 negotiation; it does not establish Honda JMCS session authority or genuine Clarity playback.
@@ -97,7 +97,7 @@ python -m pip install -r requirements-test.txt
 PYTHON=.venv/bin/python ./tools/run_tests.sh
 ```
 
-The suite may also require Node.js for the visual simulator checks. Read [testing instructions](docs/development/testing.md) for the complete local setup. API 17 builds use the project's pinned Android SDK, JDK, and NDK; follow [development setup](docs/getting-started/development-setup.md) and [tool guidance](tools/README.md). Run emulator-only checks through the guarded project runners. Never use Honda ADB or run vehicle-facing commands as part of ordinary development.
+The suite may also require Node.js for existing fast offline regression checks, including simulator tests retained from earlier work. These tests are regression support only; simulator and emulator qualification are not prerequisites for Type111 integration. Read [testing instructions](docs/development/testing.md) for the local setup. API 17 builds use the project's pinned Android SDK, JDK, and NDK; follow [development setup](docs/getting-started/development-setup.md) and [tool guidance](tools/README.md). Never use Honda ADB or run vehicle-facing commands as part of ordinary development.
 
 Maintainer workspaces use the ClarityLink USB Studio environment so project files, toolchains, build products, and temporary outputs remain on the external project drive. Contributors should follow the tool paths documented for their own environment and avoid duplicating large toolchains.
 
