@@ -40,15 +40,17 @@ Canonical shared implementation: `main`. Navigation compatibility work: `integra
 
 PR #215 is closed as non-mergeable and its branch/history is preserved. It has not been purged from GitHub. CivicAltScreen has no declared repository license; confirm public redistribution terms before importing source code. Continue using the developer's display/media results as compatibility evidence, not Clarity acceptance.
 
-## Ordered implementation roadmap
+## Hardware-first implementation roadmap
 
-1. Complete the same-fixture API 17 decoder A/B in the [next action](../status/next-action.md), using the existing engine and one fixed H.264 fixture.
-2. Qualify decoder first-frame, buffering, keyframe, EOS, cleanup, and resource behavior with measured output-buffer and Surface callbacks.
-3. Qualify secondary-display Presentation, reconnect, and teardown on an API 17 guest only when a second display is verified.
-4. Measure Clarity navigation-region geometry from available factory evidence; request no duplicate collection when the private archive already answers a question.
-5. Qualify resource limits, factory priority, recovery prerequisites, and restoration evidence before considering any vehicle activity.
-6. Revisit the authorized iPhone-origin media interface as a separate documented integration boundary. Do not implement protected interception or substitute synthetic authority for it.
-7. Review all thirteen Phase 1 acceptance items independently. Phase 2 remains deferred until they pass reliably.
+1. Build a navigation-only API 17 / ARMv7 application from the existing ClarityLink shared media/display engine. Keep the Civic-derived 800×480, 584×192 at y=20, 60 FPS profile configurable; exclude music overlays and associated UI. The [next action](../status/next-action.md) defines this bounded implementation task.
+2. Qualify H.264 startup, keyframe handling, buffering, concurrent decode, stream withdrawal, cleanup, CPU/RAM use, and thermal behavior on representative Honda-generation NVIDIA hardware. Simulator or emulator results do not substitute for this evidence.
+3. Qualify Presentation on the actual hardware-attached secondary display, including application start/stop, display loss/reconnect, stale-frame withdrawal, process cleanup, and presentation recovery.
+4. Reconcile the existing factory display records with stationary physical Clarity measurements for the navigation aperture, speedometer/power composition, warning priority, and reverse-camera preemption. Do not infer those properties from Civic screenshots.
+5. Independently assess backup completeness, restoration prerequisites, and a recoverable factory path before any deployment discussion.
+6. Keep genuine iPhone-origin Type111 media through an authorized receiver interface as a separate unresolved integration boundary. Do not implement protected interception, protocol manipulation, or privileged receiver deployment.
+7. Review each of the thirteen Phase 1 acceptance items independently. Phase 2 remains deferred until they pass reliably.
+
+Existing simulator/QEMU code, tests, and evidence are preserved for historical reference and fast offline regression where useful. No new simulator or repeated emulator decoder campaign is on the active roadmap. Representative hardware bench access is a concrete dependency for target-specific qualification; no substitute simulator is planned.
 
 Keep `safeForHonda() == false`. A project readiness review is not deployment approval.
 

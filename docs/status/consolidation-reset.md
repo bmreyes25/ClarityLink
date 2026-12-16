@@ -82,7 +82,9 @@ Keep and reuse the existing `android/`, `native/`, `src/`, `tests/`, `tools/`, `
 
 ## Next implementation
 
-Run **[CL-T111-DECODER-AB-01](next-action.md)**: a bounded API 17 primary-only A/B using the same H.264 fixture, codec, dimensions, Surface, and pacing through MediaExtractor format/CSD and the existing Annex-B/CSD adapter. Record decoder output buffers and Surface callbacks. Change production decoding only if this isolates a specific defect. Then test Presentation/reconnect only on a guest with a verified secondary display.
+The previous API 17 decoder A/B proposal is canceled as an active task. Preserve its source, tests, and results as historical evidence; do not repeat emulator decoder or QEMU qualification. The active next action is **[CL-T111-NAV-APP-01](next-action.md)**: build the navigation-only API 17 / ARMv7 application on the existing shared engine, with configurable Civic-derived geometry and no music UI. After the build and focused offline contract checks, qualify target-specific behavior on representative Honda-generation NVIDIA hardware with an attached secondary display.
+
+The hardware bench requirements are NVIDIA MediaCodec startup and sustained output, concurrent stream behavior, memory/CPU/frame timing/temperature measurements, secondary-display presentation, application startup/shutdown/surface-loss cleanup, and factory-display restoration assessment. The authorized receiver-media boundary, physical Clarity geometry, factory warning priority, and complete restoration remain separate blockers. No vehicle modification or deployment is authorized. `safeForHonda()` remains false.
 
 ## Experiment record
 
@@ -92,4 +94,4 @@ Run **[CL-T111-DECODER-AB-01](next-action.md)**: a bounded API 17 primary-only A
 - **Method:** Fetched origin; compared all five remote branch heads and open PRs; checked exact PR heads/bases and hosted checks; reviewed PR #215 changed paths/history and the public developer discussion; scanned remote Git history with Gitleaks; inspected Actions artifact names; inventoried the private December 15 archive and verified its final/system manifests.
 - **Observation:** The Civic developer reports working dual-screen maps on a related Civic. Clarity-specific API 17 and display artifacts exist, but the candidate decoder first-frame case fails and a verified secondary guest display is missing. PR #215 includes out-of-scope receiver/deployment code and remains public after closure. The upstream repo has no declared license. Private factory inventory checksums pass; restoration is not independently qualified.
 - **Conclusion:** Reuse the display/media concepts only after source review and explicit redistribution clarification. Keep the shared engine and receiver boundary separate. Do not merge #215 or run another generic receiver campaign.
-- **Next action:** Execute the same-fixture decoder A/B; track public-history remediation and source terms as unresolved dependencies.
+- **Next action:** Implement the navigation-only app and then scope representative-hardware qualification; track the receiver-media boundary, source terms, and public-history remediation separately.
