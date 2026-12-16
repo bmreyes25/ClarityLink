@@ -6,11 +6,13 @@ This directory is the entrypoint for current project state.
 |---|---|
 | What is true now? | [Current status](current.md) |
 | What blocks the goal? | [Active blockers](blockers.md) |
-| What is the next engineering task and roadmap? | [Next action](next-action.md) |
+| What is the next engineering task? | [Next action](next-action.md) |
+| What is the one active project roadmap? | [Master roadmap](../roadmap/claritylink-master-plan.md) |
+| What did the December 15 consolidation audit find? | [Consolidation report](consolidation-reset.md) |
 | Is target integration ready? | [Integration readiness](integration-readiness.md) |
 | What has each capability actually demonstrated? | [Capability matrix](capabilities.md) and [evidence ledger](evidence-ledger.md) |
 
-The selected architecture is original Honda JMCS with factory Type110 preserved and a legitimate independent Type111 stream delivered through the existing ClarityLink media engine to a standalone Presentation on Display 1. Read the architecture overview for the component boundaries.
+Phase 1 adds navigation-only secondary-display support while preserving factory Type110. The existing ClarityLink media engine is reused; an authorized Type111 source and supported display presentation remain unverified boundaries. Read the [architecture overview](../architecture/overview.md) and [current roadmap](../roadmap/claritylink-master-plan.md) for component boundaries and acceptance.
 
 Historical records under `step-reports/`, `research/`, and the root-level rolling logs preserve the evidence and decisions made at the time. The legacy `milestones.json`, CL-MASTER-01 plan, root `ROADMAP.md`, `PROJECT_STATE.md`, and `NEXT_ACTION.md` are not current instructions. Do not use old milestone numbers to reopen completed work or replace the current roadmap.
 
