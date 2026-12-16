@@ -12,7 +12,7 @@ The existing ClarityLink media engine is the shared media path. A legitimate iPh
 
 - Canonical fetched `origin/main`: `c128322a7727df4dbe967f0e3983fbe596f1acea`.
 - Active consolidation branch: `integration/civicaltscreen`, started from that exact main checkpoint. The current branch carries only this documentation reset; no CivicAltScreen source has been imported.
-- Tracking issue [#217](https://github.com/bmreyes25/ClarityLink/issues/217) is In Progress in Project #2.
+- Tracking issue [#217](https://github.com/bmreyes25/ClarityLink/issues/217) is In Review in Project #2 through documentation PR [#218](https://github.com/bmreyes25/ClarityLink/pull/218). Offline CI, CodeQL, and all analyzers passed on the published checkpoint; the API 17 and protected-baseline workflow runs failed at startup with no jobs and no logs.
 - PR [#215](https://github.com/bmreyes25/ClarityLink/pull/215) is closed as non-mergeable. Its public branch and history remain preserved. Closing the PR did not purge branch commits or discussion.
 - PR [#210](https://github.com/bmreyes25/ClarityLink/pull/210) remains open against `main`, based on the earlier `37c43aff` main SHA. Its last inspected checks passed, but the PR is two main commits behind and has no independent approval.
 - PR [#213](https://github.com/bmreyes25/ClarityLink/pull/213) remains open and stacked on #210. Its last inspected hosted checks, including API 17 x86 runtime and CodeQL, passed. It still needs a clean integration sequence and review against the navigation-only scope.
