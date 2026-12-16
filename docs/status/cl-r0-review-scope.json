@@ -30,7 +30,7 @@
     },
     {
       "path": "README.md",
-      "sha256": "41f8fc875d9dfe93b8b2dbc3fa967fbf001f5aa4a860be71b2d1af21259bc260"
+      "sha256": "c8c1ebb174879f5cfd07b9c0415af6a6f5aea3302a8ef222b9d308ef1f8d8acb"
     },
     {
       "path": "android/cl-imp-03-app/java/org/claritylink/android/ClarityLinkDisplayActivity.java",
@@ -94,7 +94,7 @@
     },
     {
       "path": "docs/status/current.md",
-      "sha256": "b50f88edd0a7c30433f2681ca73d45f935b6d8d99c32e71393a0b6e893d46c79"
+      "sha256": "442d55cf93d2c942b06fe1524bb09f6002ad988b9d4faf00bc5072bdfa16c343"
     },
     {
       "path": "docs/status/milestones.json",
