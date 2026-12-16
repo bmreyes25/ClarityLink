@@ -30,7 +30,7 @@
     },
     {
       "path": "README.md",
-      "sha256": "a1d557c9beb67209781198d1c50b5f60f27903c344bf4e3e2a75cc654bdf83f5"
+      "sha256": "3a3ee772cf59e42ab057dfcb3dd4a1190eca858439d0a58f6dc8b635795d6679"
     },
     {
       "path": "android/cl-imp-03-app/java/org/claritylink/android/ClarityLinkDisplayActivity.java",
@@ -94,7 +94,7 @@
     },
     {
       "path": "docs/status/current.md",
-      "sha256": "e233efc131da10f070275ccca730c9b61b80725953bff423e436eefdc01fd717"
+      "sha256": "6a1684ff30bca47029f9a5ca70d66499b76680db56b191ade52db9d3a654148f"
     },
     {
       "path": "docs/status/milestones.json",
@@ -232,5 +232,6 @@
   "cl_policy_02_scope_refresh_note": "CL-POLICY-02 integrity refresh (2026-10-26): refreshed hashes for the changed files already pinned by the CL-R0 scope checker after reconciling the current main baseline and merged PRs #92/#97. This records exact contents only; it adds no ECC or independent review, does not alter review_status or historical ranges, and keeps approval_claimed=false.",
   "cl_t111_speckit_scope_refresh_note": "CL-T111-SPECKIT-FOUNDATION (2026-10-28): refreshed only the .gitignore digest after narrowing Spec Kit unignore rules to the exact versioned config, Claude/Codex SKILL.md files, and the single Type111 spec documents. Local feature pointer, extension/package/cache state, unrelated Claude settings, extra skill files, and other spec files remain ignored. Integrity refresh only; no independent CL-R0 approval is claimed, review_status is unchanged, approval_claimed remains false. Prior digest dd8d43bd72940b06631d7f7266c31e48fb99ad67c0b5c39c31cfee03301ceebd; current exact-content SHA-256 7995bfa732164e30dd6d2071a19a8992eb13125d5935c0f067b0a07dedfd8e1c.",
   "cl_honda_cp_policy_scope_refresh_note": "CL-HONDA-CP-SINGLE-OWNER-POLICY (2026-10-30): refreshed AGENTS.md exact-content integrity digest and current.md, blockers.md, integration-readiness.md hashes after the prospective C-P-MA-OWNER-ASSUMED-RISK amendment. This integrity refresh does not claim independent human safety review, AI review completion, owner session authorization or policy adoption; review_status and approval_claimed=false remain unchanged.",
-  "cl_t111_hardware_first_01_integrity_note": "CL-T111-HARDWARE-FIRST-01 (2026-12-15): refreshed exact-content digests for README.md, docs/status/current.md, and docs/status/blockers.md after removing simulator/emulator qualification from the active Type111 path and recording the hardware-first application/bench sequence. Integrity refresh only; it does not extend historical CL-R0 review, change review_status, reviewed_head, review ranges, or approval_claimed, and it adds no independent review or approval claim."
+  "cl_t111_hardware_first_01_integrity_note": "CL-T111-HARDWARE-FIRST-01 (2026-12-15): refreshed exact-content digests for README.md, docs/status/current.md, and docs/status/blockers.md after removing simulator/emulator qualification from the active Type111 path and recording the hardware-first application/bench sequence. Integrity refresh only; it does not extend historical CL-R0 review, change review_status, reviewed_head, review ranges, or approval_claimed, and it adds no independent review or approval claim.",
+  "cl_t111_hardware_first_01_status_followup_note": "After PR #218 merged as 6230161b1c64ccb2bcf122cf074699ee058e1497, refreshed exact-content hashes for README.md and docs/status/current.md to record issue #217 completion and PR #220 status. Integrity refresh only; it does not extend historical CL-R0 review, change review_status, reviewed_head, review ranges, or approval_claimed, and adds no review or approval claim."
 }

@@ -10,9 +10,9 @@ The existing ClarityLink media engine is the shared media path. A legitimate iPh
 
 ## Repository and hosted state
 
-- Canonical fetched `origin/main`: `c128322a7727df4dbe967f0e3983fbe596f1acea`.
-- Documentation baseline: `integration/civicaltscreen` at PR [#218](https://github.com/bmreyes25/ClarityLink/pull/218), based on that main checkpoint. Hardware-first follow-up is on `codex/cl-t111-hardware-first-01`, stacked on the exact PR #218 head; no CivicAltScreen source has been imported.
-- Tracking issue [#217](https://github.com/bmreyes25/ClarityLink/issues/217) remains In Review for the consolidation baseline. Follow-on hardware-first roadmap changes are tracked by issue #219. PR #218's Offline CI, CodeQL, and analyzers passed on its published exact head; two unrelated gated workflows failed at startup with zero jobs and no logs.
+- Canonical fetched `origin/main`: `6230161b1c64ccb2bcf122cf074699ee058e1497`, the merge commit for PR #218.
+- Documentation baseline: `integration/civicaltscreen` was merged through PR [#218](https://github.com/bmreyes25/ClarityLink/pull/218) and remains published. Its hardware-first follow-up is on `codex/cl-t111-hardware-first-01`, based on the merged checkpoint, with PR [#220](https://github.com/bmreyes25/ClarityLink/pull/220) open against `main`; no CivicAltScreen source has been imported.
+- Tracking issue [#217](https://github.com/bmreyes25/ClarityLink/issues/217) is closed and Done in Project #2. Navigation-only app implementation is tracked by issue #219, Ready in Project #2. PR #218's Offline CI, CodeQL, and analyzers passed on its published exact head; two unrelated gated workflows failed at startup with zero jobs and no logs.
 - PR [#215](https://github.com/bmreyes25/ClarityLink/pull/215) is closed as non-mergeable. Its public branch and history remain preserved. Closing the PR did not purge branch commits or discussion.
 - PR [#210](https://github.com/bmreyes25/ClarityLink/pull/210) remains open against `main`, based on the earlier `37c43aff` main SHA. Its last inspected checks passed, but the PR is two main commits behind and has no independent approval.
 - PR [#213](https://github.com/bmreyes25/ClarityLink/pull/213) remains open and stacked on #210. Its last inspected hosted checks, including API 17 x86 runtime and CodeQL, passed. It still needs a clean integration sequence and review against the navigation-only scope.
