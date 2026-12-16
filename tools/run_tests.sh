@@ -20,6 +20,9 @@ fi
 echo "== Python unit and integration tests =="
 "$PYTHON_BIN" -m pytest -q tests
 
+echo "== Navigation H.264 startup gate =="
+tools/test_cl_t111_nav_app.sh
+
 echo "== Self-locator standard-library smoke =="
 "$PYTHON_BIN" tests/hook/smoke_self_locator.py
 
