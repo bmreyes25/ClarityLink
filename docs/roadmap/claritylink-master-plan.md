@@ -1,56 +1,58 @@
-# ClarityLink Master Roadmap — 2026-12-15 reset
+# ClarityLink Master Roadmap — 2026-12-17 update
 
 This opening section is the one active project roadmap. The older CL-MASTER-01 material below is preserved as historical evidence and is not an active work order. Current details are linked from [status](../status/current.md), [blockers](../status/blockers.md), and [next action](../status/next-action.md).
 
 ## Product direction
 
-ClarityLink is adding secondary-display support that the original 2018 Clarity receiver does not implement. Reuse one ClarityLink media/display engine. Keep original JMCS, factory Type110 center-screen CarPlay, audio, touch, Siri, controls, gauges, warnings, reverse camera, and recovery requirements intact. Do not implement protected key interception, protocol manipulation, or privileged receiver deployment.
+The original Type111 navigation feasibility objective has been demonstrated once in a private experiment on one 2018 Honda Clarity PHEV Touring. ClarityLink is now focused on Phase 1.1 stability, compatibility, recovery, and release readiness. The public application remains a separate implementation using the existing ClarityLink media/display engine. Keep factory Type110, audio, touch, Siri, controls, gauges, warnings, reverse camera, and recovery requirements intact. Do not publish private receiver implementation material or protected session handling.
 
 ### Phase 1 — native dual-screen navigation
 
-Show native Apple Maps and Google Maps in the existing Clarity navigation region while factory Type110 remains on the center display. There is no music overlay, custom music menu, Now Playing UI, or factory popup suppression.
+The private single-unit demonstration displayed genuine Apple Maps Type111 navigation in the existing Clarity cluster region while factory Type110 and gauges remained present. Google Maps on the Clarity has not been demonstrated. There is no music overlay, custom music menu, Now Playing UI, or factory popup suppression in the supported project scope.
 
 Use an adjustable laboratory starting profile only: logical display 800×480; navigation region 584×192 at y=20; target 60 FPS. These dimensions and rate are Civic-derived assumptions, not a qualified Clarity display profile. Keep display geometry configurable.
 
-Vehicle-level acceptance remains **0/13 demonstrated**:
+The December 17 result changes the evidence for selected acceptance items but does not qualify the complete vehicle integration. Current evidence is bounded as follows:
 
-1. Genuine independent iPhone-origin Type111 navigation.
-2. Simultaneous factory Type110 continuity.
-3. Apple Maps operation.
-4. Google Maps operation.
-5. Correct presentation in the Clarity navigation region.
-6. Speedometer and power indicator preserved.
-7. Factory warning and reverse-camera priority preserved.
-8. Factory audio, Siri, touch, and steering controls preserved.
-9. Reliable startup and stable frame delivery.
-10. Clean disconnect and reconnect.
-11. Acceptable CPU, memory, and thermal performance.
-12. Complete independently verified factory restoration.
-13. Public source, privacy, and safety review passed.
+| Acceptance item | Evidence status |
+|---|---|
+| Genuine iPhone-origin Type111 navigation | Demonstrated once in the private experiment; not independently reproduced. |
+| Factory Type110 continuity | Center-screen Type110 remained present in the reported demonstration; complete feature continuity is not qualified. |
+| Apple Maps | Demonstrated once on the tested unit. |
+| Google Maps | Not demonstrated on the Clarity. |
+| Presentation in the Clarity navigation region | Demonstrated once on the tested unit; broader geometry and overlays remain open. |
+| Speedometer and power indicator | Factory gauges remained visible in the reported demonstration; all states and transitions remain open. |
+| Warnings and reverse-camera priority | Not qualified with real navigation content across operating states. |
+| Factory audio, Siri, touch, calls, and steering controls | Not qualified as a complete matrix with Type111 active. |
+| Reliable startup and stable frame delivery | A bounded demonstration was reported; repeatability and sustained quality remain open. |
+| Clean disconnect and reconnect | Not qualified. |
+| CPU, memory, and thermal limits | Not qualified for extended use. |
+| Independent factory restoration | Not qualified. |
+| Public source, privacy, and safety review | Not passed; private source is excluded pending security and redistribution review. |
 
-No synthetic fixture, emulator result, or Civic result closes a vehicle-level item.
+The [milestone record](../status/milestone-2026-12-17.md) states the evidence basis and limits. Synthetic fixtures, emulator results, and Civic results remain separate evidence classes.
 
 ### Phase 2 — deferred
 
-Expand navigation across the usable inner cluster beneath the original speedometer while retaining the power indicator and warnings. Do not spend engineering time here until Phase 1 works reliably.
+After Phase 1.1 stability and compatibility gates pass, assess expanding navigation across the usable inner cluster while retaining the power indicator and warnings. Do not start expanded-layout work before those gates pass.
 
 ## Consolidation state
 
-Canonical shared implementation: `main`. Navigation compatibility work: `integration/civicaltscreen`, based on the fetched main checkpoint. Existing directories and the existing shared engine are reused; no second application or media engine is planned. Receiver feasibility work is parked unless new authoritative evidence answers a specific open question. PR disposition and public exposure are recorded in the [consolidation report](../status/consolidation-reset.md) and tracked by [issue #217](https://github.com/bmreyes25/ClarityLink/issues/217).
+Canonical public implementation: `main`. Consolidation issue [#217](https://github.com/bmreyes25/ClarityLink/issues/217) is complete. The private ClarityAltScreen experiment remains a separate local project; no source, private build output, or vehicle capture is copied into this repository. The public API 17 navigation-app stack remains tracked by issue #219. PR disposition and historical public exposure are recorded in the [December 15 consolidation report](../status/consolidation-reset.md).
 
-PR #215 is closed as non-mergeable and its branch/history is preserved. It has not been purged from GitHub. CivicAltScreen has no declared repository license; confirm public redistribution terms before importing source code. Continue using the developer's display/media results as compatibility evidence, not Clarity acceptance.
+PR #215 is closed as non-mergeable and its branch/history is preserved; it has not been purged from GitHub. CivicAltScreen's author permits reuse and adaptation with attribution, but the upstream repository declares no license and public redistribution terms are not explicit. The private derivative source remains excluded pending explicit terms and separate security/safety review.
 
-## Hardware-first implementation roadmap
+## Phase 1.1 stability and release-readiness roadmap
 
-1. Build a navigation-only API 17 / ARMv7 application from the existing ClarityLink shared media/display engine. Keep the Civic-derived 800×480, 584×192 at y=20, 60 FPS profile configurable; exclude music overlays and associated UI. The [next action](../status/next-action.md) defines this bounded implementation task.
-2. Qualify H.264 startup, keyframe handling, buffering, concurrent decode, stream withdrawal, cleanup, CPU/RAM use, and thermal behavior on representative Honda-generation NVIDIA hardware. Simulator or emulator results do not substitute for this evidence.
-3. Qualify Presentation on the actual hardware-attached secondary display, including application start/stop, display loss/reconnect, stale-frame withdrawal, process cleanup, and presentation recovery.
-4. Reconcile the existing factory display records with stationary physical Clarity measurements for the navigation aperture, speedometer/power composition, warning priority, and reverse-camera preemption. Do not infer those properties from Civic screenshots.
-5. Independently assess backup completeness, restoration prerequisites, and a recoverable factory path before any deployment discussion.
-6. Keep genuine iPhone-origin Type111 media through an authorized receiver interface as a separate unresolved integration boundary. Do not implement protected interception, protocol manipulation, or privileged receiver deployment.
-7. Review each of the thirteen Phase 1 acceptance items independently. Phase 2 remains deferred until they pass reliably.
+1. Reconcile the owner-held demonstration report against retained evidence and classify each claim without copying raw captures or vehicle identifiers into public Git.
+2. Qualify factory Type110 input, audio, Siri, calls, touch, steering controls, and reverse-camera behavior with the Type111 map active.
+3. Verify warning visibility, speedometer/power preservation, the physical navigation region, and overlay priority across relevant states.
+4. Measure startup, route updates, frame smoothness, stream withdrawal/reconnect, CPU/RAM use, temperature, and long-duration behavior.
+5. Independently verify factory restoration and recovery before considering any future vehicle action.
+6. Continue the separate public navigation-only API 17 / ARMv7 app stack and establish a supported, redistributable receiver/media and Display 1 contract; the private experiment does not provide that public contract.
+7. Resolve upstream source redistribution terms and complete independent security/safety review before making a source-release decision.
 
-Existing simulator/QEMU code, tests, and evidence are preserved for historical reference and fast offline regression where useful. No new simulator or repeated emulator decoder campaign is on the active roadmap. Representative hardware bench access is a concrete dependency for target-specific qualification; no substitute simulator is planned.
+Existing simulator/QEMU code, tests, and evidence remain available for historical reference and fast offline regression. They do not substitute for the owner-held physical evidence or close Phase 1.1. No vehicle action is authorized by this roadmap; any future session requires its own scope and readiness gate.
 
 Keep `safeForHonda() == false`. A project readiness review is not deployment approval.
 

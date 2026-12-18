@@ -1,48 +1,40 @@
-# Current status — 2026-12-15
+# Current status — 2026-12-17
 
-This is the authoritative project status. The [master roadmap](../roadmap/claritylink-master-plan.md) defines the Phase 1 and Phase 2 gates; [next action](next-action.md) names the one active implementation task. Generic simulator/QEMU development and repeated emulator decoder qualification are removed from the Type111 critical path. Existing simulator source, tests, and evidence are retained as historical or fast offline regression support.
+This document supersedes the December 15 status snapshot. Historical reports and prior evidence decisions remain in the repository history and dated records; they have not been rewritten.
 
-## Objective
+## Milestone
 
-ClarityLink is adding secondary-display support that the original Clarity receiver does not implement. **Phase 1** is native Apple Maps and Google Maps video in the existing cluster navigation region, with factory Type110 CarPlay on the center display and factory audio, touch, Siri, steering controls, gauges, warnings, and reverse camera retained. Music overlays, music menus, and popup suppression are excluded. **Phase 2**, expanding navigation beneath the speedometer, is deferred until Phase 1 works reliably.
+The original physical feasibility objective has been demonstrated once: owner-held evidence records a genuine Apple Maps Type111 navigation view on the instrument cluster of one 2018 Honda Clarity PHEV Touring, while factory Type110 CarPlay and factory gauges remained present. See the [December 17 milestone record](milestone-2026-12-17.md) for the evidence class, scope, and limits.
 
-The existing ClarityLink media engine is the shared media path. A legitimate iPhone-origin Type111 handoff and supported secondary-display presentation remain unverified integration boundaries. No protected key interception, protocol manipulation, or privileged receiver deployment is part of the plan.
+This was a private experimental result, not a public ClarityLink release. It does not establish full feature coexistence, long-duration stability, complete recovery, broad compatibility, or production readiness. The public ClarityLink application remains a separate workstream; its supported receiver/media boundary and physical display lifecycle are not established. `safeForHonda() == false`.
 
-## Repository and hosted state
+## Public repository and project board
 
-- Canonical fetched `origin/main`: `c128322a7727df4dbe967f0e3983fbe596f1acea`.
-- Documentation baseline: `integration/civicaltscreen` at PR [#218](https://github.com/bmreyes25/ClarityLink/pull/218), based on that main checkpoint. Hardware-first follow-up is on `codex/cl-t111-hardware-first-01`, stacked on the exact PR #218 head; no CivicAltScreen source has been imported.
-- Tracking issue [#217](https://github.com/bmreyes25/ClarityLink/issues/217) remains In Review for the consolidation baseline. Follow-on hardware-first roadmap changes are tracked by issue #219. PR #218's Offline CI, CodeQL, and analyzers passed on its published exact head; two unrelated gated workflows failed at startup with zero jobs and no logs.
-- PR [#215](https://github.com/bmreyes25/ClarityLink/pull/215) is closed as non-mergeable. Its public branch and history remain preserved. Closing the PR did not purge branch commits or discussion.
-- PR [#210](https://github.com/bmreyes25/ClarityLink/pull/210) remains open against `main`, based on the earlier `37c43aff` main SHA. Its last inspected checks passed, but the PR is two main commits behind and has no independent approval.
-- PR [#213](https://github.com/bmreyes25/ClarityLink/pull/213) remains open and stacked on #210. Its last inspected hosted checks, including API 17 x86 runtime and CodeQL, passed. It still needs a clean integration sequence and review against the navigation-only scope.
-- PR [#212](https://github.com/bmreyes25/ClarityLink/pull/212) is a separate dependency update; its inspected checks passed. It does not belong in the display integration stack.
+- Canonical repository: [`bmreyes25/ClarityLink`](https://github.com/bmreyes25/ClarityLink), fetched `main` at `d39af94904c453bc1588c3fd059bab973392b174` for this review.
+- Consolidation issue [#217](https://github.com/bmreyes25/ClarityLink/issues/217) is closed and marked Done on the ClarityLink project board.
+- Phase 1.1 stability/release qualification is tracked by [issue #226](https://github.com/bmreyes25/ClarityLink/issues/226), marked Ready on the board.
+- Independent public navigation-app issue [#219](https://github.com/bmreyes25/ClarityLink/issues/219) remains In Progress; open PRs [#223](https://github.com/bmreyes25/ClarityLink/pull/223), [#224](https://github.com/bmreyes25/ClarityLink/pull/224), and [#225](https://github.com/bmreyes25/ClarityLink/pull/225) are a separate API 17 application stack and do not contain the private vehicle implementation.
+- The public board's receiver-contract, authenticated bench, and future vehicle-acceptance work remains blocked. The private demonstration does not satisfy those supported-interface or release gates.
+- PR [#215](https://github.com/bmreyes25/ClarityLink/pull/215) remains closed as non-mergeable. Its public branch and discussion have not been purged. No public history was rewritten in this task.
 
-See the [consolidation report](consolidation-reset.md) for branch disposition, public-safety findings, license boundary, and audit limits.
+## Evidence and release boundary
 
-## Evidence reconciled
+The milestone is based on the owner's private `READINESS-REVIEW.md` revision 3 and December 17 handoff. Public documentation records only the high-level result and claim limits. No raw logs, private captures, firmware, vehicle identifiers, session material, implementation source, or installation instructions are included.
 
-- The December 15 factory archive inventory records Android 4.2.2/API 17, ARMv7, two logical 800×480 displays near 60 Hz, and two Tegra framebuffers. This is platform evidence, not physical cluster aperture or warning-priority acceptance.
-- The Clarity HondaHack backup package metadata is `cn.autohack.hondahack`, version `7.7.7`, version code `1`. CivicAltScreen's developer separately reported HondaHack build 694 on his Civic; that is not the Clarity version.
-- The archive's 341-entry final manifest and 325-entry system manifest verified. This confirms those archived files match their manifests; it does not prove complete restoration or a successful recovery procedure.
-- The Civic developer reports Apple Maps and Google Maps on his Civic using a 584×192 region at y=20 and 60 FPS. These remain provisional Clarity lab assumptions: logical display 800×480, region 584×192, y=20, target 60 FPS. Keep them configurable and unqualified for vehicle use.
-- The independent media engine and API 17 lifecycle work include synthetic/laboratory results. Existing software-emulator decoder failures remain historical and are not an active blocker; they do not predict NVIDIA target performance. No simulator replacement will be developed to fill the hardware evidence gap.
-- No genuine iPhone-origin Type111 media has reached the ClarityLink engine on the Honda platform. No independent physical cluster presentation, Clarity warning-priority proof, thermal/resource acceptance, or independently qualified factory restoration is established.
+The private port is retained outside the public repository. Upstream CivicAltScreen's author publicly permitted reuse and adaptation with attribution, but the repository declares no license and explicit public redistribution terms remain unresolved. In addition, the private port contains receiver-level functionality that requires a separate security and safety review. The public repository therefore continues to exclude that source and its operational material.
 
-## Public-source and privacy assessment
+The repository has no selected project-wide software license. See the [license decision](../project/license-decision.md). Existing public exposure in PR #215 and its discussion is a separate historical cleanup issue; the preserved history was not rewritten or deleted.
 
-The remote-branch Gitleaks scan covered 513 commits. It reported two matches, both false positives on the `android_api17_compatibility` schema field in `docs/diagnostics/evidence-coverage.json`; no credential value was found by that scan. GitHub secret scanning is disabled, so there is no hosted secret-alert result. The remote branch tips contain no tracked APK, JAR, native library, firmware, or Android package artifact. The two Actions artifacts on the latest PR #215 run are small runtime receipt files, not APKs.
+The December 17 local Gitleaks scan covered 979 commits reachable from fetched branches and pull-request heads. It reported nine generic-api-key heuristic matches: seven were source-lock SHA-256 fingerprints and two were schema-field false positives already identified in the evidence-coverage report. No credential value was indicated by this scan. This is not proof that all possible sensitive data is absent and does not remediate previously published material.
 
-PR #215 and the public CivicAltScreen compatibility discussion contain receiver interception/decryption implementation material and privileged deployment/persistence guidance. They also include Now Playing and popup-suppression features that Phase 1 excludes. Those materials are not carried onto this branch. The source owner granted reuse/adaptation with attribution in [CivicAltScreen issue #1](https://github.com/carl0sra1n/CivicAltScreen/issues/1), but the upstream repository declares no license and public redistribution terms still need explicit confirmation before importing copied source.
+## Phase 1.1 — stability and compatibility
 
-## Current gates
+Priorities are to qualify:
 
-- `safeForHonda()` remains `false`.
-- No vehicle, Honda receiver, Honda ADB, or connected-iPhone operation occurred in this task.
-- Private factory artifacts and captures remain in the USB archive; none were copied to Git.
-- Public history cleanup is incomplete. PR #215 is closed, but its branch and public discussion remain reachable. The repository rule forbids force-pushes and branch deletion while unique unmerged work is unpreserved; no history rewrite or deletion was attempted.
-- Project acceptance remains **0/13** at the vehicle level. Civic reports and synthetic tests do not satisfy any end-to-end acceptance item.
+1. Factory center-screen CarPlay, touch, audio, Siri, calls, steering controls, and reverse camera while the cluster navigation view is active.
+2. Warning visibility and factory instrumentation priority with real navigation content.
+3. Startup, route updates, rendering smoothness, resource use, temperature, and long-duration behavior.
+4. Disconnect, withdrawal, reconnect, reboot, and independently verified restoration.
+5. Privacy, network exposure, source provenance, redistribution rights, and an independent security/safety review before a release decision.
 
-## Hardware-first next step
-
-The next implementation task is a navigation-only API 17 / ARMv7 application build on the shared media engine, with configurable provisional geometry (800×480 display, 584×192 region, y=20, 60 FPS target) and no music UI. It must produce a reproducible build and fast offline contract checks before any representative-hardware qualification. The hardware bench must then characterize NVIDIA MediaCodec output, concurrent streams, CPU/RAM/thermal load, secondary-display presentation, startup/shutdown/cleanup, and factory-display restoration prerequisites. No suitable representative bench has been qualified or demonstrated in this session.
+Expanded cluster navigation is deferred until these Phase 1.1 items are resolved. Factory audio enhancements and other infotainment changes remain separate future work. No vehicle session or deployment is authorized by this status document.

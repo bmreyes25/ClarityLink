@@ -110,6 +110,10 @@
 /.local-backups/
 /.local-artifacts/
 /private-captures/
+/private-research/
+/research-private/
+/ClarityAltScreen/
+/CivicAltScreen-Clarity/
 /research/captures/
 !/research/captures/
 /research/captures/*
@@ -181,6 +185,9 @@
 *.cap
 *.dump
 *.raw
+*.h264
+*.idsig
+cp_info_*.bin
 
 /android/r7e1-display/assets/r7e1-diagnostic-frame.png
 

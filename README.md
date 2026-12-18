@@ -1,14 +1,14 @@
 # ClarityLink
 
-ClarityLink is an independent Android integration project for the 2018 Honda Clarity PHEV. Phase 1 aims to show native Apple Maps and Google Maps in the cluster's existing navigation region while factory Type110 CarPlay, audio, controls, gauges, and warnings remain on their normal factory paths. ClarityLink is adding secondary-display support the original receiver does not provide.
+ClarityLink is an independent, community-driven infotainment enhancement project for the Honda Clarity. Its original Type111 navigation objective has been demonstrated experimentally on one 2018 Honda Clarity PHEV Touring. The work is now focused on stability, compatibility, recovery, and a safe, supportable release.
 
-> **Project status — December 15, 2026:** Repository consolidation is tracked by [issue #217](https://github.com/bmreyes25/ClarityLink/issues/217) and documented in [PR #218](https://github.com/bmreyes25/ClarityLink/pull/218); the hardware-first follow-up is [issue #219](https://github.com/bmreyes25/ClarityLink/issues/219) with a stacked review PR in progress. The active path is a navigation-only API 17 / ARMv7 build using the existing ClarityLink media engine, followed by representative NVIDIA hardware qualification. Generic simulator development, QEMU, and repeated emulator decoder experiments are out of the Type111 critical path; existing code and evidence remain available for historical regression. PR #215 was closed as non-mergeable; its public branch and history remain preserved for audit and have not been purged. Genuine iPhone-origin Type111 playback and physical Clarity presentation have not been demonstrated. No vehicle-ready release is available.
+> **Project status — December 17, 2026:** Owner-held evidence records a genuine Apple Maps Type111 view on the instrument cluster while factory center-screen CarPlay and factory gauges remained present. This is a single-vehicle feasibility milestone, not a production release or a claim of broad compatibility. The private experimental port and its installation material are not included in this repository; see the [milestone record](docs/status/milestone-2026-12-17.md) for evidence scope and remaining validation. Public ClarityLink app work remains active in [issue #219](https://github.com/bmreyes25/ClarityLink/issues/219) and [PRs #223–#225](https://github.com/bmreyes25/ClarityLink/pulls). Consolidation [issue #217](https://github.com/bmreyes25/ClarityLink/issues/217) is complete. PR #215 remains closed and its public branch/history is preserved; no history was rewritten. `safeForHonda() == false`; no vehicle-ready release is available.
 
 ClarityLink is not affiliated with Honda, Mitsubishi Electric, or Apple.
 
 ## Credits
 
-A special thank you to [@carl0sra1n](https://github.com/carl0sra1n), creator of **[CivicAltScreen](https://github.com/carl0sra1n/CivicAltScreen)**, for demonstrating dual-screen CarPlay on his Civic and answering our compatibility questions. His public [compatibility discussion](https://github.com/carl0sra1n/CivicAltScreen/issues/1) grants reuse and adaptation with attribution. The upstream repository has no declared license; ClarityLink will confirm public redistribution terms before importing source code.
+A special thank you to [@carl0sra1n](https://github.com/carl0sra1n), creator of **[CivicAltScreen](https://github.com/carl0sra1n/CivicAltScreen)**. CivicAltScreen provided the foundational implementation for the private Honda Clarity adaptation, and its author answered compatibility questions. The author's public [compatibility discussion](https://github.com/carl0sra1n/CivicAltScreen/issues/1) permits reuse and adaptation with attribution. The upstream repository declares no license, and public redistribution terms remain unresolved; the derivative source is therefore not included here.
 
 Thank you also to [@alexpotv](https://github.com/alexpotv) and the authors and contributors of the following projects for their work and inspiration:
 
@@ -27,51 +27,57 @@ We appreciate the developers who have shared their work and offered feedback. Re
 ## Project goals
 
 - Preserve the original factory receiver and center-display CarPlay experience.
-- Build a navigation-only API 17 / ARMv7 app on the existing ClarityLink media and display engine. The authorized Type111 media source remains an unresolved integration boundary.
+- Continue the public navigation-only API 17 / ARMv7 app on the existing ClarityLink media and display engine. The private on-car demonstration does not establish a supported and redistributable Type111 integration boundary in this repository.
 - Retain factory audio, input controls, speedometer, power indicator, warnings and reverse-camera priority.
 - Support safe withdrawal, resource cleanup and complete factory restoration.
-- Defer expanded cluster navigation until Phase 1 works reliably. Music overlays, custom music menus, and popup suppression are out of scope.
+- Defer expanded cluster navigation until Phase 1.1 stability and factory-compatibility checks are complete. Music overlays, custom music menus, and popup suppression are out of scope.
 
 ## Selected architecture
 
-The intended design retains the original Honda JMCS and factory Type110 path while ClarityLink adds a separate navigation display/render path using the existing media engine. A supported source of authorized iPhone-origin Type111 media and a supported Clarity display handoff remain unverified; the design does not assume the receiver already implements Type111 for this display.
+The public ClarityLink design retains the original Honda JMCS and factory Type110 path while adding a separate navigation display/render path using the existing media engine. A private experimental port has demonstrated genuine Type111 presentation on one Clarity, but it is not incorporated here. A supported, redistributable Type111 handoff and display contract for the public ClarityLink application remain unverified.
 
 ```mermaid
 flowchart LR
   phone[iPhone] --> jmcs[Original Honda receiver]
   jmcs -->|Factory Type110| center[Center display]
-  jmcs -.->|Authorized secondary media boundary unverified| provider[ClarityLink media provider]
+  jmcs -.->|Public supported media boundary unverified| provider[ClarityLink media provider]
   fixtures[Synthetic lab fixtures] --> provider
   provider --> codec[MediaCodec]
   codec --> host[Independent Android display host]
-  host -.->|Physical presentation unverified| cluster[Instrument cluster]
+  host -.->|Public app presentation unqualified| cluster[Instrument cluster]
 ```
 
-The laboratory pipeline is not a demonstration of a production receiver integration or physical cluster scanout.
+The diagram describes the public ClarityLink application path; its receiver integration and physical presentation remain unqualified. The separate private Type111 feasibility result is summarized in the [milestone record](docs/status/milestone-2026-12-17.md).
 
 ## Engineering progress
 
 | Area | Evidence and limits |
 |---|---|
-| Factory platform | Offline research identifies Android 4.2.2/API 17, ARMv7 and NVIDIA Tegra, with two logical 800×480 displays. Physical cluster aperture and speedometer composition are unresolved. |
+| Factory platform | The tested unit is a 2018 Honda Clarity PHEV Touring, MY16ADA / Andromeda, firmware 1.F1A2.45, Android 4.2.2/API 17, ARMv7, NVIDIA Tegra 3. This is one tested vehicle and firmware only. |
+| Genuine Type111 on the Clarity | Owner-held evidence records a real Apple Maps Type111 view on the physical cluster on December 17, 2026, with factory Type110 and gauges present. The result is limited to one unit; there is no independent review, complete feature-coexistence matrix, long-duration result, or public release artifact. |
 | Independent display engine | Project-owned synthetic media, renderer lifecycle and withdrawal tests have run in laboratory environments. Factory Display 1 ownership and presentation are not established. |
 | Hardware capacity | An earlier limited NVIDIA decoder probe reported concurrent output at 15 FPS with factory CarPlay disconnected; this is not an integrated vehicle test. |
 | Civic compatibility | The developer reports working dual-screen playback on his Civic at revision 8b3c5ed. PR #215 was closed as non-mergeable because it contains receiver interception and privileged deployment material; its branch is not a Clarity compatibility result. |
 | Software-emulator media | Earlier primary/dual-stream failures are retained as historical environment results. They do not represent Tegra behavior and do not gate Type111 integration. |
 | Recovery and installation | No qualified vehicle installation or complete restoration has been demonstrated. |
 
-Earlier synthetic pipeline results are recorded in [PR #204](https://github.com/bmreyes25/ClarityLink/pull/204). A separate PlayPort receiver observed iPhone Type111 negotiation; it does not establish Honda JMCS session authority or genuine Clarity playback.
+Earlier synthetic pipeline results are recorded in [PR #204](https://github.com/bmreyes25/ClarityLink/pull/204). A separate PlayPort receiver observed iPhone Type111 negotiation; it does not establish Honda receiver authority. The Clarity result is summarized separately in the [December 17 milestone record](docs/status/milestone-2026-12-17.md).
 
-## Current blockers and roadmap
+## Current priorities and roadmap
 
-1. Establish an authorized, same-session secondary-media boundary while retaining factory Type110.
-2. Resolve the outstanding decoder qualification gap and verify independent display presentation.
-3. Establish the physical Clarity navigation aperture and factory display priority.
-4. Qualify lifecycle behavior, resource usage and complete recovery.
-5. Consider vehicle integration only after the required technical and vehicle-safety review, independent recovery evidence and explicit owner approval.
-6. Evaluate expanded navigation layout after initial integration is demonstrated.
+1. Validate factory center-screen CarPlay input, audio, Siri, calls, touch, controls, reverse camera, and warning visibility alongside the cluster map.
+2. Measure stability, rendering smoothness, resource use, temperature, and long-duration behavior.
+3. Verify startup, withdrawal, restoration, and recovery behavior without relying on boot persistence.
+4. Resolve upstream redistribution terms and complete independent security and safety review before considering any source release.
+5. Expand the navigation region only after the current layout is stable; assess factory audio and other infotainment changes separately.
+
+The public ClarityLink application and the private experimental port are distinct workstreams. Existing API 17 tests and simulator results do not establish the private port's vehicle behavior. No vehicle operation is authorized by this README.
 
 Follow [Issue #217](https://github.com/bmreyes25/ClarityLink/issues/217), [current status](docs/status/current.md), [blockers](docs/status/blockers.md), and the [next action](docs/status/next-action.md). The existing [master roadmap](docs/roadmap/claritylink-master-plan.md) is the sole active roadmap; older campaign material in it is labeled historical.
+
+## Supported platform
+
+The only reported physical demonstration used a 2018 Honda Clarity PHEV Touring with MY16ADA / Andromeda, firmware 1.F1A2.45, Android 4.2.2/API 17, ARMv7, and NVIDIA Tegra 3. Other years, trims, receiver revisions, and firmware versions are untested and unsupported.
 
 ## Repository guide
 
