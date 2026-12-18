@@ -1,0 +1,45 @@
+ClarityLink
+Copyright (c) 2026 ClarityLink contributors
+
+This project includes work adapted from CivicAltScreen
+  https://github.com/carl0sra1n/CivicAltScreen
+  Copyright (c) carl0sra1n
+
+CivicAltScreen's repository declares no license. Its author permitted reuse and
+adaptation for ClarityLink with credit in
+  https://github.com/carl0sra1n/CivicAltScreen/issues/1
+("Feel free to reuse and adapt whatever helps ClarityLink. Just a quick
+thanks/credit to @carl0sra1n / CivicAltScreen in your README or credits is all
+I ask.")
+
+The following files are adapted from CivicAltScreen. They are distributed under
+that permission, retain the original author's rights, and are NOT relicensed
+under the MIT License in LICENSE:
+
+  src/native/hook.c                         (from native/hook.c)
+  src/native/build.sh                       (from native/build.sh)
+  src/xposed/src/dev/autohack/cluster111/Cluster111Hook.java
+                                            (from xposed/src/.../Cluster111Hook.java)
+  src/xposed/AndroidManifest.xml            (from xposed/AndroidManifest.xml)
+  src/xposed/assets/xposed_init             (from xposed/assets/xposed_init)
+  src/xposed/build.sh                       (from xposed/build.sh)
+  src/xposed/api/**                         (Xposed API declaration stubs; the
+                                             Xposed API itself is by rovo89,
+                                             Apache License 2.0)
+  src/scripts/deploy.sh                     (from scripts/deploy.sh)
+  src/scripts/enable_jmcs_hook.sh           (from scripts/enable_jmcs_hook.sh)
+  src/scripts/restore_stock.sh              (from scripts/restore_stock.sh)
+  src/scripts/jmcs_wrapper.sh               (from scripts/jmcs_wrapper.sh)
+  src/scripts/install_boot_persistence.sh   (from scripts/install_boot_persistence.sh)
+  src/scripts/gen_info_override.py          (from scripts/gen_info_override.py)
+  src/scripts/np_style.cfg                  (from scripts/np_style.cfg)
+
+ClarityLink changes to these files (Clarity firmware support, safety guards,
+privacy and robustness fixes, removal of the music player) are contributed
+under the same terms as the original files.
+
+All other files are independently written for ClarityLink and are covered by
+the MIT License in LICENSE.
+
+ClarityLink is not affiliated with or endorsed by Honda, Mitsubishi Electric or
+Apple. Honda, Clarity, CarPlay and Apple Maps are trademarks of their owners.

@@ -1,0 +1,16 @@
+<!--
+  Package name must stay cn.autohack.coolui: the Clarity's Honda Hack
+  XposedBridge only loads modules from /data/app/cn.autohack.hondahack-N.apk
+  and /data/app/cn.autohack.coolui-N.apk. Installing this replaces any other
+  coolui add-on; deploy.sh backs that APK up first.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="cn.autohack.coolui" android:versionCode="100" android:versionName="clarity-1.0">
+    <uses-sdk android:minSdkVersion="17" android:targetSdkVersion="17" />
+    <application android:label="Clarity Cluster S111" android:allowBackup="false" android:hasCode="true">
+        <meta-data android:name="xposedmodule" android:value="true" />
+        <meta-data android:name="xposedminversion" android:value="58" />
+        <meta-data android:name="xposeddescription"
+            android:value="CarPlay Type111 map on the Clarity instrument cluster (Display 1, nav pages 60/61/77/78)" />
+    </application>
+</manifest>
