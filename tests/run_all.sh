@@ -5,6 +5,7 @@
 # otherwise they print SKIP. CI runs everything else.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+echo "== public-safety gate";        python3 -I tests/check_publication.py --self-test && python3 -I tests/check_publication.py
 echo "== native build";              bash src/native/build.sh
 echo "== native imports vs API 17";  bash tests/check_native_imports.sh
 echo "== jmcs offsets and guard";    python3 -I tests/check_offsets.py
