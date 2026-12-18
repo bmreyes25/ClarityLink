@@ -18,7 +18,7 @@
     },
     {
       "path": ".gitignore",
-      "sha256": "7995bfa732164e30dd6d2071a19a8992eb13125d5935c0f067b0a07dedfd8e1c"
+      "sha256": "a0277dd989429d4cd87da86d98b8374aede0482cb9db03338476129d7345f660"
     },
     {
       "path": "AGENTS.md",
@@ -30,7 +30,7 @@
     },
     {
       "path": "README.md",
-      "sha256": "a1d557c9beb67209781198d1c50b5f60f27903c344bf4e3e2a75cc654bdf83f5"
+      "sha256": "e242d538291526ce320ff762a782ec509051763e88e98fa92a7efdccdfe44626"
     },
     {
       "path": "android/cl-imp-03-app/java/org/claritylink/android/ClarityLinkDisplayActivity.java",
@@ -78,11 +78,11 @@
     },
     {
       "path": "docs/status/blockers.md",
-      "sha256": "543124f30e5e6e20ac91f504860626a6f35e043ea6c55fa8b8935f288d903b11"
+      "sha256": "9dbbe1ccb310a4ab64e71c5d575b3ef8458b9b4319bd2cf9623eed511ea13a79"
     },
     {
       "path": "docs/status/capabilities.md",
-      "sha256": "fb0cb04390dd4c36475d5ca5e4f1bd5d06d2dcb8ea9f96dfd995ad42eaad43b1"
+      "sha256": "c6d9feba95b7dd1fd17ac2c3aee5c34fb5f2688a0bd9a8cfa942a5975bd8b4e8"
     },
     {
       "path": "docs/status/cl-r0-main-test-receipt.md",
@@ -94,7 +94,7 @@
     },
     {
       "path": "docs/status/current.md",
-      "sha256": "e233efc131da10f070275ccca730c9b61b80725953bff423e436eefdc01fd717"
+      "sha256": "cfcaeaf8218f450f60d81fc39b131149049f01c1f32304594aa7d7a30795ab85"
     },
     {
       "path": "docs/status/milestones.json",
@@ -194,7 +194,7 @@
     },
     {
       "path": "docs/status/integration-readiness.md",
-      "sha256": "d0c706d0febc7c95a8e5d85b80e44f115892a6e9fc1ac452bd49992712274fcd"
+      "sha256": "4538d725e13a0617bfefb30cd9c5d663fb51e3f203a899f2ddde12bf3ffc989a"
     }
   ],
   "reviewed_head": "cb6ccd0c78bd6e6f3c63988cd99185f5d8a087c4",
@@ -232,5 +232,6 @@
   "cl_policy_02_scope_refresh_note": "CL-POLICY-02 integrity refresh (2026-10-26): refreshed hashes for the changed files already pinned by the CL-R0 scope checker after reconciling the current main baseline and merged PRs #92/#97. This records exact contents only; it adds no ECC or independent review, does not alter review_status or historical ranges, and keeps approval_claimed=false.",
   "cl_t111_speckit_scope_refresh_note": "CL-T111-SPECKIT-FOUNDATION (2026-10-28): refreshed only the .gitignore digest after narrowing Spec Kit unignore rules to the exact versioned config, Claude/Codex SKILL.md files, and the single Type111 spec documents. Local feature pointer, extension/package/cache state, unrelated Claude settings, extra skill files, and other spec files remain ignored. Integrity refresh only; no independent CL-R0 approval is claimed, review_status is unchanged, approval_claimed remains false. Prior digest dd8d43bd72940b06631d7f7266c31e48fb99ad67c0b5c39c31cfee03301ceebd; current exact-content SHA-256 7995bfa732164e30dd6d2071a19a8992eb13125d5935c0f067b0a07dedfd8e1c.",
   "cl_honda_cp_policy_scope_refresh_note": "CL-HONDA-CP-SINGLE-OWNER-POLICY (2026-10-30): refreshed AGENTS.md exact-content integrity digest and current.md, blockers.md, integration-readiness.md hashes after the prospective C-P-MA-OWNER-ASSUMED-RISK amendment. This integrity refresh does not claim independent human safety review, AI review completion, owner session authorization or policy adoption; review_status and approval_claimed=false remain unchanged.",
-  "cl_t111_hardware_first_01_integrity_note": "CL-T111-HARDWARE-FIRST-01 (2026-12-15): refreshed exact-content digests for README.md, docs/status/current.md, and docs/status/blockers.md after removing simulator/emulator qualification from the active Type111 path and recording the hardware-first application/bench sequence. Integrity refresh only; it does not extend historical CL-R0 review, change review_status, reviewed_head, review ranges, or approval_claimed, and it adds no independent review or approval claim."
+  "cl_t111_hardware_first_01_integrity_note": "CL-T111-HARDWARE-FIRST-01 (2026-12-15): refreshed exact-content digests for README.md, docs/status/current.md, and docs/status/blockers.md after removing simulator/emulator qualification from the active Type111 path and recording the hardware-first application/bench sequence. Integrity refresh only; it does not extend historical CL-R0 review, change review_status, reviewed_head, review ranges, or approval_claimed, and it adds no independent review or approval claim.",
+  "cl_release_01_integrity_note": "CL-RELEASE-01 (2026-12-17): refreshed exact-content digests for .gitignore, README.md, docs/status/blockers.md, docs/status/capabilities.md, docs/status/current.md, and docs/status/integration-readiness.md after the sanitized milestone/status documentation update. This records current bytes only; it does not extend historical CL-R0 review, change review_status, reviewed_head, review ranges, or approval_claimed, and makes no independent review or approval claim."
 }
