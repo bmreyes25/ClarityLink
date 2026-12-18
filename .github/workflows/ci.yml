@@ -1,47 +1,44 @@
-name: Offline CI
+name: ci
 
 on:
   push:
-    branches: [main, architecture/r6d-static-auth-closure, architecture/r6f-authority-integration, architecture/r6g-livi-authority-bringup, architecture/r6h-livi-adapter-completion]
-  pull_request:
     branches: [main]
+  pull_request:
 
 permissions:
   contents: read
 
 jobs:
-  offline-tests:
+  public-safety:
+    # Successor of the research-phase "Public safety" gate: every tracked file is scanned for
+    # binaries, firmware, keys/secrets, VIN-like IDs, local account paths, private IPs/MACs and
+    # volume paths. Runs on pull_request/push (the old pull_request_target workflow never started).
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@v7
+      - name: Gate self-test
+        run: python3 -I tests/check_publication.py --self-test
+      - name: Scan all tracked files
+        run: python3 -I tests/check_publication.py
+
+  offline-checks:
+    needs: public-safety
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad
         with:
-          fetch-depth: 0
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.12"
-          cache: pip
-          cache-dependency-path: requirements-test.txt
-      - uses: actions/setup-node@v7
-        with:
-          node-version: "22"
-      - name: Install test tools and FFmpeg
+          distribution: temurin
+          java-version: "17"
+      - name: Android SDK components (API 17 platform, NDK r23c)
         run: |
-          python -m pip install -r requirements-test.txt
-          sudo apt-get update
-          sudo apt-get install --yes ffmpeg clang pkg-config libavcodec-dev libavutil-dev libswscale-dev
-      - name: Build and run native receiver acceptance
-        run: tools/build_r7b_host.sh
-      - name: Check repository documentation and hygiene
-        run: python tools/check_repo_health.py
-      # Supplementary evidence only: this runs the candidate's own copy of the scanner. The authoritative
-      # check is public-safety.yml, which runs the protected base's scanner. --allow-bootstrap only matters
-      # while the base has no allowlist (the reviewed introduction of this gate); it is ignored afterwards.
-      - name: Public-safety gate for the publication candidate (candidate-controlled, supplementary)
-        run: |
-          if [ "${{ github.event_name }}" = "pull_request" ]; then
-            python tools/check_public_safety.py --base "origin/${{ github.base_ref }}" --head HEAD --allow-bootstrap
-          else
-            python tools/check_public_safety.py --all --head HEAD
-          fi
-      - name: Run offline suite
-        run: ./tools/run_tests.sh
+          yes | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-17" "ndk;23.2.8568313" >/dev/null
+          echo "ANDROID_NDK_HOME=$ANDROID_SDK_ROOT/ndk/23.2.8568313" >> "$GITHUB_ENV"
+      - name: Private dir for the throwaway CI signing key
+        run: echo "CLARITYLINK_PRIVATE_DIR=$RUNNER_TEMP/claritylink-private" >> "$GITHUB_ENV"
+      - name: Host tools
+        run: sudo apt-get update -q && sudo apt-get install -y -q shellcheck ffmpeg
+      - name: Offline checks
+        run: bash tests/run_all.sh

@@ -1,17 +1,22 @@
-# Security policy
+# Security and privacy
 
-## Supported versions
+## Reporting
+Report security problems privately through GitHub's **Report a vulnerability** (Security tab). Do not open a public
+issue for them.
 
-ClarityLink is a research repository with no released supported product versions. Security fixes, when applicable, are developed on the current `main` branch.
+## Never post publicly
+- `cp_info_orig.bin` / `cp_info_override.bin` (they contain the head unit's MAC address, device ID and Bluetooth IDs).
+- Head-unit logs (`cp_p2.log`, `cluster111.log`) without reviewing them first, your head unit's IP address, VIN,
+  serial numbers or firmware dumps.
+- Your module signing key (`$CLARITYLINK_PRIVATE_DIR/module.keystore`).
 
-## Reporting a vulnerability or vehicle-safety concern
+## Design properties
+- The hook never logs packet contents, never dumps session plists and opens no debug ports for decrypted video.
+- The Type111 data port (50111) accepts only the peer address of the active CarPlay control connection.
+- The decoded stream socket (`@cp_s111`) accepts only root and the factory cluster app's user ID.
+- Derived keys are wiped after use; the captured session key is wiped when the control connection closes.
+- Nothing on `/system` is modified; the hook is in memory and a reboot returns the receiver to stock.
 
-Do **not** post credentials, exploitable details, private captures, firmware, or personal data in a public issue or pull request. Include only enough non-sensitive information publicly to request a private reporting route.
-
-The repository's GitHub Private Vulnerability Reporting setting was checked on 2026-10-03 and was **disabled**. The repository owner should enable it. Once available, use GitHub's **Report a vulnerability** flow on the repository's Security / Advisories page to send details privately. Until that route is available, do not publish sensitive technical details; open a minimal public issue asking the maintainer to arrange private contact, without reproducer, exploit, identifiers, or secrets.
-
-For a concern that could affect vehicle or occupant safety, stop testing and do not share vehicle identifiers or raw evidence publicly. Follow the same private-reporting boundary and identify the affected project area without posting operational exploit details.
-
-## Data handling
-
-Never include API keys, passwords, tokens, private keys, raw Honda/iPhone captures, proprietary firmware, or unredacted personal information in GitHub issues or pull requests. Use sanitized logs only. See the [vehicle-testing guide](docs/safety/vehicle-testing.md).
+## Known environment exposure (outside this project)
+Head units modified with Honda Hack typically run adb over Wi-Fi and a world-executable `su`. Anyone on the car's
+network can then get root. Restrict or disable adb over Wi-Fi when you are not developing.
