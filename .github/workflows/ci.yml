@@ -12,8 +12,6 @@ jobs:
   offline-checks:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    env:
-      CLARITYLINK_PRIVATE_DIR: ${{ runner.temp }}/claritylink-private
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad
@@ -24,6 +22,8 @@ jobs:
         run: |
           yes | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-17" "ndk;23.2.8568313" >/dev/null
           echo "ANDROID_NDK_HOME=$ANDROID_SDK_ROOT/ndk/23.2.8568313" >> "$GITHUB_ENV"
+      - name: Private dir for the throwaway CI signing key
+        run: echo "CLARITYLINK_PRIVATE_DIR=$RUNNER_TEMP/claritylink-private" >> "$GITHUB_ENV"
       - name: Host tools
         run: sudo apt-get update -q && sudo apt-get install -y -q shellcheck ffmpeg
       - name: Offline checks
