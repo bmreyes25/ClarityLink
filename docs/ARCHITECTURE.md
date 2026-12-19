@@ -28,7 +28,8 @@ iPhone ──USB CarPlay──► stock jmcs, started via a bind-mounted wrapper
 | Part | Runs in | Role |
 |---|---|---|
 | `src/native/hook.c` → `libcp_p2.so` | jmcs (root) | Negotiation, decryption, framing to `@cp_s111` |
-| `src/scripts/jmcs_wrapper.sh` | init, as `/system/bin/jmcs` via bind mount | Starts `/data/local/tmp/jmcs.real` with the hook; honors `/data/local/tmp/cp_disable` |
+| `src/scripts/jmcs_launcher.sh` | init, as `/system/bin/jmcs` (boot persistence) | Execs the wrapper, or `/system/bin/jmcs.stock` when switched off |
+| `src/scripts/jmcs_wrapper.sh` | started by the launcher, or bind-mounted over `/system/bin/jmcs` | Starts `/data/local/tmp/jmcs.real` with the hook; honors `/data/local/tmp/cp_disable` |
 | `src/xposed/…/Cluster111Hook.java` | externaldisplay app | Windows, decoder, page tracking, Siri prompt |
 | `src/scripts/*.sh` | development machine | Preflight, deploy, enable, restore |
 | `src/scripts/gen_info_override.py` | development machine | Builds the extended `/info` from the captured stock one |
@@ -39,8 +40,9 @@ iPhone ──USB CarPlay──► stock jmcs, started via a bind-mounted wrapper
 - **Firmware guard:** before patching, the hook compares 8 bytes at each of the three jmcs functions with the known
   1.F1A2.45 build; on a mismatch it stays passive and CarPlay runs stock.
 - **Preflight:** every script checks `ro.build.id` and the jmcs SHA-256 before changing anything.
-- **In-memory only:** the bind mount and preloaded hook disappear on a real reboot. Boot persistence exists
-  (`install_boot_persistence.sh`) but is not part of the recommended install.
+- **In-memory unless persisted:** the bind mount and preloaded hook disappear on a real reboot. Boot persistence
+  (`install_boot_persistence.sh`) replaces `/system/bin/jmcs` with a launcher so the hook loads at boot without
+  restarting jmcs; the stock binary stays beside it as `jmcs.stock`.
 
 ## Files on the head unit
 

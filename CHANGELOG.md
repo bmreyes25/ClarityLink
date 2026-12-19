@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+- Startup bug fixed (CarPlay "no device connected" after a restart): boot persistence now installs a launcher as
+  `/system/bin/jmcs` (stock binary kept as `jmcs.stock`) so the hook loads when init starts jmcs, instead of a boot
+  block that killed jmcs about a minute into boot and crashed the factory media stack. `restore_stock.sh` handles the
+  launcher and adds a one-boot stock switch (`/dev/.cl_stock`); `deploy.sh` no longer restarts jmcs when the launcher
+  is installed. New on-unit boot recorder `cl_bootlog.sh` (one filtered snapshot per boot, keeps 6) and more evidence
+  in `eval/collect_bug_logs.sh` (`last_kmsg`, boot snapshots, crash-file list). `docs/CARPLAY-R15.md` surveys
+  CarPlay R15 features for later.
+- Cluster map missing after a fresh boot: the hook gave up waiting for the main screen's key after 30 s and dropped
+  a frame, which put AES-CTR out of step for the whole session. It now waits for the key as long as the session
+  lasts (it arrived after 34 s on the first boot with the launcher).
+
 - Edge fades off by default (`fadeH=0`, `sideFadeW=0`): the cluster masks the edges anyway and the fades looked soft.
 
 - Cluster visible area measured with a calibration grid (`eval/make_grid_h264.sh`, `CLIP=` support in
