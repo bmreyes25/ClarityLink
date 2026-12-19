@@ -2,9 +2,15 @@
 
 Date: 2026-12-17. Revision 3 adds the Ghidra protocol verification (§A2). Revision 2 added the privacy, network and rendering-test fixes.
 
-Nothing has been deployed. No receiver interception has been activated and no boot persistence installed.
-The factory receiver (`/system/bin/jmcs`) and factory APKs are unmodified; the native hook is the project's
-own LD_PRELOAD library.
+> **Update 2026-12-19.** Sections below record the 2026-12-17 baseline. Since then ClarityLink has been deployed on the
+> reference car: the receiver hook runs, the #234 camera fix is verified (20 camera switches, no CarPlay crash, Siri
+> prompt hidden 3 of 3), and boot persistence is installed. With persistence, `/system/bin/jmcs` is a launcher and
+> the stock binary is kept, hash-verified, as `/system/bin/jmcs.stock`; factory APKs are still unmodified. The first
+> restart with the launcher connected CarPlay with no crashes. The cluster map after a fresh boot still needs a car
+> check of the hook's key-wait fix. Current status: [docs/STABILITY.md](STABILITY.md).
+
+Baseline (2026-12-17): nothing deployed, no receiver interception active, no boot persistence installed. The
+factory receiver and factory APKs were unmodified; the native hook is the project's own LD_PRELOAD library.
 
 Evidence classes:
 
@@ -110,7 +116,7 @@ treated as a blocker. The Stage 1b checks (Door Open, page change) will show whi
 |---|---|---|
 | Reboot clears the jmcs bind mount | Standard Linux mount behavior; `/system/bin/jmcs` is never written | Not yet observed on this unit |
 | `restore_stock.sh` | Unmounts, restarts jmcs, and checks for `svc=running` | Never run on the unit. Needs adb, root and a running Android. |
-| Kill switch `cp_disable` | Wrapper and boot block honor it (static) | Needs a shell on the unit to create it |
+| Kill switch `cp_disable` | Launcher and wrapper honor it (static; offline simulation of the launcher's choices) | Needs a shell on the unit to create it |
 | `adb uninstall cn.autohack.coolui` + power cycle | **Rehearsed on the car, 2026-12-17: works** | Needs a running system_server and adb. Do not use `adb reboot`: it blanks the center screen on this unit, with or without the module. |
 | USB `recovery.sh` | Runs via Honda Hack's `install-recovery2.sh` loop (byte-identical to Honda Hack's template). Works without adb, and now without `pm`. | **Never exercised on this car.** It runs 1–5 minutes after boot and only if init reaches `install-recovery.sh`. It can't help if the unit fails before init services start, which this project doesn't touch. Your root-path research note lists this path as off-limits for its own campaign. Removing the stick is required, because it runs on every boot. |
 | Recovery from a failed jmcs start | Init restarts jmcs through the wrapper; any of the above returns it to stock | Not rehearsed. Stage 1's undo rehearsal is the first real evidence. |
@@ -123,4 +129,5 @@ Every recovery claim above is **static or script-level** until rehearsed on the 
   no jmcs, no CarPlay keys, 584×192 at 30 fps.
 - **The native receiver hook (Stage 2)** now has its privacy and network findings fixed and verified offline.
   It stays gated on Stage 1/1b results and the recovery rehearsal.
-- **Boot persistence (Stage 3)** remains not recommended.
+- **Boot persistence (Stage 3)** was not recommended at the baseline; since 2026-12-19 it runs on the reference car
+  as a boot launcher (see the update at the top).

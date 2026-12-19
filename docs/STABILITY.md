@@ -45,6 +45,15 @@ jmcs start at 5 s with the hook, CarPlay connected, no new crash records. The US
 appears and is the normal CarPlay role switch. `cl_bootlog.sh` records each boot (jmcs starts, crash files,
 filtered logcat and dmesg) for further restarts.
 
+Side effect found on that restart: no cluster map. Starting at boot, the main screen's master key arrived 34 s after
+stream 111 connected, and the hook waited only 30 s for it. The frame it then dropped put AES-CTR out of step for the
+whole session (`frame0 … DECRYPT_SUSPECT`). The hook now waits for the key as long as the session lasts. Built and
+offline-tested; car check pending.
+
+Install hardening from review: the installer copies and verifies `jmcs.stock` before the launcher replaces
+`/system/bin/jmcs` by atomic rename, so that path never goes missing; `restore_stock.sh --remove-persistence` no longer
+fails on a clean `install-recovery2.sh`.
+
 ## Open items
 
 - Long-drive soak with the map active: jmcs restarts, decoder errors, memory, heat.

@@ -13,7 +13,7 @@ Do all of this **parked**. Lab defaults: 584×192 map, 30 fps.
 | 1 | Xposed module installed (`cn.autohack.coolui`). jmcs untouched. Inert without a stream. | `adb uninstall` + power cycle |
 | 1b | Rendering test: a synthetic H.264 clip played on the cluster by `eval/fixture_server`. No jmcs, CarPlay or keys. | ends by itself; nothing left behind |
 | 2 | jmcs runs with the hook, via an in-memory bind mount | power cycle, `restore_stock.sh`, kill switch, or USB stick |
-| 3 | Boot persistence | **Not recommended now** |
+| 3 | Boot persistence: `/system/bin/jmcs` becomes a launcher, stock binary kept as `jmcs.stock` | `restore_stock.sh --remove-persistence`, kill switch, or USB stick |
 
 Set these once per Terminal session:
 
@@ -218,7 +218,8 @@ Reinstall any backed-up coolui from `backups/` afterwards.
 
 ## Stage 3 — boot persistence
 
-Not recommended until Stage 2 has been used for a while and every undo path has been exercised. If used later:
+Use it only after Stage 2 has worked for a while and its undo paths have been exercised. It runs on the reference car
+since 2026-12-19.
 
 - `src/scripts/install_boot_persistence.sh` installs `src/scripts/jmcs_launcher.sh` as `/system/bin/jmcs` and keeps the stock binary (hash verified) as `/system/bin/jmcs.stock`. init then starts jmcs with the hook from the first moment of boot; nothing restarts it later. Takes effect at the next real restart.
 - It also removes the boot block that earlier versions put in `/system/etc/install-recovery2.sh` (that block killed jmcs mid-boot and caused the startup bug in `docs/STABILITY.md`). Honda Hack's USB loop is kept byte for byte, and the file is atomically replaced and hash-verified. A backup goes to `$CLARITYLINK_PRIVATE_DIR`.

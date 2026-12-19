@@ -17,15 +17,29 @@ Clarity. **Big thanks to @carl0sra1n**; see [Credits](#credits).
 
 ## What works today
 
-| Area | Status (2026-12-17, one car) |
+| Area | Status (2026-12-19, one car) |
 |---|---|
 | Second-screen negotiation with the stock receiver (`jmcs`) | Verified: SETUP `altScreen`, extended `/info`, stream 111 |
 | Live decryption of the cluster stream with jmcs's own crypto | Verified: `frame0 … DECRYPT_OK` |
 | Hardware decode on the cluster (Display 1) | Verified: 30 fps synthetic, 23–34 fps live map |
-| Factory center-screen CarPlay during the session | Verified in capture mode; full check with the map active pending |
+| Factory center-screen CarPlay with the map active | Verified across camera switches after the [#234](https://github.com/bmreyes25/ClarityLink/issues/234) fix |
+| Rear and LaneWatch cameras with the map active | Verified: map freezes during cameras, 20 switches with no CarPlay crash (#234) |
 | Door Open warning over the map, cluster page switching | Verified |
 | Factory nav page restored when the stream ends | Verified |
-| Factory voice-command prompt hidden during CarPlay Siri | Implemented, not yet verified on the car |
+| Factory voice-command prompt hidden during CarPlay Siri | Verified, 3 of 3 |
+| Boot persistence (hook loads when jmcs starts at boot) | Installed on the reference car; CarPlay connected on the first restart with no crashes |
+| Cluster map after a fresh boot | Fix built and offline-tested (hook now waits for the main screen's key); car check pending |
+
+### Recently fixed
+
+- **Center screen went blank after 1–2 minutes and cameras stuttered ([#234](https://github.com/bmreyes25/ClarityLink/issues/234)).**
+  The cluster map now pauses during camera views and CarPlay screen handovers, and the factory Garmin app is stopped
+  after boot to free CPU. Details: [docs/STABILITY.md](docs/STABILITY.md).
+- **"No device connected" after a restart.** The old persistence step killed jmcs about a minute into boot, after the
+  iPhone had connected, which crashed the factory media stack. A launcher now starts jmcs with the hook from the first
+  moment of boot, so nothing is killed. Details: [docs/STABILITY.md](docs/STABILITY.md).
+- **No cluster map after a fresh boot.** Starting at boot made the main screen's key arrive later than the hook's
+  30-second wait; the dropped frame broke decryption for the session. The hook now waits as long as needed.
 
 ## How it works
 
@@ -33,7 +47,9 @@ The stock CarPlay receiver `jmcs` is started through a bind-mounted wrapper with
 ([src/native/hook.c](src/native/hook.c)). It tells the iPhone the car has a second screen, accepts the iPhone's
 Type111 stream and decrypts it using jmcs's own functions. Decoded H.264 goes over a local socket to an Xposed module
 ([src/xposed](src/xposed)) inside the factory cluster app, which shows it on the cluster's navigation page with the
-Tegra hardware decoder. Nothing on `/system` is modified; a reboot returns everything to stock.
+Tegra hardware decoder. Without boot persistence nothing on `/system` changes and a reboot returns everything to
+stock. With it, `/system/bin/jmcs` becomes a small launcher (the stock binary stays beside it as `jmcs.stock`) that
+starts jmcs with the hook at every boot; an off switch and an undo script return it to stock.
 Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Requirements
@@ -48,8 +64,8 @@ Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 1. Read [docs/VALIDATION.md](docs/VALIDATION.md) and [SECURITY.md](SECURITY.md).
 2. Build and run the offline checks: `bash tests/run_all.sh`.
-3. Install in stages, parked, following [docs/INSTALL.md](docs/INSTALL.md). Every stage is reversible; the hook lives
-   in memory only.
+3. Install in stages, parked, following [docs/INSTALL.md](docs/INSTALL.md). Every stage is reversible. Until Stage 3
+   (boot persistence) the hook lives in memory only.
 
 Do not use `adb reboot` on this head unit (it boots with a blank center screen); power-cycle the car instead.
 
@@ -58,7 +74,7 @@ Do not use `adb reboot` on this head unit (it boots with a blank center screen);
 ```
 src/native/     LD_PRELOAD hook for jmcs (Type111 negotiation and decryption)
 src/xposed/     Xposed module for the factory cluster app (decoder and display)
-src/scripts/    deploy, enable, restore, /info generator, configuration
+src/scripts/    deploy, enable, restore, boot persistence, on-unit launcher and recorders, configuration
 src/recovery/   USB-stick recovery script (via Honda Hack's recovery hook)
 eval/           rendering test with synthetic H.264 (no jmcs or CarPlay needed)
 tests/          offline checks; firmware-specific ones run when you point them at your own files
