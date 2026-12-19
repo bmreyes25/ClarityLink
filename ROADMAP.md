@@ -17,6 +17,9 @@ Type111 navigation on the cluster is demonstrated (2026-12-17). Priorities, in o
 - Correct the cluster's advertised physical size (currently derived from the center screen's width).
 - See [docs/DISPLAY-EXPANSION.md](docs/DISPLAY-EXPANSION.md).
 
+Later CarPlay R15-era features (keyframe requests, night mode, view areas, route-guidance data) are surveyed in
+[docs/CARPLAY-R15.md](docs/CARPLAY-R15.md).
+
 ## 4. Factory audio enhancements
 - Listening and measurement baseline, factory settings, then physical upgrades; no head-unit audio software changes.
 - See [docs/AUDIO-ENHANCEMENT.md](docs/AUDIO-ENHANCEMENT.md).

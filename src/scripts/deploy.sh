@@ -21,6 +21,7 @@ trap cleanup EXIT
 cp native/build/libcp_p2.so xposed/build/coolui-s111.apk "$STAGE/"
 cp scripts/jmcs_wrapper.sh "$STAGE/jmcs_p2_wrapper.sh"
 cp scripts/cl_conserve.sh "$STAGE/cl_conserve.sh"
+cp scripts/cl_bootlog.sh "$STAGE/cl_bootlog.sh"
 [[ -f "$CLARITYLINK_PRIVATE_DIR/cp_info_override.bin" ]] && cp "$CLARITYLINK_PRIVATE_DIR/cp_info_override.bin" "$STAGE/"
 [[ -f scripts/np_style.cfg ]] && cp scripts/np_style.cfg "$STAGE/"
 
@@ -69,7 +70,7 @@ else
         hu_su "mv /data/local/tmp/$(basename "$f").new /data/local/tmp/$(basename "$f")"
     done
 fi
-hu_su "chmod 755 /data/local/tmp/libcp_p2.so /data/local/tmp/jmcs_p2_wrapper.sh /data/local/tmp/cl_conserve.sh
+hu_su "chmod 755 /data/local/tmp/libcp_p2.so /data/local/tmp/jmcs_p2_wrapper.sh /data/local/tmp/cl_conserve.sh /data/local/tmp/cl_bootlog.sh
 chmod 644 /data/local/tmp/coolui-s111.apk
 [ -f /data/local/tmp/cp_info_override.bin ] && chmod 644 /data/local/tmp/cp_info_override.bin
 [ -f /data/local/tmp/np_style.cfg ] && chmod 644 /data/local/tmp/np_style.cfg
@@ -84,11 +85,21 @@ install_out="$(hu "pm install -r /data/local/tmp/coolui-s111.apk || (pm uninstal
 echo "$install_out"
 grep -q '^Success' <<<"$install_out" || { echo "Error: module install failed" >&2; exit 1; }
 
+if [[ "$(hu_su "[ -f /system/bin/jmcs.stock ] && echo yes")" == "yes" ]]; then
+    # Boot launcher installed: never restart jmcs here. A restart while the iPhone is
+    # connected crashes the factory media stack (startup bug, docs/STABILITY.md).
+    echo "[6/6] Boot launcher installed: the new hook loads at the next real restart."
+    echo
+    echo "Done. Restart the head unit (car off and locked ~10 min, or hold audio power until"
+    echo "\"restart\"). Never use 'adb reboot': it leaves the center screen blank."
+    exit 0
+fi
+
 echo "[6/6] Enabling jmcs bind-mount hook..."
 bash scripts/enable_jmcs_hook.sh
 
 echo
 echo "Done. Power-cycle the car once after installing/updating the module so Honda Hack's"
 echo "XposedBridge loads it (do not use 'adb reboot': it leaves the center screen blank),"
-echo "then run src/scripts/enable_jmcs_hook.sh again (the bind mount is in-memory unless"
-echo "install_boot_persistence.sh was used)."
+echo "then run src/scripts/enable_jmcs_hook.sh again, or make it permanent with"
+echo "src/scripts/install_boot_persistence.sh."

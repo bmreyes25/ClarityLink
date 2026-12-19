@@ -18,5 +18,5 @@ echo "== rendering eval kit";        bash tests/check_eval.sh
 echo "== boot persistence edit";     bash tests/check_persistence.sh
 echo "== shell scripts"
 shellcheck -x -S warning src/native/build.sh src/xposed/build.sh src/scripts/*.sh tests/*.sh eval/*.sh
-shellcheck -s sh -S warning src/scripts/jmcs_wrapper.sh src/scripts/cl_conserve.sh src/recovery/recovery.sh eval/diag.sh
+shellcheck -s sh -S warning src/scripts/jmcs_wrapper.sh src/scripts/cl_conserve.sh src/scripts/cl_bootlog.sh src/scripts/jmcs_launcher.sh src/recovery/recovery.sh eval/diag.sh
 echo "ALL OFFLINE CHECKS PASSED"
