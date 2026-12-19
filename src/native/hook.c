@@ -121,6 +121,7 @@ static size_t g_sps_pps_len = 0;
  */
 #define S111_RCVBUF_BYTES (256 * 1024)
 #define MC_SNDBUF_BYTES (256 * 1024)
+#define KEY_WAIT_POLL_US 20000
 #define MC_SEND_TIMEOUT_MS 500
 #define GOP_BUF_SIZE (512 * 1024)
 static uint8_t g_gop_buf[GOP_BUF_SIZE];
@@ -704,7 +705,15 @@ static void *stream111_client_thread(void *arg) {
             write_annexb_avcc_config(payload, plen);
         } else if (opcode == 0x00 && plen > 0) {
             if (!aes_ready) {
-                for (int w = 0; w < 1500 && !g_master_ready && g_stream111_gen == my_gen; w++) usleep(20000);
+                /* Wait as long as it takes: AES-CTR runs over the whole stream, so a frame
+                 * dropped before the key exists puts every later frame out of step. The
+                 * master key arrives with the main screen's stream, which can come 30+ s
+                 * after stream 111 when jmcs starts at boot. Blocking here only holds the
+                 * TCP stream back. */
+                if (!(g_master_ready && g_s111_id_ready))
+                    log_str("[cp_p2] s111 waiting for the master key\n");
+                while (!(g_master_ready && g_s111_id_ready) && g_stream111_gen == my_gen)
+                    usleep(KEY_WAIT_POLL_US);
                 if (g_master_ready && g_s111_id_ready && g_jmcs_base) {
                     uint8_t k16[16], iv16[16];
                     fn_derive_screen_t fn = (fn_derive_screen_t)(uintptr_t)((g_jmcs_base + OFF_DERIVE_SCREEN) | 1u);
