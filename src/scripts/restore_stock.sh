@@ -34,7 +34,7 @@ for arg in "$@"; do
                     || { echo "Error: stock /system/bin/jmcs not verified after restore" >&2; exit 1; }
                 echo "restored stock /system/bin/jmcs (launcher removed)"
             fi
-            out="$(hu_su "[ -f /data/local/tmp/install-recovery2.sh.orig ] || { echo no backup; exit 1; }
+            out="$(hu_su "if [ ! -f /data/local/tmp/install-recovery2.sh.orig ]; then $BB grep -q ClarityLink /system/etc/install-recovery2.sh && echo no backup || echo clean install-recovery2.sh; exit 0; fi
 mount -o remount,rw /system
 cp /data/local/tmp/install-recovery2.sh.orig /system/etc/install-recovery2.sh.tmp
 chmod 755 /system/etc/install-recovery2.sh.tmp
@@ -43,7 +43,7 @@ mv /system/etc/install-recovery2.sh.tmp /system/etc/install-recovery2.sh
 mount -o remount,ro /system
 echo restored install-recovery2.sh")"
             echo "$out"
-            grep -q '^restored install-recovery2.sh' <<<"$out" || { echo "Error: restore failed" >&2; exit 1; }
+            grep -qE '^(restored|clean) install-recovery2.sh' <<<"$out" || { echo "Error: restore failed" >&2; exit 1; }
             ;;
         --uninstall-module)
             hu "pm uninstall cn.autohack.coolui" | grep -q '^Success' || echo "Note: module was not installed"

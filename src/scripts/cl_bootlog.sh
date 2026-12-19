@@ -13,7 +13,6 @@ MARK=$D/last.boot
 mkdir -p "$D"
 boot="$(cat /proc/sys/kernel/random/boot_id 2>/dev/null)"
 [ -n "$boot" ] && [ "$(cat "$MARK" 2>/dev/null)" = "$boot" ] && exit 0
-[ -n "$boot" ] && echo "$boot" > "$MARK"
 
 sleep "${1:-150}"
 OUT="$D/boot-$($BB date +%s).txt"
@@ -27,7 +26,7 @@ OUT="$D/boot-$($BB date +%s).txt"
     echo "== hook log (tail)"; $BB tail -n 40 /data/local/tmp/cp_p2.log 2>/dev/null
     echo "== jmcs stdout this start (tail)"; $BB tail -n 30 /data/local/tmp/jmcs_p2.log 2>/dev/null
     echo "== jmcs stdout previous start (tail)"; $BB tail -n 30 /data/local/tmp/jmcs_p2.prev.log 2>/dev/null
-    echo "== crashes recorded by Android this boot"
+    echo "== crashes recorded by Android since the last snapshot"
     $BB find /data/system/dropbox /data/tombstones /data/anr -type f -newer "$MARK" 2>/dev/null | $BB head -n 20
     echo "== kernel: usb, iAP, carplay"
     dmesg | $BB grep -i -E "usb 3-|iap|carplay|jchrdev|disconnect|reset" | $BB tail -n 60
@@ -36,6 +35,9 @@ OUT="$D/boot-$($BB date +%s).txt"
         | $BB grep -E "CarPlay|carplay|IAP|iAP|Iap|Wiap|Usb|USB|jmcs|Jmcs|AvApService.*(Device|Usb|connect)|FATAL|ANR in|has died|am_crash|am_anr|am_proc_died|Force finishing|pause timeout" \
         | $BB tail -n 400
 } > "$OUT" 2>&1
-chmod 644 "$OUT"
+# Log lines can name the phone: root-only. Marked done only now, so a jmcs restart that
+# kills this run during the sleep leaves the next start to take the snapshot.
+chmod 600 "$OUT"
+[ -n "$boot" ] && echo "$boot" > "$MARK"
 # Keep only the newest KEEP snapshots.
 $BB ls -1t "$D"/boot-*.txt 2>/dev/null | $BB tail -n +$((KEEP + 1)) | while read -r old; do rm -f "$old"; done

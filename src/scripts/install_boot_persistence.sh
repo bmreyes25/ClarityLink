@@ -39,7 +39,10 @@ if [[ "$(hu_su "[ -f /system/bin/jmcs.stock ] && echo yes")" != "yes" ]]; then
         echo "Error: /system/bin/jmcs is not the stock binary (${sys_sum:-unreadable}); nothing changed." >&2
         exit 1
     fi
-    hu_su "mount -o remount,rw /system && mv /system/bin/jmcs /system/bin/jmcs.stock; mount -o remount,ro /system" >/dev/null
+    # Copy (not move): /system/bin/jmcs must exist at every moment, or init has nothing to
+    # start if the link drops or the unit restarts mid-install. The launcher replaces it
+    # below by an atomic rename. 13 MB on /system, which has ~280 MB free.
+    hu_su "mount -o remount,rw /system && $BB cp /system/bin/jmcs /system/bin/jmcs.stock.tmp && chmod 755 /system/bin/jmcs.stock.tmp && mv /system/bin/jmcs.stock.tmp /system/bin/jmcs.stock; mount -o remount,ro /system" >/dev/null
 fi
 stock_sum="$(hu_su "$BB sha256sum /system/bin/jmcs.stock" | awk '{print $1}')"
 if [[ "$stock_sum" != "$CLARITY_JMCS_SHA256" ]]; then
@@ -58,6 +61,9 @@ got="$(hu_su "$BB sha256sum /system/bin/jmcs" | awk '{print $1}')"
 if [[ "$got" != "$want" ]]; then
     echo "Error: launcher hash $got != $want; putting stock jmcs back" >&2
     hu_su "mount -o remount,rw /system && cp /system/bin/jmcs.stock /system/bin/jmcs.tmp && chmod 755 /system/bin/jmcs.tmp && mv /system/bin/jmcs.tmp /system/bin/jmcs; mount -o remount,ro /system"
+    back="$(hu_su "$BB sha256sum /system/bin/jmcs" | awk '{print $1}')"
+    [[ "$back" == "$CLARITY_JMCS_SHA256" ]] && echo "  stock jmcs restored" >&2 \
+        || echo "  WARNING: /system/bin/jmcs is not stock ($back); fix before restarting the unit" >&2
     exit 1
 fi
 echo "  - /system/bin/jmcs is the launcher; stock binary verified at /system/bin/jmcs.stock"
