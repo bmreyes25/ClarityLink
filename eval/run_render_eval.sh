@@ -12,11 +12,14 @@ cd "$(dirname "$0")"
 source ../src/scripts/common.sh
 SECONDS_RUN="${1:-60}"
 FPS="${2:-30}"
-CLIP=build/synthetic_584x192_30.h264
+# CLIP may point at another Annex-B clip, e.g. build/grid_800x480.h264 from make_grid_h264.sh.
+CLIP="${CLIP:-build/synthetic_584x192_30.h264}"
 DEV_DIR=/data/local/tmp/cl_eval
 LOG=/data/data/com.mitsubishielectric.ada.app.externaldisplay/files/cluster111.log
 
-[[ -x build/fixture_server && -f "$CLIP" ]] || { bash build.sh; bash make_synthetic_h264.sh; }
+[[ -x build/fixture_server ]] || bash build.sh
+[[ -f "$CLIP" ]] || bash make_synthetic_h264.sh
+[[ -f "$CLIP" ]] || { echo "Error: clip $CLIP not found" >&2; exit 1; }
 clarity_preflight
 
 if [[ -n "$(hu "mount | grep jmcs")" ]]; then

@@ -1,7 +1,11 @@
 package dev.autohack.cluster111;
 
+import android.app.Activity;
 import android.app.Application;
+import android.content.BroadcastReceiver;
 import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
 import android.graphics.Canvas;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
@@ -25,10 +29,13 @@ import android.widget.AbsoluteLayout;
 import de.robv.android.xposed.IXposedHookZygoteInit;
 import de.robv.android.xposed.XC_MethodHook;
 import de.robv.android.xposed.XposedBridge;
+import java.io.BufferedInputStream;
+import java.io.BufferedReader;
 import java.io.DataInputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
+import java.io.FileReader;
 import java.io.IOException;
 import java.lang.reflect.Method;
 import java.nio.ByteBuffer;
@@ -66,8 +73,11 @@ public final class Cluster111Hook implements IXposedHookZygoteInit {
             protected void afterHookedMethod(MethodHookParam hook) {
                 Context context = (Context) hook.args[0];
                 if (hook.hasThrowable() || context == null) return;
-                if (DISPLAY_PACKAGE.equals(context.getPackageName())) {
+                String pkg = context.getPackageName();
+                if (DISPLAY_PACKAGE.equals(pkg)) {
                     register(context);
+                } else if (CameraGuard.CAMERA_PACKAGE.equals(pkg) || CameraGuard.CARPLAY_PACKAGE.equals(pkg)) {
+                    CameraGuard.installReporter(pkg);
                 }
             }
         });
@@ -81,7 +91,8 @@ public final class Cluster111Hook implements IXposedHookZygoteInit {
         ClassLoader loader = context.getClassLoader();
         try {
             hookMainScreen(loader);
-            ClusterLog.log("hooked MainScreenControl.showMainScreenCommon");
+            ClusterLog.log("hooked MainScreenControl.showMainScreenCommon; " + SystemStats.snapshot());
+            CameraGuard.listen(context);
             SiriPromptSuppressor.install(loader);
         } catch (Throwable t) {
             // Without the page hook nothing else is useful; leave the factory UI alone.
@@ -179,6 +190,25 @@ public final class Cluster111Hook implements IXposedHookZygoteInit {
         static ClusterConfig defaults() {
             return new ClusterConfig(DEFAULT_MAP_X, DEFAULT_MAP_Y, DEFAULT_MAP_WIDTH, DEFAULT_MAP_HEIGHT,
                     DEFAULT_FADE_H, DEFAULT_SIDE_FADE_W);
+        }
+
+        /** Reads one 0/1 switch from np_style.cfg; any read problem gives the default. */
+        static boolean flag(String key, boolean defaultValue) {
+            File f = new File(PATH);
+            if (!f.isFile()) return defaultValue;
+            Properties p = new Properties();
+            try {
+                FileInputStream in = new FileInputStream(f);
+                try {
+                    p.load(in);
+                } finally {
+                    in.close();
+                }
+            } catch (Throwable t) {
+                return defaultValue;
+            }
+            String v = p.getProperty(key);
+            return v == null ? defaultValue : !"0".equals(v.trim());
         }
 
         static ClusterConfig load() {
@@ -595,7 +625,12 @@ public final class Cluster111Hook implements IXposedHookZygoteInit {
         }
     }
 
-    /** One frame from @cp_s111: [u32 big-endian length][u8 isConfig][Annex-B NAL unit(s)]. */
+    /**
+     * One frame from @cp_s111: [u32 big-endian length][u8 isConfig][Annex-B NAL unit(s)].
+     * Media packets share one growing buffer owned by the reader thread (valid until the next
+     * read) so steady 30 fps streaming allocates nothing and avoids Dalvik GC pauses; config
+     * packets get their own copy because the session keeps them.
+     */
     static final class StreamPacket {
         static final int MAX_LENGTH = 1024 * 1024;
         private static final int NAL_TYPE_MASK = 0x1f;
@@ -604,26 +639,43 @@ public final class Cluster111Hook implements IXposedHookZygoteInit {
         static final int NAL_SPS = 7;
         static final int NAL_PPS = 8;
 
-        final boolean isConfig;
-        final byte[] data;
+        private static final int INITIAL_BUFFER = 64 * 1024;
+        private static byte[] shared = new byte[INITIAL_BUFFER];
 
-        private StreamPacket(boolean isConfig, byte[] data) {
+        /** Packet flags from the hook: media, codec config, or catch-up replay since the last IDR. */
+        static final int FLAG_CONFIG = 1;
+        static final int FLAG_REPLAY = 2;
+
+        final boolean isConfig;
+        final boolean isReplay;
+        final byte[] data;
+        final int length;
+
+        private StreamPacket(boolean isConfig, byte[] data, int length, boolean isReplay) {
             this.isConfig = isConfig;
+            this.isReplay = isReplay;
             this.data = data;
+            this.length = length;
         }
 
+        /** Called only from the single stream reader thread. */
         static StreamPacket read(DataInputStream in) throws IOException {
             int len = in.readInt();
             int flags = in.readUnsignedByte();
             if (len <= 0 || len > MAX_LENGTH) throw new IOException("bad packet length " + len);
-            byte[] data = new byte[len];
-            in.readFully(data);
-            return new StreamPacket(flags == 1, data);
+            if (flags == FLAG_CONFIG) {
+                byte[] config = new byte[len];
+                in.readFully(config);
+                return new StreamPacket(true, config, len, false);
+            }
+            if (shared.length < len) shared = new byte[Math.max(len, shared.length * 2)];
+            in.readFully(shared, 0, len);
+            return new StreamPacket(false, shared, len, flags == FLAG_REPLAY);
         }
 
         /** NAL type of the first unit after its 4-byte start code, or 0 if too short. */
         int nalType() {
-            return data.length > START_CODE_LENGTH ? (data[START_CODE_LENGTH] & NAL_TYPE_MASK) : 0;
+            return length > START_CODE_LENGTH ? (data[START_CODE_LENGTH] & NAL_TYPE_MASK) : 0;
         }
     }
 
@@ -652,6 +704,18 @@ public final class Cluster111Hook implements IXposedHookZygoteInit {
         private volatile boolean running = true;
         private boolean seenIdr = false;
         private long ptsUs = 0;
+        /** Highest timestamp of a catch-up frame: those are decoded for reference but not drawn. */
+        private volatile long lastReplayPtsUs = -1;
+        /** False while a camera or handover is under way: frames are still decoded but not drawn. */
+        private volatile boolean drawing = true;
+
+        boolean isDrawing() {
+            return drawing;
+        }
+
+        void setDrawing(boolean value) {
+            drawing = value;
+        }
 
         AvcDecoder(byte[] spsPps, int width, int height, Surface surface, Cluster111View view,
                    final FirstFrameListener listener) {
@@ -670,7 +734,6 @@ public final class Cluster111Hook implements IXposedHookZygoteInit {
             }
             drainThread = new Thread(new Runnable() {
                 @Override public void run() {
-                    ThreadPriority.raiseForVideo("drain");
                     drain(listener);
                 }
             }, "Cluster111Drain");
@@ -692,16 +755,17 @@ public final class Cluster111Hook implements IXposedHookZygoteInit {
             }
             if (idx < 0) return running && view.isSurfaceValid();
             ByteBuffer buf = inputBuffers[idx];
-            if (packet.data.length > buf.capacity()) {
-                ClusterLog.log("dropping NAL larger than input buffer: " + packet.data.length);
+            if (packet.length > buf.capacity()) {
+                ClusterLog.log("dropping NAL larger than input buffer: " + packet.length);
                 codec.queueInputBuffer(idx, 0, 0, ptsUs, 0);
                 return true;
             }
             buf.clear();
-            buf.put(packet.data);
+            buf.put(packet.data, 0, packet.length);
             ptsUs += FRAME_INTERVAL_US;
+            if (packet.isReplay) lastReplayPtsUs = ptsUs;
             int flags = (nal == StreamPacket.NAL_IDR) ? MediaCodec.BUFFER_FLAG_SYNC_FRAME : 0;
-            codec.queueInputBuffer(idx, 0, packet.data.length, ptsUs, flags);
+            codec.queueInputBuffer(idx, 0, packet.length, ptsUs, flags);
             return true;
         }
 
@@ -710,10 +774,17 @@ public final class Cluster111Hook implements IXposedHookZygoteInit {
             FrameTiming window = new FrameTiming();
             FrameTiming session = new FrameTiming();
             int rendered = 0;
+            int skipped = 0;
             while (running && view.isSurfaceValid()) {
                 try {
                     int idx = codec.dequeueOutputBuffer(info, OUTPUT_TIMEOUT_US);
                     while (idx >= 0) {
+                        if (!drawing || info.presentationTimeUs <= lastReplayPtsUs) {
+                            codec.releaseOutputBuffer(idx, false);
+                            skipped++;
+                            idx = codec.dequeueOutputBuffer(info, 0);
+                            continue;
+                        }
                         codec.releaseOutputBuffer(idx, true);
                         long now = System.nanoTime();
                         window.onFrame(now);
@@ -721,10 +792,10 @@ public final class Cluster111Hook implements IXposedHookZygoteInit {
                         rendered++;
                         if (rendered == 1) listener.onFirstFrame();
                         if (rendered == 1) {
-                            ClusterLog.log("Display 1 rendered frame #1");
+                            ClusterLog.log("Display 1 rendered frame #1; catch-up frames decoded, not drawn: " + skipped);
                         } else if (rendered % LOG_EVERY_FRAMES == 0) {
                             ClusterLog.log("Display 1 rendered frame #" + rendered + "; last "
-                                    + LOG_EVERY_FRAMES + ": " + window.summary());
+                                    + LOG_EVERY_FRAMES + ": " + window.summary() + "; " + SystemStats.snapshot());
                             window.resetKeepingLast();
                         }
                         idx = codec.dequeueOutputBuffer(info, 0);
@@ -818,48 +889,195 @@ public final class Cluster111Hook implements IXposedHookZygoteInit {
         }
 
         private static boolean enabledInConfig() {
-            File f = new File(ClusterConfig.PATH);
-            if (!f.isFile()) return true;
-            Properties p = new Properties();
-            try {
-                FileInputStream in = new FileInputStream(f);
-                try {
-                    p.load(in);
-                } finally {
-                    in.close();
-                }
-            } catch (Throwable t) {
-                return true;
-            }
-            return !"0".equals(p.getProperty("suppressSiriPrompt", "1").trim());
+            return ClusterConfig.flag("suppressSiriPrompt", true);
         }
     }
 
     /**
-     * Thread priority for the video path. With CarPlay decoding on the center
-     * screen, normal priority gave ~3x more frame hitches (measured 2026-12-17).
-     * On Android 4.2 a priority above normal also moves the thread out of the
-     * background scheduling group, which only gets a small CPU share under load.
+     * Gives the factory camera views priority over the cluster map (issue #234).
+     *
+     * Two thin reporters run in factory processes and never throw into them:
+     *  - camera app: Activity.performResume (after) = camera shown, performPause (before) = closing;
+     *  - CarPlay app: performPause (before) = the center screen is starting a handover, which is
+     *    where the 2026-12-18 capture showed ~3 s pause timeouts while the map was running.
+     * Reports are sent from a background thread so the factory lifecycle call is not delayed.
+     * In externaldisplay the stream client ends its session (releasing the second decoder and
+     * the overlay, restoring the factory page) while a camera is shown or for HANDOVER_HOLD_MS
+     * after a CarPlay handover starts, and reconnects RESUME_DELAY_MS after the last camera view
+     * closes. Disable the handover pause with pauseOnCarPlayHandover=0 in np_style.cfg. Any app
+     * could send this broadcast; the worst it can do is hide the map.
      */
-    static final class ThreadPriority {
-        private ThreadPriority() {}
+    static final class CameraGuard {
+        static final String CAMERA_PACKAGE = "com.mitsubishielectric.ada.app.camera";
+        static final String CARPLAY_PACKAGE = "com.mitsubishielectric.ada.app.carplay";
+        private static final String ACTION = "dev.autohack.cluster111.CAMERA_STATE";
+        private static final String EXTRA_SOURCE = "source";
+        private static final String EXTRA_PHASE = "phase";
+        private static final String EXTRA_SCREEN = "screen";
+        private static final String PHASE_RESUMED = "resumed";
+        private static final String PHASE_PAUSING = "pausing";
+        private static final long RESUME_DELAY_MS = 2000L;
+        private static final long HANDOVER_HOLD_MS = 4000L;
 
-        static void raiseForVideo(String which) {
+        private static volatile boolean cameraShown = false;
+        private static volatile long cameraChangedAtMs = 0L;
+        private static volatile long handoverUntilMs = 0L;
+        private static volatile boolean pauseOnHandover = true;
+        /** cameraPauseMode=release ends the session (frees the decoder); default freeze keeps decoding, stops drawing. */
+        private static volatile boolean releaseDecoder = false;
+        private static boolean reporterInstalled = false;
+        private static android.os.Handler sender;
+
+        private CameraGuard() {}
+
+        /** Camera or CarPlay app process. */
+        static synchronized void installReporter(String pkg) {
+            if (reporterInstalled) return;
+            reporterInstalled = true;
             try {
-                android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_DISPLAY);
-                ClusterLog.log(which + " thread priority=" + android.os.Process.getThreadPriority(
-                        android.os.Process.myTid()));
-            } catch (Throwable t) {
-                ClusterLog.log(which + " thread priority unchanged: " + t);
+                android.os.HandlerThread t = new android.os.HandlerThread("Cluster111Report");
+                t.start();
+                sender = new android.os.Handler(t.getLooper());
+                hookLifecycle(pkg, "performResume", false, PHASE_RESUMED);
+                hookLifecycle(pkg, "performPause", true, PHASE_PAUSING);
+            } catch (Throwable ignored) {
+                // Without the reporter the map simply keeps running; the factory app is untouched.
             }
         }
 
-        static void restoreDefault() {
+        private static void hookLifecycle(final String pkg, String method, final boolean before,
+                                          final String phase) throws NoSuchMethodException {
+            Method m = Activity.class.getDeclaredMethod(method);
+            XposedBridge.hookMethod(m, new XC_MethodHook() {
+                @Override
+                protected void beforeHookedMethod(MethodHookParam hook) {
+                    if (before) report(pkg, phase, hook.thisObject);
+                }
+
+                @Override
+                protected void afterHookedMethod(MethodHookParam hook) {
+                    if (!before) report(pkg, phase, hook.thisObject);
+                }
+            });
+        }
+
+        private static void report(final String pkg, final String phase, Object activity) {
             try {
-                android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_DEFAULT);
-            } catch (Throwable t) {
-                ClusterLog.log("thread priority restore failed: " + t);
+                final Activity a = (Activity) activity;
+                final String screen = a.getClass().getSimpleName();
+                final Context app = a.getApplicationContext();
+                sender.post(new Runnable() {
+                    @Override public void run() {
+                        try {
+                            Intent intent = new Intent(ACTION);
+                            intent.setPackage(DISPLAY_PACKAGE);
+                            intent.putExtra(EXTRA_SOURCE, pkg);
+                            intent.putExtra(EXTRA_PHASE, phase);
+                            intent.putExtra(EXTRA_SCREEN, screen);
+                            app.sendBroadcast(intent);
+                        } catch (Throwable ignored) {
+                            // Never disturb the factory app.
+                        }
+                    }
+                });
+            } catch (Throwable ignored) {
+                // Never disturb the factory app.
             }
+        }
+
+        /** externaldisplay process. */
+        static void listen(Context context) {
+            pauseOnHandover = ClusterConfig.flag("pauseOnCarPlayHandover", true);
+            releaseDecoder = !ClusterConfig.flag("cameraFreezeMap", true);
+            try {
+                context.registerReceiver(new BroadcastReceiver() {
+                    @Override public void onReceive(Context c, Intent intent) {
+                        update(intent.getStringExtra(EXTRA_SOURCE), intent.getStringExtra(EXTRA_PHASE),
+                                intent.getStringExtra(EXTRA_SCREEN));
+                    }
+                }, new IntentFilter(ACTION));
+                ClusterLog.log("camera guard listening; pauseOnCarPlayHandover=" + pauseOnHandover
+                        + "; cameraFreezeMap=" + !releaseDecoder);
+            } catch (Throwable t) {
+                ClusterLog.log("camera guard unavailable: " + t);
+            }
+        }
+
+        private static void update(String source, String phase, String screen) {
+            long now = System.currentTimeMillis();
+            boolean resumed = PHASE_RESUMED.equals(phase);
+            if (CAMERA_PACKAGE.equals(source)) {
+                cameraShown = resumed;
+                cameraChangedAtMs = now;
+                ClusterLog.log("camera " + (resumed ? "shown" : "closing") + ": " + screen
+                        + "; map streaming=" + StreamState.isActive() + "; " + SystemStats.snapshot());
+            } else if (CARPLAY_PACKAGE.equals(source)) {
+                handoverUntilMs = (!resumed && pauseOnHandover) ? now + HANDOVER_HOLD_MS : 0L;
+                ClusterLog.log("carplay screen " + phase + ": " + screen + "; map streaming="
+                        + StreamState.isActive() + (handoverUntilMs > 0 ? "; holding map" : ""));
+            }
+        }
+
+        /** Any thread. True while the map must not run: a camera is shown or a handover is under way. */
+        static boolean isActive() {
+            return cameraShown || System.currentTimeMillis() < handoverUntilMs;
+        }
+
+        /** Any thread. True when a camera or handover should end the session instead of freezing the map. */
+        static boolean releasesDecoder() {
+            return releaseDecoder;
+        }
+
+        /** Any thread. Also true for RESUME_DELAY_MS after the last camera view closed. */
+        static boolean mapBlocked() {
+            return isActive() || System.currentTimeMillis() - cameraChangedAtMs < RESUME_DELAY_MS;
+        }
+    }
+
+    /**
+     * One-line memory and load summary for the logs (issue #234): MemFree/LowFree/Cached/
+     * SwapFree from /proc/meminfo, the 1-minute load average and this process's RSS, all in kB.
+     * Reads three small proc files; called at most every 300 frames and on state changes.
+     */
+    static final class SystemStats {
+        private static final String[] MEMINFO_KEYS = {"MemFree:", "LowFree:", "Cached:", "SwapFree:"};
+
+        private SystemStats() {}
+
+        static String snapshot() {
+            StringBuilder out = new StringBuilder("sys");
+            try {
+                for (String line : readLines("/proc/meminfo", 20)) {
+                    for (String key : MEMINFO_KEYS) {
+                        if (line.startsWith(key)) out.append(' ').append(key).append(firstNumber(line));
+                    }
+                }
+                List<String> load = readLines("/proc/loadavg", 1);
+                if (!load.isEmpty()) out.append(" load1=").append(load.get(0).split(" ")[0]);
+                for (String line : readLines("/proc/self/status", 30)) {
+                    if (line.startsWith("VmRSS:")) out.append(" rss=").append(firstNumber(line));
+                }
+            } catch (Throwable t) {
+                out.append(" unavailable");
+            }
+            return out.toString();
+        }
+
+        private static List<String> readLines(String path, int max) throws IOException {
+            List<String> lines = new ArrayList<String>();
+            BufferedReader r = new BufferedReader(new FileReader(path), 1024);
+            try {
+                String line;
+                while (lines.size() < max && (line = r.readLine()) != null) lines.add(line);
+            } finally {
+                r.close();
+            }
+            return lines;
+        }
+
+        private static String firstNumber(String line) {
+            String[] parts = line.trim().split("\\s+");
+            return parts.length > 1 ? parts[1] : "?";
         }
     }
 
@@ -927,6 +1145,9 @@ public final class Cluster111Hook implements IXposedHookZygoteInit {
         private long waitDelayMs = RETRY_DELAY_MS;
         private boolean waitingLogged = false;
         private static final long SURFACE_TIMEOUT_MS = 3000L;
+        /** About 1-2 s of map video; sized for the unit's ~35 MB of free low memory (issue #234). */
+        private static final int SOCKET_RECEIVE_BUFFER = 256 * 1024;
+        private static final int SOCKET_READ_BUFFER = 64 * 1024;
 
         private static boolean started = false;
 
@@ -954,7 +1175,7 @@ public final class Cluster111Hook implements IXposedHookZygoteInit {
             long lastHeartbeat = System.currentTimeMillis();
             while (!Thread.currentThread().isInterrupted()) {
                 try {
-                    if (ClusterPage.current() == null) {
+                    if (ClusterPage.current() == null || CameraGuard.mapBlocked()) {
                         Thread.sleep(IDLE_POLL_MS);
                         continue;
                     }
@@ -1005,9 +1226,14 @@ public final class Cluster111Hook implements IXposedHookZygoteInit {
             AvcDecoder decoder = null;
             try {
                 ClusterLog.log("connected to @" + SOCKET_NAME);
-                ThreadPriority.raiseForVideo("feed");
-                DataInputStream in = new DataInputStream(socket.getInputStream());
+                socket.setReceiveBufferSize(SOCKET_RECEIVE_BUFFER);
+                DataInputStream in = new DataInputStream(
+                        new BufferedInputStream(socket.getInputStream(), SOCKET_READ_BUFFER));
                 byte[] spsPps = awaitConfig(in);
+                if (CameraGuard.isActive()) {
+                    ClusterLog.log("camera or handover before decoder start; session skipped");
+                    return true;
+                }
 
                 AbsoluteLayout page = ClusterPage.current();
                 if (page == null) throw new IllegalStateException("navigation page gone");
@@ -1025,13 +1251,14 @@ public final class Cluster111Hook implements IXposedHookZygoteInit {
                                 ClusterPage.onStreamActiveChanged(true);
                             }
                         });
-                ClusterLog.log("decoder started " + config);
+                ClusterLog.log("decoder started " + config + "; " + SystemStats.snapshot());
                 pump(in, decoder, view, spsPps);
             } catch (InterruptedException e) {
                 throw e;
             } catch (Throwable t) {
                 // EOF here is the normal end of a CarPlay session.
-                ClusterLog.log("session ended: " + t.getClass().getSimpleName() + ": " + t.getMessage());
+                ClusterLog.log("session ended: " + t.getClass().getSimpleName() + ": " + t.getMessage()
+                        + "; " + SystemStats.snapshot());
             } finally {
                 if (decoder != null) decoder.release();
                 if (StreamState.isActive()) {
@@ -1040,7 +1267,6 @@ public final class Cluster111Hook implements IXposedHookZygoteInit {
                 }
                 if (windows != null) windows.unmount();
                 closeQuietly(socket);
-                ThreadPriority.restoreDefault();
             }
             return true;
         }
@@ -1068,6 +1294,16 @@ public final class Cluster111Hook implements IXposedHookZygoteInit {
                     if (Arrays.equals(p.data, spsPps)) continue;
                     ClusterLog.log("stream reconfigured; restarting decoder");
                     return;
+                }
+                if (CameraGuard.isActive() && CameraGuard.releasesDecoder()) {
+                    ClusterLog.log("camera or handover; pausing cluster map and releasing decoder");
+                    return;
+                }
+                boolean draw = !CameraGuard.mapBlocked();
+                if (draw != decoder.isDrawing()) {
+                    decoder.setDrawing(draw);
+                    ClusterLog.log(draw ? "camera clear; drawing the map again"
+                                        : "camera or handover; map frozen, decoding continues; " + SystemStats.snapshot());
                 }
                 if (!decoder.feed(p)) return;
             }

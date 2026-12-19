@@ -1,6 +1,6 @@
 # Installing ClarityLink on the Clarity head unit — staged and reversible
 
-Read READINESS-REVIEW.md first. Each stage changes one thing, has a check, and has its own undo.
+Read docs/COMPATIBILITY.md and docs/STABILITY.md first. Each stage changes one thing, has a check, and has its own undo.
 **Don't start a stage until the previous one passed and its undo has worked at least once.**
 Do all of this **parked**. Lab defaults: 584×192 map, 30 fps.
 
@@ -64,7 +64,7 @@ mkdir -p backups
 
 Use `-2` instead of `-1` if that's the file listed. Also note how the factory behaves now: the nav page on the cluster, the volume popup on the cluster, Door Open, and CarPlay on the center screen. That's your comparison.
 
-USB recovery stick (optional; see review §4): copy `src/recovery/recovery.sh` to the **root** of a FAT-formatted stick as `recovery.sh`. Don't insert it yet.
+USB recovery stick (optional): copy `src/recovery/recovery.sh` to the **root** of a FAT-formatted stick as `recovery.sh`. Don't insert it yet.
 
 ## Stage 1 — module only (jmcs untouched)
 
@@ -144,13 +144,13 @@ Undo: nothing to undo. The fixture exits after the set time and closing the stre
 Only after Stages 1 and 1b and the Stage 1 undo have passed.
 
 ```bash
-HU_ADDR="$HU" ./scripts/deploy.sh
+HU_ADDR="$HU" src/scripts/deploy.sh
 ```
 
 **Power-cycle the car:** turn it off, lock it, wait about 10 minutes, then start it. Confirm a real reboot with `"$ADB" -s "$HU" shell cat /proc/uptime` (first number should be a few hundred seconds at most): a short off period only puts the head unit in standby, and a new or updated module only loads on a real boot. Then:
 
 ```bash
-HU_ADDR="$HU" ./scripts/enable_jmcs_hook.sh
+HU_ADDR="$HU" src/scripts/enable_jmcs_hook.sh
 ```
 
 `deploy.sh` checks the firmware and jmcs hash first, copies the stock jmcs to `/data/local/tmp/jmcs.real`, backs up any coolui, and bind-mounts the wrapper. The bind mount is in memory; the reboot clears it, which is why `enable_jmcs_hook.sh` runs after. Expect `svc=running`.
@@ -181,7 +181,7 @@ python3 src/scripts/gen_info_override.py --in "$CLARITYLINK_PRIVATE_DIR/cp_info_
 If you want 30 fps on both streams **and** the stock main value printed above is 60, add `--main-fps 30`. This changes factory Type110 negotiation. Delete the local `cp_info_orig.bin` once the override is built. Push the override and restart jmcs with the hook:
 
 ```bash
-HU_ADDR="$HU" ./scripts/deploy.sh
+HU_ADDR="$HU" src/scripts/deploy.sh
 ```
 
 Then work through the README "First-car-session checklist", parked. In `cp_p2.log`, look for these lines:
@@ -194,20 +194,20 @@ Then work through the README "First-car-session checklist", parked. In `cp_p2.lo
 1. **Reboot the head unit.** The bind mount is gone afterwards. Confirm with `"$ADB" -s "$HU" shell "mount | grep jmcs"`, which should print nothing.
 2. **Without a reboot:**
    ```bash
-   HU_ADDR="$HU" ./scripts/restore_stock.sh
+   HU_ADDR="$HU" src/scripts/restore_stock.sh
    ```
 3. **Kill switch, which keeps the files but runs stock jmcs:**
    ```bash
    "$ADB" -s "$HU" shell "su -c 'touch /data/local/tmp/cp_disable'"
-   HU_ADDR="$HU" ./scripts/restore_stock.sh
+   HU_ADDR="$HU" src/scripts/restore_stock.sh
    ```
 4. **The USB stick** (see Stage 1).
 
 **Remove everything:**
 
 ```bash
-HU_ADDR="$HU" ./scripts/restore_stock.sh --uninstall-module
-"$ADB" -s "$HU" shell "su -c 'rm -f /data/local/tmp/libcp_p2.so /data/local/tmp/jmcs_p2_wrapper.sh /data/local/tmp/jmcs.real /data/local/tmp/coolui-s111.apk /data/local/tmp/np_style.cfg /data/local/tmp/cp_info_override.bin /data/local/tmp/cp_info_orig.bin /data/local/tmp/cp_p2.log /data/local/tmp/jmcs_p2.log /data/local/tmp/cp_disable'"
+HU_ADDR="$HU" src/scripts/restore_stock.sh --uninstall-module
+"$ADB" -s "$HU" shell "su -c 'rm -f /data/local/tmp/libcp_p2.so /data/local/tmp/jmcs_p2_wrapper.sh /data/local/tmp/jmcs.real /data/local/tmp/coolui-s111.apk /data/local/tmp/np_style.cfg /data/local/tmp/cp_info_override.bin /data/local/tmp/cp_info_orig.bin /data/local/tmp/cp_p2.log /data/local/tmp/jmcs_p2.log /data/local/tmp/cl_conserve.sh /data/local/tmp/cl_conserve.list /data/local/tmp/cl_conserve.log /data/local/tmp/cl_conserve.boot /data/local/tmp/cp_suggestui_stock /data/local/tmp/cp_disable'"
 ```
 
 **Power-cycle the car:** turn it off, lock it, wait about 10 minutes, then start it. Confirm a real reboot with `"$ADB" -s "$HU" shell cat /proc/uptime` (first number should be a few hundred seconds at most): a short off period only puts the head unit in standby, and a new or updated module only loads on a real boot.
@@ -220,5 +220,5 @@ Reinstall any backed-up coolui from `backups/` afterwards.
 
 Not recommended until Stage 2 has been used for a while and every undo path has been exercised. If used later:
 
-- `./scripts/install_boot_persistence.sh` edits `/system/etc/install-recovery2.sh`. Honda Hack's USB loop is kept, the file is atomically replaced, and the hash is verified.
-- `./scripts/restore_stock.sh --remove-persistence` restores it.
+- `src/scripts/install_boot_persistence.sh` edits `/system/etc/install-recovery2.sh`. Honda Hack's USB loop is kept, the file is atomically replaced, and the hash is verified.
+- `src/scripts/restore_stock.sh --remove-persistence` restores it.

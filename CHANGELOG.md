@@ -2,6 +2,30 @@
 
 ## [Unreleased]
 
+- Cluster visible area measured with a calibration grid (`eval/make_grid_h264.sh`, `CLIP=` support in
+  `eval/run_render_eval.sh`): x ≈ 38–543, full page height, digits cover the middle above y ≈ 18. Smaller frames were
+  tried and rejected (Apple Maps labels follow the map to the frame edge); the default stays 584×192 at y=20.
+- Issue #234 diagnostic build 2 (not yet verified on the car): the map also pauses for 4 s when the CarPlay screen
+  starts a handover (`pauseOnCarPlayHandover`), catch-up frames after a reconnect are decoded but not drawn, socket
+  buffers cut from 1 MiB to 256 KiB, and `eval/bug_capture.sh` records per-process and per-thread CPU (no more
+  `top`) for `eval/analyze_capture.py`. New opt-in resource saver `src/scripts/conserve.sh` force-stops the factory
+  Garmin navigation app once per boot while the hook is on. `gen_info_override.py --fps` accepts 15/20/24.
+- Build 3: during a camera or handover the map now freezes (decoding continues, drawing stops) instead of releasing
+  the decoder (`cameraFreezeMap`), because reconnects replayed a stale, capped GOP and showed blocky artifacts; the
+  hook logs when its GOP buffer overflows. `eval/analyze_capture.py` limits events to the capture window.
+
+- Issue #234 fix candidate (not yet verified on the car): the map pauses while any factory camera view is shown
+  (the second decoder and the overlay are released, and the factory page returns), and decode threads drop to normal
+  priority. Diagnostics: timestamped hook log, `suggestUI` request events, a runtime switch for the `suggestUI` override
+  (`/data/local/tmp/cp_suggestui_stock`), memory and load snapshots in the module log, `eval/bug_capture.sh` and
+  `eval/collect_bug_logs.sh`.
+
+- Smoother live map under load: 1 MiB TCP receive window on the stream-111 socket and 1 MiB send buffer with a
+  500 ms send timeout on `@cp_s111`, so short cluster-side stalls no longer throttle the iPhone (a stuck viewer is
+  dropped and resynced from the last IDR). The module reads through a 64 KiB buffer and reuses one packet buffer,
+  removing per-frame allocations and Dalvik GC pauses. Offline checks pass; not yet measured on the car.
+- `docs/INSTALL.md`: script paths corrected to `src/scripts/`.
+
 - Hide the factory voice-command prompt on the cluster during CarPlay Siri sessions
   (`suppressSiriPrompt` in `src/scripts/np_style.cfg`). Implemented; not yet verified on the car.
 - Repository consolidated around the working implementation (CL-RELEASE-02). The research phase is preserved at tag

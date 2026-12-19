@@ -7,13 +7,17 @@ result only on sessions where the iPhone offers updateSessionRequest.
 
 Clarity defaults vs. the Civic upstream:
   * cluster stream 584x192 (same panel as the Civic and HondaHack's
-    584x191 casting view in the 584x215 nav page)
-  * physical size 127x42 mm, derived from the Clarity Display 1 EDID
+    584x191 casting view in the 584x215 nav page); the Clarity cluster hides
+    20-35 px at each side (measured 2026-12-18, docs/DISPLAY-EXPANSION.md), but
+    smaller frames did not help because Apple Maps' street labels follow the map
+  * safe area keeps 20 px side margins and 10 px top/bottom
+  * physical size scaled from the Clarity Display 1 EDID pitch (584x192 -> 127x42 mm)
     (800 px = 174 mm -> 0.2175 mm/px)
   * 30 fps by default: two concurrent Tegra decoders were only shown at
-    28/30 frames with factory CarPlay disconnected; raise with --fps 60
-  * safe area keeps 20 px side margins and 10 px top/bottom; there is no
-    left-hand media panel on the Clarity build
+    28/30 frames with factory CarPlay disconnected; raise with --fps 60, or
+    lower to 15/20/24 to cut decrypt, decode and USB load (issue #234; whether
+    the iPhone honours a cap below 30 is to be measured on the car)
+  * there is no left-hand media panel on the Clarity build
   * the main display (Type110) entry is left exactly as jmcs reports it
     unless --main-* options are given
   * the session-specific UUIDs (hidDevices etc.) captured in the dump are
@@ -27,6 +31,7 @@ import plistlib
 import re
 import sys
 
+CLUSTER_FPS_CHOICES = (15, 20, 24, 30, 60)
 ALT_SCREEN_UUID = "0b60dd42-8596-4d5d-bf4f-42feeef1ea4e"  # hook.c matches this in SETUP
 MAIN_SCREEN_UUID = "e5f7a68d-7b0f-4305-984b-974f677a150b"  # Clarity jmcs primary screen
 CLUSTER_URL = "maps:/car/instrumentcluster/map"
@@ -50,7 +55,7 @@ def parse_args(argv):
     p.add_argument("--out", dest="out", required=True, help="output cp_info_override.bin")
     p.add_argument("--width", type=int, default=584)
     p.add_argument("--height", type=int, default=192)
-    p.add_argument("--fps", type=int, default=30, choices=(30, 60))
+    p.add_argument("--fps", type=int, default=30, choices=CLUSTER_FPS_CHOICES)
     p.add_argument("--safe-x", type=int, default=20)
     p.add_argument("--safe-y", type=int, default=10)
     p.add_argument("--safe-w", type=int, default=544)

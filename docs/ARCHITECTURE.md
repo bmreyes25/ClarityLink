@@ -18,7 +18,7 @@ iPhone ──USB CarPlay──► stock jmcs, started via a bind-mounted wrapper
  Xposed module in com.mitsubishielectric.ada.app.externaldisplay (package cn.autohack.coolui)
    • hooks MainScreenControl.showMainScreenCommon for nav screens 60/77 (compass) and 61/78 (turn-by-turn)
    • TYPE_SYSTEM_OVERLAY SurfaceView 584×192 at y=20 plus an edge-fade window (src/scripts/np_style.cfg)
-   • MediaCodec hardware decode; feed and render threads at display priority
+   • MediaCodec hardware decode at normal priority; paused while a factory camera view is shown
    • hides the factory nav page content only while frames render, and restores it afterwards
    • hides the factory voice prompt during CarPlay Siri (suppressSiriPrompt)
 ```

@@ -63,6 +63,12 @@ class OverrideTests(unittest.TestCase):
         self.assertEqual(out["displays"][1]["initialURL"], "maps:/car/instrumentcluster/map")
         self.assertEqual(len(info["displays"]), 1, "input must not be mutated")
 
+    def test_lower_cluster_fps_is_advertised_and_main_untouched(self):
+        info = stock_info()
+        out = gen.build_override(info, args(fps=20))
+        self.assertEqual(out["displays"][1]["maxFPS"], 20)
+        self.assertEqual(out["displays"][0], info["displays"][0])
+
     def test_main_overrides_only_when_requested(self):
         out = gen.build_override(stock_info(), args(main_fps=60))
         self.assertEqual(out["displays"][0]["maxFPS"], 60)
