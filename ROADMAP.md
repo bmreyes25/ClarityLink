@@ -10,12 +10,15 @@ Type111 navigation on the cluster is demonstrated (2026-12-17). Priorities, in o
 ## 2. Factory feature compatibility
 - Center-screen CarPlay with the map active: touch, audio, Siri, calls, steering-wheel controls, reverse camera.
 - Warnings and popups over the map beyond Door Open (volume, other warning types).
-- Verify the CarPlay-Siri voice prompt suppression on the car.
+- ~~Verify the CarPlay-Siri voice prompt suppression on the car.~~ Verified 2026-12-18 (3 of 3).
 
 ## 3. Expanded cluster navigation
 - Calibrated, parked measurement of the visible cluster area before any size change.
 - Correct the cluster's advertised physical size (currently derived from the center screen's width).
 - See [docs/DISPLAY-EXPANSION.md](docs/DISPLAY-EXPANSION.md).
+
+Later CarPlay R15-era features (keyframe requests, night mode, view areas, route-guidance data) are surveyed in
+[docs/CARPLAY-R15.md](docs/CARPLAY-R15.md).
 
 ## 4. Factory audio enhancements
 - Listening and measurement baseline, factory settings, then physical upgrades; no head-unit audio software changes.
@@ -29,5 +32,5 @@ Type111 navigation on the cluster is demonstrated (2026-12-17). Priorities, in o
 
 ## 7. Community release readiness
 - Support beyond firmware 1.F1A2.45 (offset discovery is documented in [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md)).
-- Installation that does not require a development machine; release artefacts; boot persistence only after the
-  recovery paths are proven.
+- Installation that does not require a development machine; release artefacts; boot persistence (now a boot
+  launcher on the reference car) as a supported option once the recovery paths are proven.
