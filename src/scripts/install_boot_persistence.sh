@@ -70,4 +70,4 @@ mount -o remount,ro /system"
     exit 1
 fi
 echo "Verified on unit: sha256 $got" "Installed. Local backup: $backup  On-unit backup: /data/local/tmp/install-recovery2.sh.orig"
-echo "Undo: HU_ADDR=$HU ./scripts/restore_stock.sh --remove-persistence"
+echo "Undo: HU_ADDR=$HU src/scripts/restore_stock.sh --remove-persistence"

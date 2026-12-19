@@ -35,6 +35,7 @@
 #include <sys/mman.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
+#include <sys/time.h>
 #include <sys/uio.h>
 #include <sys/un.h>
 #include <unistd.h>
@@ -75,6 +76,9 @@ static int g_stream111_started = 0;
 #define CLUSTER_APP_DATA_DIR "/data/data/com.mitsubishielectric.ada.app.externaldisplay"
 #define INFO_ORIG_PATH "/data/local/tmp/cp_info_orig.bin"
 #define INFO_OVERRIDE_PATH "/data/local/tmp/cp_info_override.bin"
+/* Test switch (issue #234): when this file exists, stock's 422 reply to suggestUI is passed through. */
+#define SUGGESTUI_STOCK_PATH "/data/local/tmp/cp_suggestui_stock"
+#define LOG_LINE_MAX 512
 
 /* First 8 bytes of each function in the archived Clarity jmcs. */
 static const uint8_t kExpectDerive[8] = {0x2d,0xe9,0xf0,0x4d,0x92,0x46,0x20,0x4f};
@@ -106,6 +110,18 @@ static struct in6_addr g_ctrl_peer;
 static volatile int g_ctrl_peer_ok = 0;
 static uint8_t g_sps_pps[512];
 static size_t g_sps_pps_len = 0;
+/*
+ * Socket buffering between the iPhone and the cluster decoder: about 1-2 s of map video
+ * each way, so short cluster-side stalls (IDR flushes, GC) do not throttle the iPhone's
+ * encoder. Kept at 256 KiB because the unit runs with ~35 MB of free low memory and the
+ * kernel can double these sizes (issue #234).
+ * If the cluster app stops reading for longer than MC_SEND_TIMEOUT_MS, the viewer is
+ * dropped instead of stalling the stream thread; on reconnect it is resynced from
+ * SPS/PPS plus the GOP since the last IDR, so the picture never shows corruption.
+ */
+#define S111_RCVBUF_BYTES (256 * 1024)
+#define MC_SNDBUF_BYTES (256 * 1024)
+#define MC_SEND_TIMEOUT_MS 500
 #define GOP_BUF_SIZE (512 * 1024)
 static uint8_t g_gop_buf[GOP_BUF_SIZE];
 static size_t g_gop_len = 0;
@@ -184,13 +200,24 @@ static void resolve_syms(void) {
     if (!real_close) real_close = dlsym(RTLD_NEXT, "close");
 }
 
+/* Each line is prefixed with wall-clock milliseconds, the same format as the module's
+ * cluster111.log, so hook, module and logcat events can be lined up (issue #234). */
 static void log_raw(const char *buf, size_t len) {
+    char line[LOG_LINE_MAX];
+    struct timeval tv;
+    gettimeofday(&tv, NULL);
+    int n = snprintf(line, sizeof(line), "%lld ",
+                     (long long)tv.tv_sec * 1000LL + (long long)(tv.tv_usec / 1000));
+    if (n < 0) return;
+    size_t room = sizeof(line) - (size_t)n;
+    size_t copy = len < room ? len : room;
+    memcpy(line + n, buf, copy);
     int flags = O_WRONLY | O_CREAT | O_APPEND;
     struct stat st;
     if (stat(LOG_PATH, &st) == 0 && st.st_size > LOG_MAX_BYTES) flags |= O_TRUNC;
     int fd = open(LOG_PATH, flags, 0600);
     if (fd >= 0) {
-        real_write(fd, buf, len);
+        real_write(fd, line, (size_t)n + copy);
         real_close(fd);
     }
 }
@@ -450,14 +477,17 @@ static void mc_send_packet(uint8_t flags, const uint8_t *data, size_t len) {
     hdr[2] = (uint8_t)(l >> 8);
     hdr[3] = (uint8_t)l;
     hdr[4] = flags;
+    int dropped = 0;
     pthread_mutex_lock(&g_viewer_lock);
     if (g_mc_fd >= 0) {
         if (send_all(g_mc_fd, hdr, 5) < 0 || send_all(g_mc_fd, data, len) < 0) {
             real_close(g_mc_fd);
             g_mc_fd = -1;
+            dropped = 1;
         }
     }
     pthread_mutex_unlock(&g_viewer_lock);
+    if (dropped) log_str("[cp_p2] mc_unix viewer slow or gone; dropped, will resync on reconnect\n");
 }
 
 static void gop_append_nalu(const uint8_t *nalu_with_sc, size_t len, int is_idr) {
@@ -469,15 +499,26 @@ static void gop_append_nalu(const uint8_t *nalu_with_sc, size_t len, int is_idr)
         pthread_mutex_unlock(&g_viewer_lock);
         return;
     }
+    static int overflow_logged = 0;
+    int log_overflow = 0;
+    if (is_idr) overflow_logged = 0;
     if (g_gop_count < 512 && g_gop_len + len <= GOP_BUF_SIZE) {
         g_gop_offsets[g_gop_count] = (uint32_t)g_gop_len;
         g_gop_sizes[g_gop_count] = (uint32_t)len;
         memcpy(g_gop_buf + g_gop_len, nalu_with_sc, len);
         g_gop_len += len;
         g_gop_count++;
+    } else if (!overflow_logged) {
+        overflow_logged = 1;
+        log_overflow = 1;
     }
     pthread_mutex_unlock(&g_viewer_lock);
+    /* Past this point a reconnecting viewer cannot rebuild the picture until the next IDR (issue #234). */
+    if (log_overflow) log_str("[cp_p2] GOP catch-up buffer full; a reconnect before the next IDR shows artifacts\n");
 }
+
+/* Packet flags on @cp_s111: 0 live media, 1 codec config, 2 catch-up replay (decode, don't draw). */
+#define MC_FLAG_REPLAY 2
 
 static void mc_send_gop_locked(int fd) {
     for (int i = 0; i < g_gop_count; i++) {
@@ -485,7 +526,7 @@ static void mc_send_gop_locked(int fd) {
         uint32_t sz = g_gop_sizes[i];
         uint8_t hdr[5] = {
             (uint8_t)(sz >> 24), (uint8_t)(sz >> 16),
-            (uint8_t)(sz >> 8), (uint8_t)sz, 0
+            (uint8_t)(sz >> 8), (uint8_t)sz, MC_FLAG_REPLAY
         };
         if (send_all(fd, hdr, 5) < 0 || send_all(fd, g_gop_buf + off, sz) < 0) break;
     }
@@ -499,6 +540,15 @@ static int unix_peer_allowed(int c) {
     struct stat st;
     if (stat(CLUSTER_APP_DATA_DIR, &st) != 0) return 0;
     return cred.uid == st.st_uid;
+}
+
+static void set_viewer_socket_options(int c) {
+    int sndbuf = MC_SNDBUF_BYTES;
+    struct timeval tv = {MC_SEND_TIMEOUT_MS / 1000, (MC_SEND_TIMEOUT_MS % 1000) * 1000};
+    if (setsockopt(c, SOL_SOCKET, SO_SNDBUF, &sndbuf, sizeof(sndbuf)) != 0)
+        log_str("[cp_p2] mc_unix SO_SNDBUF not applied; using kernel default\n");
+    if (setsockopt(c, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof(tv)) != 0)
+        log_str("[cp_p2] mc_unix SO_SNDTIMEO not applied; viewer sends may block\n");
 }
 
 static void *mc_unix_thread(void *arg) {
@@ -528,6 +578,7 @@ static void *mc_unix_thread(void *arg) {
             real_close(c);
             continue;
         }
+        set_viewer_socket_options(c);
         pthread_mutex_lock(&g_viewer_lock);
         if (g_mc_fd >= 0) real_close(g_mc_fd);
         g_mc_fd = c;
@@ -539,9 +590,14 @@ static void *mc_unix_thread(void *arg) {
             send_all(g_mc_fd, hdr, 5);
             send_all(g_mc_fd, g_sps_pps, g_sps_pps_len);
         }
+        int replayed = g_gop_count;
+        size_t replay_bytes = g_gop_len;
         if (g_gop_count > 0) mc_send_gop_locked(g_mc_fd);
         pthread_mutex_unlock(&g_viewer_lock);
-        log_str("[cp_p2] mc_unix connected!\n");
+        char msg[96];
+        int n = snprintf(msg, sizeof(msg), "[cp_p2] mc_unix connected; replayed %d NALs, %u bytes since IDR\n",
+                         replayed, (unsigned)replay_bytes);
+        if (n > 0) log_raw(msg, (size_t)n);
     }
     return NULL;
 }
@@ -712,6 +768,10 @@ static void *stream111_thread(void *arg) {
     setsockopt(s, SOL_SOCKET, SO_REUSEADDR, &opt, sizeof(opt));
     int v6only = 0;
     setsockopt(s, IPPROTO_IPV6, IPV6_V6ONLY, &v6only, sizeof(v6only));
+    /* Set before listen() so accepted sockets inherit it and advertise a wide window. */
+    int rcvbuf = S111_RCVBUF_BYTES;
+    if (setsockopt(s, SOL_SOCKET, SO_RCVBUF, &rcvbuf, sizeof(rcvbuf)) != 0)
+        log_str("[cp_p2] stream111 SO_RCVBUF not applied; using kernel default\n");
 
     struct sockaddr_in6 addr;
     memset(&addr, 0, sizeof(addr));
@@ -900,10 +960,15 @@ static void handle_rx(int sockfd, const uint8_t *p, size_t r) {
                 break;
             }
         }
-        pthread_mutex_lock(&g_lock);
-        g_expect_suggestui_resp[sockfd] = 1;
-        g_suggestui_cseq[sockfd] = cseq;
-        pthread_mutex_unlock(&g_lock);
+        int stock = access(SUGGESTUI_STOCK_PATH, F_OK) == 0;
+        log_str(stock ? "[cp_p2] suggestUI request (override off: stock reply passes)\n"
+                      : "[cp_p2] suggestUI request\n");
+        if (!stock) {
+            pthread_mutex_lock(&g_lock);
+            g_expect_suggestui_resp[sockfd] = 1;
+            g_suggestui_cseq[sockfd] = cseq;
+            pthread_mutex_unlock(&g_lock);
+        }
     }
 }
 

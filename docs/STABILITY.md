@@ -6,11 +6,28 @@
 |---|---|
 | Synthetic clip, IDR every 1 s, 3 reference frames | 61 hitches (>50 ms) per minute even without CarPlay: the decoder held ~3 frames and flushed them at each IDR |
 | CarPlay-like clip (1 reference frame, IDR every 10 s), no CarPlay | 7 hitches (one per IDR), worst 75 ms, none over 100 ms, 30.1 fps |
-| Same clip with CarPlay on the center screen, normal priority | 22 hitches, worst 165 ms |
-| Same, decoder threads at display priority (current) | 14 hitches, worst 71 ms, none over 100 ms |
+| Same clip with CarPlay on the center screen, normal priority (current, since #234) | 22 hitches, worst 165 ms |
+| Same, decoder threads at display priority (until #234) | 14 hitches, worst 71 ms, none over 100 ms |
 | Live Apple Maps | 1,800+ frames at 23–34 fps; the iPhone sends frames only when the map changes, so gaps include idle time |
 
 The module logs frame gaps every 300 frames; `eval/analyze_log.py` summarises them.
+
+## Camera priority (issue #234)
+
+With the map active, factory CarPlay crashed during camera switches and the camera views stuttered. The cameras now
+win: while any factory camera view is shown, the module ends its session, which releases the second decoder and the
+map overlay and restores the factory page, and it reconnects 2 s after the camera view closes. The decode threads run
+at normal priority. For tracing, `eval/bug_capture.sh` records memory, load, threads and kernel and Android logs
+during a drive, and `eval/collect_bug_logs.sh` takes a one-off snapshot. Hook and module log lines share wall-clock
+millisecond timestamps. To test without the `suggestUI` override, create `/data/local/tmp/cp_suggestui_stock`.
+
+### Diagnostic build 2 (2026-12-18)
+
+The first fix run showed the map stopping within 10 ms of each camera view, but only after CarPlay's ~3 s pause
+timeout, with the CPU at 95-100 % while the map ran (about 40 % without it). Build 2 pauses the map as soon as the
+CarPlay screen starts a handover, draws no catch-up frames after a reconnect, uses smaller socket buffers, can stop
+the factory navigation app at boot (`src/scripts/conserve.sh`), and records per-process CPU so the cost of each
+component can be measured. A lower cluster frame rate can be tried with `gen_info_override.py --fps 20`.
 
 ## Open items
 

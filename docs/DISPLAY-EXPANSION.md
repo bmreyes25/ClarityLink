@@ -21,3 +21,18 @@ Goal: a larger map on the cluster while the speedometer, power gauge and warning
 The cluster's advertised physical size (127×42 mm, in `gen_info_override.py`) is derived from a 174 mm / 800 px pitch
 that belongs to the center screen. It should be corrected from the measurement in step 2; its effect on the iPhone's
 map scaling is unknown.
+
+## Measured 2026-12-18
+
+A calibration grid (`eval/make_grid_h264.sh`, played with `CLIP=build/grid_584x214.h264 eval/run_render_eval.sh`)
+was photographed on the cluster and compared with `screencap -d 1`. Display 1 is 800×480; the cluster shows only
+part of the 584×215 nav page:
+
+- x ≈ 38–543 along the bottom; the speedometer arc trims the top corners (≈ 68–525 in the top rows);
+- the whole page height down to y = 214;
+- above y ≈ 18 the middle is covered by the speed digits (only the left and right ends of rows 0–18 show).
+
+The Civic geometry (584×192 at y = 20) therefore loses 20–35 px on each side. Smaller frames were tried on the car
+(504×196 at x = 40 and 452×196 at x = 70, y = 18, plus a wider safe area) and rejected: Apple Maps places street
+labels on the map itself, anchored to the road, so they reach the frame edge at any size and the safe area does not
+move them. The default stays **584×192 at y = 20**. Nothing above row 0 exists to use: Display 1 starts there and the cluster draws the arc above it.

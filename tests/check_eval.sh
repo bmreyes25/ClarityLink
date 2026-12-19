@@ -18,4 +18,5 @@ grep -q '\.gnu\.hash' <<<"$hdr" && { echo "FAIL: gnu hash"; exit 1; }
 imports_out="$(bash tests/check_native_imports.sh eval/build/fixture_server)" || { echo "FAIL: fixture imports not in Clarity API 17 libc"; exit 1; }
 [[ "$imports_out" == SKIP* ]] && echo "  (fixture import check skipped: no CLARITYLINK_SYSTEM_TAR)"
 python3 -I -W ignore tests/test_analyze_log.py 2>&1 | tail -1 | grep -q '^OK' || { echo "FAIL: analyze_log tests"; exit 1; }
+python3 -I -W ignore tests/test_analyze_capture.py 2>&1 | tail -1 | grep -q '^OK' || { echo "FAIL: analyze_capture tests"; exit 1; }
 echo "PASS: clip 584x192 Constrained Baseline 2100 frames; parser agrees (7 IDR, 1 ref, starts on IDR, SPS config); ARM fixture; analyzer tests OK"
