@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Edge fades off by default (`fadeH=0`, `sideFadeW=0`): the cluster masks the edges anyway and the fades looked soft.
+
 - Cluster visible area measured with a calibration grid (`eval/make_grid_h264.sh`, `CLIP=` support in
   `eval/run_render_eval.sh`): x ≈ 38–543, full page height, digits cover the middle above y ≈ 18. Smaller frames were
   tried and rejected (Apple Maps labels follow the map to the frame edge); the default stays 584×192 at y=20.

@@ -168,8 +168,8 @@ public final class Cluster111Hook implements IXposedHookZygoteInit {
         static final int DEFAULT_MAP_Y = 20;
         static final int DEFAULT_MAP_WIDTH = 584;
         static final int DEFAULT_MAP_HEIGHT = 192;
-        static final int DEFAULT_FADE_H = 10;
-        static final int DEFAULT_SIDE_FADE_W = 26;
+        static final int DEFAULT_FADE_H = 0;
+        static final int DEFAULT_SIDE_FADE_W = 0;
 
         final int mapX;
         final int mapY;
