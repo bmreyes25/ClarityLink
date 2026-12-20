@@ -3,9 +3,12 @@
 
 Successor to the research-phase tools/check_public_safety.py (rules PS001-PS007
 kept; that gate ran via pull_request_target and never started). Additions:
-PS011 private IPv4 / MAC addresses, PS012 mounted-volume paths. Matched values
-are never printed. Run `--self-test` to prove every rule still fires.
+PS011 private IPv4 / MAC addresses, PS012 mounted-volume paths, PS013 values known
+to have leaked in early history (matched by SHA-256, so the values are not stored
+here). Matched values are never printed. Run `--self-test` to prove every rule
+still fires; `--messages A..B` scans commit messages in that range as well.
 """
+import hashlib
 import re
 import subprocess
 import sys
@@ -42,12 +45,21 @@ PRIVATE_PATH = re.compile(
 PRIVATE_IP = re.compile(rb"(?<![\d.])(?:10\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01])|192\.168)\.\d{1,3}\.\d{1,3}(?![\d.])")
 MAC = re.compile(rb"(?<![0-9A-Fa-f:])(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}(?![0-9A-Fa-f:])")
 VOLUME = re.compile(rb"/Volumes/[A-Za-z0-9]")
+# SHA-256 of lower-cased tokens that leaked in early history (accepted, not rewritten; see the
+# private security audit record). The last entry is the self-test token.
+KNOWN_LEAKED = {
+    "50c30d5b162d718294cbdcd8e755bee02f06c7920dda1f03ba44f729ee40f036",
+    "9e8c7223394464a5fbe4a578fe6ded4e77970b977ae26f478c421d9323565855",
+}
+TOKEN = re.compile(rb"[A-Za-z0-9._-]{4,}")
 RULES = {
     "PS001": "forbidden file extension", "PS002": "opaque binary content", "PS003": "oversize file",
     "PS004": "credential or private key pattern", "PS005": "VIN-like identifier",
     "PS006": "absolute path naming a local account", "PS007": "restricted research directory",
     "PS011": "private IPv4 or MAC address", "PS012": "mounted-volume path",
+    "PS013": "value known to have leaked before",
 }
+TEXT_RULES = ("PS004", "PS005", "PS006", "PS011", "PS012", "PS013")
 
 
 def scan(path: str, data: bytes) -> list:
@@ -77,6 +89,8 @@ def scan(path: str, data: bytes) -> list:
             found.append(("PS011", n))
         if VOLUME.search(line):
             found.append(("PS012", n))
+        if any(hashlib.sha256(t.lower()).hexdigest() in KNOWN_LEAKED for t in TOKEN.findall(line)):
+            found.append(("PS013", n))
     return found
 
 
@@ -87,7 +101,7 @@ def self_test() -> int:
         "PS003": ("a/big.txt", b"a" * (MAX_BYTES + 1)), "PS004": ("a.txt", b"-----BEGIN RSA " + b"PRIVATE KEY"),
         "PS005": ("a.txt", b"vin 1HGCM8263" + b"3A004352"), "PS006": ("a.txt", b"cd /Use" + b"rs/somebody/x"),
         "PS007": ("captures/a.txt", b"x"), "PS011": ("a.txt", b"adb connect 192." + b"168.1.20:5555"),
-        "PS012": ("a.txt", b"cd /Vol" + b"umes/USB/x"),
+        "PS012": ("a.txt", b"cd /Vol" + b"umes/USB/x"), "PS013": ("a.txt", b"user CL-selftest-" + b"exposed here"),
     }
     bad = [r for r, (p, d) in samples.items() if r not in {x[0] for x in scan(p, d)}]
     clean = scan("docs/a.md", b"export HU=<HU_IP>:5555 at /Users/<you> or $HOME; 0b60dd42-8596-4d5d-bf4f-42feeef1ea4e")
@@ -98,10 +112,30 @@ def self_test() -> int:
     return 0
 
 
+def scan_messages(root: Path, rev_range: str) -> int:
+    """Text rules over commit messages and author identities in rev_range (A..B)."""
+    log = subprocess.run(["git", "log", "--format=%H%x00%an <%ae>%n%B%x00", rev_range], cwd=root, check=True,
+                         capture_output=True).stdout.split(b"\0")
+    problems = 0
+    for sha, body in zip(log[0::2], log[1::2]):
+        for rule, line in scan("COMMIT_MSG", body):
+            if rule in TEXT_RULES:
+                print(f"{rule} commit {sha.strip().decode()[:12]} message line {line} {RULES[rule]} (value withheld)")
+                problems += 1
+    count = len(log) // 2
+    if problems:
+        print(f"FAIL: {problems} finding(s) in commit messages")
+        return 1
+    print(f"PASS: public-safety gate, {count} commit message(s) clean in {rev_range}")
+    return 0
+
+
 def main() -> int:
     if "--self-test" in sys.argv:
         return self_test()
     root = Path(__file__).resolve().parent.parent
+    if "--messages" in sys.argv:
+        return scan_messages(root, sys.argv[sys.argv.index("--messages") + 1])
     files = subprocess.run(["git", "ls-files", "-z"], cwd=root, check=True, capture_output=True).stdout.split(b"\0")
     problems = 0
     for raw in filter(None, files):
