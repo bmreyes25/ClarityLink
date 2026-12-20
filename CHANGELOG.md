@@ -1,6 +1,26 @@
 # Changelog
 
+Versions follow `VERSION` (MAJOR.MINOR.PATCH, shown on the unit in `/data/local/tmp/claritylink.version`, the module's
+versionName `claritylink-X.Y.Z`, `cl_boot/starts.log` and each boot snapshot).
+
 ## [Unreleased]
+
+## [0.1.1] - 2026-12-19
+
+- CarPlay dead after the car sat off: root cause is a factory mcservice bug (a broadcast left open when a listener
+  fails, then `IllegalStateException` on every later broadcast, crashing mcservice or aborting its native
+  callbacks). New `BroadcastGuard` (Xposed, mcservice only) closes a leaked broadcast on its main listener list; new
+  `cl_watchdog.sh` restarts jmcs when mcservice is replaced under it (15 s settle, 3 per boot). Verified with two
+  simulated mcservice crashes on the car.
+- Helpers (`cl_conserve.sh`, `cl_bootlog.sh`, watchdog) start in their own session so a jmcs restart no longer kills
+  them; `cl_bootlog.sh` takes one snapshot per boot via a tmpfs lock, records the watchdog and guard logs, and drops
+  CarPlay GPS lines. `eval/collect_bug_logs.sh` grabs the watchdog log, guard log and version.
+- Build versioning: `VERSION` file, module versionName/versionCode from it, version on the unit and in logs.
+- Roadmap: turn-by-turn instructions on the cluster noted for a later build.
+
+## [0.1.0] - 2026-12-19
+
+First numbered build: everything below, up to the boot launcher and the cluster key-wait fix.
 
 - Startup bug fixed (CarPlay "no device connected" after a restart): boot persistence now installs a launcher as
   `/system/bin/jmcs` (stock binary kept as `jmcs.stock`) so the hook loads when init starts jmcs, instead of a boot

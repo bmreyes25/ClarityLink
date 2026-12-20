@@ -36,8 +36,9 @@ restarts to work. Android's crash records from the failed boots showed the seque
 the iPhone enumerates at 2 s and stock jmcs starts talking to it; at about 56 s the boot block in Honda Hack's
 `install-recovery2.sh` bind-mounted the wrapper and killed jmcs; the factory media service then crashed twice
 (`libmedia_core_service_jni.so`, CarPlay audio and media-file callbacks), the new jmcs crashed in its iAP2 code
-(`iap2_scan_thread`, later `iap2_storage_detach`), and the CarPlay app crashed six times with the
-`beginBroadcast()` race. No crash stack contained the hook.
+(`iap2_scan_thread`, later `iap2_storage_detach`), and the factory media service (mcservice) died six times with
+`beginBroadcast() called while already in a broadcast` (see the next section; earlier notes wrongly put these in the
+CarPlay app). No crash stack contained the hook.
 
 Fix: `install_boot_persistence.sh` now installs `jmcs_launcher.sh` as `/system/bin/jmcs`, so init starts the hooked
 jmcs at boot and nothing kills it later; the boot block is removed. First restart after the fix (2026-12-19): one
@@ -55,8 +56,47 @@ Install hardening from review: the installer copies and verifies `jmcs.stock` be
 `/system/bin/jmcs` by atomic rename, so that path never goes missing; `restore_stock.sh --remove-persistence` no longer
 fails on a clean `install-recovery2.sh`.
 
+## CarPlay dead after the car sat off: factory media service bug (2026-12-19, v0.1.1)
+
+Symptom: after the car sat off for about 30 minutes, CarPlay would not connect on two cold starts in a row; the center
+screen logged "Carplay err". On the second boot the reverse camera was on while CarPlay started. Android's records:
+mcservice crashed at 57 s in `mcs_modes_changed_notification_cb` (`dvmAbort` from a class lookup), crashed again at
+62 s in `iodev_attach`, and jmcs then panicked in `iap2_scan_thread` and was restarted by init. mcservice died once
+more, and jmcs stayed attached to a dead mcservice: the phone re-enumerated but never got a session. A car-off later
+killed and restarted mcservice again. Restarting jmcs by hand (`ctl.stop`/`ctl.start`) brought CarPlay and the
+cluster map back at once.
+
+Root cause, from the decompiled `MediaCoreService` and `libmedia_core_service_jni.so` (private research notes):
+every broadcast to its listeners is `n = list.beginBroadcast(); for (...) item.onX(...); list.finishBroadcast();`
+inside a `try` that catches `RemoteException` with no `finally`. If a listener dies or throws during the loop,
+`finishBroadcast()` never runs and the list stays "in a broadcast". Every later `beginBroadcast()` throws
+`IllegalStateException`: on a Java thread that kills mcservice (Dec 18: `onStrageEvent`, `onPositionUpdate`); on a
+native callback thread the native code never checks for the exception, and Dalvik aborts at the next class lookup
+(the `CurrentModes` and `AudioFormat` objects built in the modes and audio-format callbacks). After two deaths
+Android stops restarting mcservice ("Service crashed 2 times, stopping"), which is the original "no device connected".
+
+Fixes in v0.1.1:
+- **Broadcast guard** (`BroadcastGuard.java`, Xposed, mcservice process only): before
+  `MediaCoreService.mCallbackList.beginBroadcast()`, a broadcast left open is closed. mcservice uses that list only
+  under one lock, so an open broadcast there is always a leaked one. Logs to logcat (`ClarityLink`) and to
+  `files/claritylink_guard.log` in mcservice's data folder (logcat rotates in about two minutes on this unit because
+  of CarPlay GPS lines).
+- **Recovery watchdog** (`cl_watchdog.sh`, started per jmcs start): when mcservice gets a new pid that stays up
+  15 s, it ends jmcs so init starts a fresh one; at most 3 times per boot (`cl_boot/watchdog.log`).
+- Helper scripts now start in their own session: init kills the jmcs process group when jmcs exits, which had
+  ended the resource saver and the boot recorder mid-sleep (the Garmin stop never ran on that boot).
+
+Verified on the car (2026-12-19): after a real restart, one jmcs start, CarPlay and the cluster map up, watchdog
+armed. Killing mcservice by hand twice: the guard installed in the new mcservice ("broadcast guard installed"), and
+both times the watchdog restarted jmcs and CarPlay came back without touching the phone. After the first test the new
+jmcs also crashed once on its own in the factory `iap2_storage_detach` (media library sync, no hook frames) and init
+restarted it; that crash is open. A real leaked broadcast has not been seen with the guard yet; drives will show it.
+
 ## Open items
 
+- Watch the guard log and watchdog log over drives (`eval/collect_bug_logs.sh` grabs both).
+- Factory jmcs crash in `iap2_storage_detach` right after a jmcs restart while the phone is connected.
+- An unexplained boot (Dec 19, 18:00) where jmcs started but no CarPlay session began; no crash records, logs lost.
 - Long-drive soak with the map active: jmcs restarts, decoder errors, memory, heat.
 - Real-map smoothness judged by eye while driving (turns, pans).
 - Reconnects: cable unplug and replug, iPhone lock and sleep, calls during navigation, repeated Siri sessions.

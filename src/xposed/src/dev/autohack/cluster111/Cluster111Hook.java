@@ -78,6 +78,8 @@ public final class Cluster111Hook implements IXposedHookZygoteInit {
                     register(context);
                 } else if (CameraGuard.CAMERA_PACKAGE.equals(pkg) || CameraGuard.CARPLAY_PACKAGE.equals(pkg)) {
                     CameraGuard.installReporter(pkg);
+                } else if (BroadcastGuard.MCSERVICE_PACKAGE.equals(pkg)) {
+                    BroadcastGuard.install(context);
                 }
             }
         });

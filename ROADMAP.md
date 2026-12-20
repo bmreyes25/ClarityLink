@@ -17,6 +17,12 @@ Type111 navigation on the cluster is demonstrated (2026-12-17). Priorities, in o
 - Correct the cluster's advertised physical size (currently derived from the center screen's width).
 - See [docs/DISPLAY-EXPANSION.md](docs/DISPLAY-EXPANSION.md).
 
+Later build (after stability): **turn-by-turn instructions on the cluster** ("turn right in 500 ft"), not only the
+map. The stock jmcs predates Apple's iAP2 route-guidance messages (it only knows the turn-by-turn audio owner), so
+this needs either new iAP2 route-guidance handling in the hook feeding the factory cluster's own turn-by-turn page, or
+reading the maneuver from the map video. Noted 2026-12-19; see the route-guidance row in
+[docs/CARPLAY-R15.md](docs/CARPLAY-R15.md).
+
 Later CarPlay R15-era features (keyframe requests, night mode, view areas, route-guidance data) are surveyed in
 [docs/CARPLAY-R15.md](docs/CARPLAY-R15.md).
 

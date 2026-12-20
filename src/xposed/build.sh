@@ -27,7 +27,12 @@ classes=()
 while IFS= read -r -d '' c; do classes+=("$c"); done < <(find "$work/classes" -name '*.class' -print0)
 "$tools/d8" --min-api 17 --lib "$platform" --classpath "$work/api" \
     --output "$work/dex" "${classes[@]}"
-"$tools/aapt2" link -I "$platform" --manifest AndroidManifest.xml -A assets -o "$work/unsigned.apk"
+# Version from ../../VERSION (MAJOR.MINOR.PATCH): versionName claritylink-X.Y.Z, versionCode X*10000+Y*100+Z.
+version="$(tr -d '[:space:]' < ../../VERSION)"
+[[ "$version" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]] || { echo "Error: VERSION must be MAJOR.MINOR.PATCH" >&2; exit 1; }
+code=$(( BASH_REMATCH[1] * 10000 + BASH_REMATCH[2] * 100 + BASH_REMATCH[3] ))
+"$tools/aapt2" link -I "$platform" --manifest AndroidManifest.xml -A assets -o "$work/unsigned.apk" \
+    --version-name "claritylink-$version" --version-code "$code" --replace-version
 (cd "$work/dex" && zip -q "$work/unsigned.apk" classes.dex)
 "$tools/zipalign" -f 4 "$work/unsigned.apk" "$work/aligned.apk"
 
