@@ -22,6 +22,8 @@ cp native/build/libcp_p2.so xposed/build/coolui-s111.apk "$STAGE/"
 cp scripts/jmcs_wrapper.sh "$STAGE/jmcs_p2_wrapper.sh"
 cp scripts/cl_conserve.sh "$STAGE/cl_conserve.sh"
 cp scripts/cl_bootlog.sh "$STAGE/cl_bootlog.sh"
+cp scripts/cl_watchdog.sh "$STAGE/cl_watchdog.sh"
+cp ../VERSION "$STAGE/claritylink.version"
 [[ -f "$CLARITYLINK_PRIVATE_DIR/cp_info_override.bin" ]] && cp "$CLARITYLINK_PRIVATE_DIR/cp_info_override.bin" "$STAGE/"
 [[ -f scripts/np_style.cfg ]] && cp scripts/np_style.cfg "$STAGE/"
 
@@ -70,7 +72,7 @@ else
         hu_su "mv /data/local/tmp/$(basename "$f").new /data/local/tmp/$(basename "$f")"
     done
 fi
-hu_su "chmod 755 /data/local/tmp/libcp_p2.so /data/local/tmp/jmcs_p2_wrapper.sh /data/local/tmp/cl_conserve.sh /data/local/tmp/cl_bootlog.sh
+hu_su "chmod 755 /data/local/tmp/libcp_p2.so /data/local/tmp/jmcs_p2_wrapper.sh /data/local/tmp/cl_conserve.sh /data/local/tmp/cl_bootlog.sh /data/local/tmp/cl_watchdog.sh
 chmod 644 /data/local/tmp/coolui-s111.apk
 [ -f /data/local/tmp/cp_info_override.bin ] && chmod 644 /data/local/tmp/cp_info_override.bin
 [ -f /data/local/tmp/np_style.cfg ] && chmod 644 /data/local/tmp/np_style.cfg

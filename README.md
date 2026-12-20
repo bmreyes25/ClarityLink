@@ -17,7 +17,7 @@ Clarity. **Big thanks to @carl0sra1n**; see [Credits](#credits).
 
 ## What works today
 
-| Area | Status (2026-12-19, one car) |
+| Area | Status (2026-12-19, one car, ClarityLink v0.1.1) |
 |---|---|
 | Second-screen negotiation with the stock receiver (`jmcs`) | Verified: SETUP `altScreen`, extended `/info`, stream 111 |
 | Live decryption of the cluster stream with jmcs's own crypto | Verified: `frame0 … DECRYPT_OK` |
@@ -29,8 +29,14 @@ Clarity. **Big thanks to @carl0sra1n**; see [Credits](#credits).
 | Factory voice-command prompt hidden during CarPlay Siri | Verified, 3 of 3 |
 | Boot persistence (hook loads when jmcs starts at boot) | Installed on the reference car; CarPlay connected on the first restart with no crashes |
 | Cluster map after a fresh boot | Verified in the car 2026-12-19: hook waited 26 s for the key, first frame decrypted, map shown |
+| CarPlay after a factory media-service crash (v0.1.1) | Guard and recovery watchdog verified with two simulated crashes; drive testing in progress |
 
 ### Recently fixed
+
+- **CarPlay wouldn't connect after the car sat off (v0.1.1).** A bug in the factory media service (mcservice) left
+  its listener list stuck when a listener failed, so it crashed, sometimes for good, and jmcs stayed attached to the
+  dead copy. A small guard inside mcservice now closes the stuck list, and a watchdog restarts jmcs if mcservice is
+  ever replaced. Details: [docs/STABILITY.md](docs/STABILITY.md).
 
 - **Center screen went blank after 1–2 minutes and cameras stuttered ([#234](https://github.com/bmreyes25/ClarityLink/issues/234)).**
   The cluster map now pauses during camera views and CarPlay screen handovers, and the factory Garmin app is stopped
