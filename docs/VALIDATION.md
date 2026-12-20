@@ -6,8 +6,8 @@ Date: 2026-12-17. Revision 3 adds the Ghidra protocol verification (§A2). Revis
 > reference car: the receiver hook runs, the #234 camera fix is verified (20 camera switches, no CarPlay crash, Siri
 > prompt hidden 3 of 3), and boot persistence is installed. With persistence, `/system/bin/jmcs` is a launcher and
 > the stock binary is kept, hash-verified, as `/system/bin/jmcs.stock`; factory APKs are still unmodified. The first
-> restart with the launcher connected CarPlay with no crashes. The cluster map after a fresh boot still needs a car
-> check of the hook's key-wait fix. Current status: [docs/STABILITY.md](STABILITY.md).
+> restart with the launcher connected CarPlay with no crashes. The second, with the hook's key-wait fix, also
+> brought up the cluster map (verified 2026-12-19). Current status: [docs/STABILITY.md](STABILITY.md).
 
 Baseline (2026-12-17): nothing deployed, no receiver interception active, no boot persistence installed. The
 factory receiver and factory APKs were unmodified; the native hook is the project's own LD_PRELOAD library.

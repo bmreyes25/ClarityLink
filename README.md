@@ -28,7 +28,7 @@ Clarity. **Big thanks to @carl0sra1n**; see [Credits](#credits).
 | Factory nav page restored when the stream ends | Verified |
 | Factory voice-command prompt hidden during CarPlay Siri | Verified, 3 of 3 |
 | Boot persistence (hook loads when jmcs starts at boot) | Installed on the reference car; CarPlay connected on the first restart with no crashes |
-| Cluster map after a fresh boot | Fix built and offline-tested (hook now waits for the main screen's key); car check pending |
+| Cluster map after a fresh boot | Verified in the car 2026-12-19: hook waited 26 s for the key, first frame decrypted, map shown |
 
 ### Recently fixed
 

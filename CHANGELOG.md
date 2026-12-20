@@ -11,7 +11,7 @@
   CarPlay R15 features for later.
 - Cluster map missing after a fresh boot: the hook gave up waiting for the main screen's key after 30 s and dropped
   a frame, which put AES-CTR out of step for the whole session. It now waits for the key as long as the session
-  lasts (it arrived after 34 s on the first boot with the launcher).
+  lasts (it arrived after 34 s on the first boot with the launcher). Verified in the car: key after 26 s, map shown.
 
 - Edge fades off by default (`fadeH=0`, `sideFadeW=0`): the cluster masks the edges anyway and the fades looked soft.
 
