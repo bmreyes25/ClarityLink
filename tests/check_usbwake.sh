@@ -1,0 +1,62 @@
+#!/bin/bash
+# Offline check of src/scripts/cl_usbwake.sh against a fake sysfs tree: usb1 present means the car
+# is on, usb3 absent means CarPlay holds the port, 3-1 is the iPhone on the port. The power
+# driver files are plain files, so each write leaves the request name behind.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+work="$(mktemp -d)"
+trap 'kill $(jobs -p) 2>/dev/null || true; rm -rf "$work"' EXIT
+cat > "$work/bb" <<'BB'
+#!/bin/sh
+cmd="$1"; shift
+case "$cmd" in
+    cut) echo 1.00 ;;   # uptime
+    *) exec "$cmd" "$@" ;;
+esac
+BB
+chmod +x "$work/bb"
+sys="$work/sys"; usb="$sys/bus/usb/devices"; pm="$sys/devices/platform/melco_pm"
+log="$work/cl_boot/usbwake.log"
+export CL_DIR="$work" CL_BB="$work/bb" CL_SYS="$sys" CL_POLL_S=1 CL_GRACE_S=2 CL_OFF_S=0 CL_CONFIRM_S=1
+
+start() {  # start <usb entries...>: car off at first, fresh tree and log, then the rescue script;
+           # usb1 in the list is added a second later, as when the car wakes
+    rm -rf "$sys" "$work/cl_boot" "$work/lock"; mkdir -p "$usb" "$pm"
+    : > "$pm/usb1_vbus_off_req"; : > "$pm/usb1_vbus_off_drop"
+    local wake=0
+    for e in "$@"; do if [[ "$e" == usb1 ]]; then wake=1; else mkdir -p "$usb/$e"; fi; done
+    CL_USBWAKE_LOCK="$work/lock" sh src/scripts/cl_usbwake.sh & rescue=$!
+    if [[ $wake == 1 ]]; then sleep 1; mkdir -p "$usb/usb1"; fi
+}
+stop() { kill "$rescue" 2>/dev/null || true; wait "$rescue" 2>/dev/null || true; }
+cycles() { grep -c 'power-cycling it' "$log" 2>/dev/null || true; }
+expect() {  # expect <name> <cycles> [log text]
+    local got; got="$(cycles)"
+    [[ "$got" == "$2" ]] || { echo "FAIL: $1: $got power-cycles, expected $2"; cat "$log"; exit 1; }
+    if [[ -n "${3:-}" ]]; then grep -q "$3" "$log" || { echo "FAIL: $1: no '$3' in log"; cat "$log"; exit 1; }; fi
+    echo "ok: $1"
+}
+
+start usb1;              sleep 4; stop; expect "CarPlay running: port left alone" 0
+rm -rf "$sys" "$work/cl_boot" "$work/lock"; mkdir -p "$usb/usb1" "$usb/usb3" "$pm"
+CL_USBWAKE_LOCK="$work/lock" sh src/scripts/cl_usbwake.sh & rescue=$!
+sleep 5; stop; expect "cold boot with no phone: left alone" 0 "armed (car on)"
+start usb1 usb3 3-1;     sleep 4; stop; expect "iPhone on the port: left alone" 0
+start usb1 usb3
+# The phone comes back once our power-on request lands, as on the car.
+( for _ in $(seq 1 40); do grep -q claritylink "$pm/usb1_vbus_off_req" && grep -q claritylink "$pm/usb1_vbus_off_drop" && { mkdir -p "$usb/3-1"; exit; }; sleep 0.2; done ) &
+sleep 6; stop; expect "phone missing after wake: one power-cycle brings it back" 1 "iPhone back after port power-cycle 1"
+grep -q claritylink "$pm/usb1_vbus_off_req" || { echo "FAIL: power-off request not written by name"; exit 1; }
+start usb1 usb3;         sleep 13; stop; expect "no phone at all: two power-cycles, then stops" 2 "leaving it"
+grep -q claritylink "$pm/usb1_vbus_off_drop" || { echo "FAIL: power not restored by name"; exit 1; }
+start usb3;              sleep 2; mkdir -p "$usb/usb1"; sleep 1; rm -rf "$usb/usb1"; sleep 4; stop
+expect "car turned off during the wait: no power-cycle" 0
+start usb1;              sleep 1; rm -rf "$usb/usb1"; sleep 2
+mkdir -p "$usb/usb3" "$usb/usb1"; sleep 5; stop
+[[ "$(cycles)" -ge 1 ]] || { echo "FAIL: second wake not checked"; cat "$log"; exit 1; }
+echo "ok: each wake is checked again"
+start usb1; sleep 1
+CL_USBWAKE_LOCK="$work/lock" sh src/scripts/cl_usbwake.sh & second=$!
+sleep 1; if kill -0 "$second" 2>/dev/null; then echo "FAIL: second instance kept running"; exit 1; fi
+stop; echo "ok: one instance per boot"
+echo "usb wake rescue checks passed"

@@ -17,7 +17,8 @@ echo "== privacy and network";       bash tests/check_privacy.sh
 echo "== rendering eval kit";        bash tests/check_eval.sh
 echo "== boot persistence edit";     bash tests/check_persistence.sh
 echo "== CarPlay recovery watchdog";  bash tests/check_watchdog.sh 2>&1 | grep -v Terminated
+echo "== USB wake rescue";            bash tests/check_usbwake.sh 2>&1 | grep -v Terminated
 echo "== shell scripts"
 shellcheck -x -S warning src/native/build.sh src/xposed/build.sh src/scripts/*.sh tests/*.sh eval/*.sh
-shellcheck -s sh -S warning src/scripts/jmcs_wrapper.sh src/scripts/cl_conserve.sh src/scripts/cl_bootlog.sh src/scripts/cl_watchdog.sh src/scripts/jmcs_launcher.sh src/recovery/recovery.sh eval/diag.sh
+shellcheck -s sh -S warning src/scripts/jmcs_wrapper.sh src/scripts/cl_conserve.sh src/scripts/cl_bootlog.sh src/scripts/cl_watchdog.sh src/scripts/cl_usbwake.sh src/scripts/jmcs_launcher.sh src/recovery/recovery.sh eval/diag.sh
 echo "ALL OFFLINE CHECKS PASSED"

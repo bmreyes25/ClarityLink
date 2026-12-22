@@ -18,9 +18,9 @@ if grep -Ei 'NowPlaying|OverlayRenderer' "$work/classes"; then echo "FAIL: music
 if grep -Ei 'PopupSuppressor' "$work/classes"; then echo "FAIL: factory popup suppression packaged"; exit 1; fi
 # Only hooks: Application.attach, MainScreenControl.showMainScreenCommon, ContentsVoicePortal.onRecognizeStateChangeForCarPlay,
 # Activity.onResume/onPause in the factory camera app only (CameraGuard, issue #234; one call site, used twice),
-# and RemoteCallbackList.beginBroadcast in the mcservice process only (BroadcastGuard).
+# and RemoteCallbackList.beginBroadcast/finishBroadcast in three factory service processes only (BroadcastGuard).
 hooks="$("$tools/dexdump" -d "$work/classes.dex" | grep -c 'XposedBridge;.hookMethod' || true)"
-[[ "$hooks" == "5" ]] || { echo "FAIL: expected 5 hookMethod call sites, found $hooks"; exit 1; }
+[[ "$hooks" == "6" ]] || { echo "FAIL: expected 6 hookMethod call sites, found $hooks"; exit 1; }
 grep -q 'Ldev/autohack/cluster111/Cluster111Hook;' "$work/classes" || { echo "FAIL: entry class missing"; exit 1; }
 "$tools/aapt" dump badging "$APK" | grep -q "sdkVersion:'17'" || { echo "FAIL: minSdk"; exit 1; }
 "$tools/aapt" dump badging "$APK" | grep -q "package: name='cn.autohack.coolui'" || { echo "FAIL: package"; exit 1; }

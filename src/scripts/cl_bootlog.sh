@@ -28,7 +28,15 @@ OUT="$D/boot-$($BB date +%s).txt"
     echo "== Honda Hack boot script log"; cat /data/local/tmp/log 2>/dev/null
     echo "== resource saver"; $BB tail -n 3 /data/local/tmp/cl_conserve.log 2>/dev/null
     echo "== CarPlay recovery watchdog"; $BB tail -n 6 "$D/watchdog.log" 2>/dev/null
-    echo "== mcservice broadcast guard"; $BB tail -n 6 /data/data/com.mitsubishielectric.ada.framework.mcservice/files/claritylink_guard.log 2>/dev/null
+    echo "== USB wake rescue"; $BB tail -n 6 "$D/usbwake.log" 2>/dev/null
+    # Screen hand-off from the factory early camera (2026-12-21: once it never happened and the
+    # boot logo stayed on top; a good boot shows camappstatus 1 and earlyrvc stopped).
+    echo "== early camera hand-off"
+    getprop | $BB grep -E "earlyrvc|init.svc.bootanim"
+    echo "winz_mode $(cat /sys/devices/tegradc.0/winz_mode 2>/dev/null)"
+    for svc in framework.mcservice appservice.carplayapservice appservice.navigation; do
+        echo "== broadcast guard: $svc"; $BB tail -n 6 /data/data/com.mitsubishielectric.ada.$svc/files/claritylink_guard.log 2>/dev/null
+    done
     echo "== hook log (tail)"; $BB tail -n 40 /data/local/tmp/cp_p2.log 2>/dev/null
     echo "== jmcs stdout this start (tail)"; $BB tail -n 30 /data/local/tmp/jmcs_p2.log 2>/dev/null
     echo "== jmcs stdout previous start (tail)"; $BB tail -n 30 /data/local/tmp/jmcs_p2.prev.log 2>/dev/null
