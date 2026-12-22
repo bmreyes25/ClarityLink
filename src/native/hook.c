@@ -117,12 +117,17 @@ static size_t g_sps_pps_len = 0;
  * kernel can double these sizes (issue #234).
  * If the cluster app stops reading for longer than MC_SEND_TIMEOUT_MS, the viewer is
  * dropped instead of stalling the stream thread; on reconnect it is resynced from
- * SPS/PPS plus the GOP since the last IDR, so the picture never shows corruption.
+ * SPS/PPS plus the GOP since the last IDR. The iPhone sends IDRs rarely on this stream, so
+ * once the GOP outgrows GOP_BUF_SIZE a reconnect decodes from a missing reference and the
+ * map stays garbled until CarPlay restarts. The timeout is 2 s so that cluster-side pauses
+ * (seen at boot and during activity changes) no longer drop the viewer; this thread is
+ * the hook's own stream-111 reader, so a pause holds back only the cluster map, buffered
+ * by S111_RCVBUF_BYTES, never the main screen.
  */
 #define S111_RCVBUF_BYTES (256 * 1024)
 #define MC_SNDBUF_BYTES (256 * 1024)
 #define KEY_WAIT_POLL_US 20000
-#define MC_SEND_TIMEOUT_MS 500
+#define MC_SEND_TIMEOUT_MS 2000
 #define GOP_BUF_SIZE (512 * 1024)
 static uint8_t g_gop_buf[GOP_BUF_SIZE];
 static size_t g_gop_len = 0;
@@ -1103,6 +1108,12 @@ static ssize_t handle_tx_override(int sockfd, const uint8_t *p, size_t len, int 
 __attribute__((constructor))
 static void init_hook(void) {
     resolve_syms();
+    /*
+     * The wrapper preloads this library into jmcs only. jmcs starts helper processes every few
+     * seconds; clearing the variable here keeps them from loading the hook too (each one
+     * logged "loaded" and pushed real events out of the capped log).
+     */
+    unsetenv("LD_PRELOAD");
     char msg[96];
     int n = snprintf(msg, sizeof(msg), "[cp_p2] loaded pid=%d\n", (int)getpid());
     if (n > 0) log_raw(msg, (size_t)n);

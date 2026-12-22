@@ -14,8 +14,11 @@ if $BB setsid $BB true 2>/dev/null; then
 else
     bg() { ("$@" </dev/null >/dev/null 2>&1 &); }
 fi
+# The hook is preloaded only into jmcs itself (on the exec line below), never exported:
+# an exported LD_PRELOAD loaded it into every helper and every busybox call they make.
+PRELOAD=
 if [ -f "$HOOK" ] && [ ! -e $D/cp_disable ]; then
-    export LD_PRELOAD="$HOOK"
+    PRELOAD="$HOOK"
     # Optional resource saver (src/scripts/conserve.sh): once per boot, in the background,
     # so jmcs starts without waiting. It does nothing unless cl_conserve.list exists.
     if [ -f $D/cl_conserve.list ] && [ -x $D/cl_conserve.sh ]; then
@@ -24,6 +27,9 @@ if [ -f "$HOOK" ] && [ ! -e $D/cp_disable ]; then
     # CarPlay recovery (cl_watchdog.sh): restarts this jmcs if the factory media service is
     # replaced under it. $$ is jmcs's pid, since the exec below keeps it.
     [ -x $D/cl_watchdog.sh ] && bg $D/cl_watchdog.sh $$
+    # USB wake rescue (cl_usbwake.sh): once per boot. After the car wakes, power-cycles the
+    # iPhone port if the phone never shows up on it (seen after long sleeps).
+    [ -x $D/cl_usbwake.sh ] && bg $D/cl_usbwake.sh
 fi
 # Boot and crash recorder (cl_bootlog.sh): keep the previous jmcs output, note each start
 # (several starts in one boot show a restart race), and take one snapshot per boot.
@@ -32,6 +38,9 @@ mkdir -p $D/cl_boot
 if [ "$($BB stat -c %s $D/cl_boot/starts.log 2>/dev/null || echo 0)" -gt 32768 ]; then
     $BB tail -n 200 $D/cl_boot/starts.log > $D/cl_boot/starts.tmp && mv -f $D/cl_boot/starts.tmp $D/cl_boot/starts.log
 fi
-echo "$($BB date +%s) up $($BB cut -d' ' -f1 /proc/uptime) jmcs start pid $$ hook=${LD_PRELOAD:+on} v$(cat $D/claritylink.version 2>/dev/null)" >> $D/cl_boot/starts.log
+echo "$($BB date +%s) up $($BB cut -d' ' -f1 /proc/uptime) jmcs start pid $$ hook=${PRELOAD:+on} v$(cat $D/claritylink.version 2>/dev/null)" >> $D/cl_boot/starts.log
 [ -x $D/cl_bootlog.sh ] && bg $D/cl_bootlog.sh 150
+# Exported only now, after every helper has started; the hook clears it again inside jmcs
+# so jmcs's own child processes do not load it either.
+[ -n "$PRELOAD" ] && export LD_PRELOAD="$PRELOAD"
 exec "$REAL" >$D/jmcs_p2.log 2>&1

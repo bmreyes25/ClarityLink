@@ -92,7 +92,38 @@ both times the watchdog restarted jmcs and CarPlay came back without touching th
 jmcs also crashed once on its own in the factory `iap2_storage_detach` (media library sync, no hook frames) and init
 restarted it; that crash is open. A real leaked broadcast has not been seen with the guard yet; drives will show it.
 
+## Phone not detected after a long sleep (2026-12-21, v0.1.2)
+
+Symptom: after the car sat off for about 30 minutes or overnight, the iPhone was not recognized as plugged in;
+holding audio power to restart fixed it. Kernel logs of the failing boot show both wakes powering the USB hosts back
+up with no iPhone ever enumerating on the port (USB bus 3), while a 2-minute and a 26-minute sleep the same day
+re-enumerated it about 3 s after the wake. Restarting jmcs during car-off (the watchdog does this when mcservice is
+replaced at car-off) was ruled out: it happened on a good wake too.
+
+The port is powered by the factory driver `melco_pm` (port 1 is the iPhone port, the OTG port). Writing a request
+name to `usb1_vbus_off_req` and then to `usb1_vbus_off_drop` cuts and restores its power; requests are counted by
+name, so ours never cancels the factory's. Done by hand on the car with CarPlay running: power off, back 2 s later,
+iPhone enumerated 1.7 s after that, CarPlay back on both screens. `cl_usbwake.sh` does this automatically after a wake
+when, after 15 s (plus a 3 s confirmation), there is neither an iPhone on the port nor a CarPlay session (bus 3 gone
+means the port is in device mode, i.e. CarPlay running). Limits: 2 per wake, 6 per boot, cold boots skipped, power
+restored on exit and at start. Log: `cl_boot/usbwake.log`.
+
+Also in v0.1.2: the listener-list guard runs in carplayapservice and the navigation service as well (same factory
+bug, crashes on 2026-12-20); the hook loads into jmcs only; the cluster viewer send timeout is 2 s.
+
+Stuck boot logo (seen once, 2026-12-21, after a restart): the factory early rear-camera program (`/sbin/earlyrvc`)
+never got its hand-off from the factory camera app (`earlyrvc.camappstatus` stayed 0), so it kept running, Honda's
+boot animation never exited, and the display window order stayed pinned (`winz_mode`), hiding every app behind the
+logo or wallpaper. A good boot shows `camappstatus` 1 and earlyrvc stopped. Cleared by a restart. No ClarityLink code
+takes part in that hand-off; the boot snapshot now records it in case it recurs.
+
 ## Open items
+
+- Confirm the USB wake rescue on a real long-sleep wake (`cl_boot/usbwake.log`).
+- Garbled cluster map after a viewer reconnect past a full GOP buffer: request a keyframe from the iPhone (jmcs has
+  `AirPlayReceiverSessionSendCommand` and a `forceKeyFrame` command string; the stock `ForceKeyFrame` helper was not
+  linked in).
+- Stuck early-camera hand-off: watch the boot snapshot for `camappstatus` 0.
 
 - Watch the guard log and watchdog log over drives (`eval/collect_bug_logs.sh` grabs both).
 - Factory jmcs crash in `iap2_storage_detach` right after a jmcs restart while the phone is connected.

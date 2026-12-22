@@ -5,6 +5,26 @@ versionName `claritylink-X.Y.Z`, `cl_boot/starts.log` and each boot snapshot).
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-21
+
+- Phone not detected after a long sleep (30 min, overnight): the head unit powered the iPhone port back up and never
+  saw the phone again until a restart. New `cl_usbwake.sh` (once per boot, own session): after each wake, if after
+  15 s there is neither an iPhone on the port nor a CarPlay session, it power-cycles the port for 2 s through the
+  factory power driver under its own request name (2 per wake, 6 per boot, power always restored, cold boots left
+  alone). The power-cycle was verified on the car: the phone was back in under 4 s and CarPlay returned on both
+  screens.
+- `BroadcastGuard` now covers the CarPlay and navigation services too, not only mcservice: the same factory
+  "broadcast left open" bug crashed the CarPlay app five times, carplayapservice once and the navigation service
+  once (in `updateTimeZone`, a likely cause of the wrong clock after start-up) on 2026-12-20. It tracks which thread
+  began each broadcast and waits up to 200 ms before closing one that another live thread owns.
+- The hook is preloaded into jmcs only: the wrapper used to export `LD_PRELOAD` to every helper and busybox call
+  (1,222 "loaded" lines, which pushed real events out of the capped hook log); the hook also clears it for jmcs's own
+  children.
+- Cluster viewer send timeout 0.5 s to 2 s, so short cluster-app pauses no longer drop the viewer. A drop followed by
+  a reconnect after the GOP buffer has filled is what leaves the map garbled until CarPlay restarts; the full fix
+  (asking the iPhone for a new keyframe) is on the roadmap.
+- Boot snapshot records the factory early-camera screen hand-off; bug collection grabs the new logs.
+
 ## [0.1.1] - 2026-12-19
 
 - CarPlay dead after the car sat off: root cause is a factory mcservice bug (a broadcast left open when a listener

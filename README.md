@@ -17,7 +17,7 @@ Clarity. **Big thanks to @carl0sra1n**; see [Credits](#credits).
 
 ## What works today
 
-| Area | Status (2026-12-19, one car, ClarityLink v0.1.1) |
+| Area | Status (2026-12-21, one car, ClarityLink v0.1.2) |
 |---|---|
 | Second-screen negotiation with the stock receiver (`jmcs`) | Verified: SETUP `altScreen`, extended `/info`, stream 111 |
 | Live decryption of the cluster stream with jmcs's own crypto | Verified: `frame0 … DECRYPT_OK` |
@@ -30,8 +30,14 @@ Clarity. **Big thanks to @carl0sra1n**; see [Credits](#credits).
 | Boot persistence (hook loads when jmcs starts at boot) | Installed on the reference car; CarPlay connected on the first restart with no crashes |
 | Cluster map after a fresh boot | Verified in the car 2026-12-19: hook waited 26 s for the key, first frame decrypted, map shown |
 | CarPlay after a factory media-service crash (v0.1.1) | Guard and recovery watchdog verified with two simulated crashes; drive testing in progress |
+| Phone detected after a long sleep (v0.1.2) | Port power-cycle verified by hand on the car; automatic rescue awaiting a real long-sleep wake |
 
 ### Recently fixed
+
+- **Phone not recognized after the car sat off for a while (v0.1.2).** After long sleeps the head unit sometimes
+  never saw the iPhone again until a restart. A small helper now notices that after a wake and briefly cuts and
+  restores power to the phone's USB port, which brings it back. The same factory listener bug fixed in v0.1.1 is now
+  also guarded in the CarPlay and navigation services. Details: [docs/STABILITY.md](docs/STABILITY.md).
 
 - **CarPlay wouldn't connect after the car sat off (v0.1.1).** A bug in the factory media service (mcservice) left
   its listener list stuck when a listener failed, so it crashed, sometimes for good, and jmcs stayed attached to the
