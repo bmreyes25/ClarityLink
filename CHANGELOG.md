@@ -5,6 +5,19 @@ versionName `claritylink-X.Y.Z`, `cl_boot/starts.log` and each boot snapshot).
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-24
+
+Tested offline only; not yet run on the car.
+
+- Likely cause of CarPlay staying dead after several drives until a unit restart: the watchdog's limit of 3 jmcs restarts counted per
+  boot, but car-off only suspends the unit, so one boot lasts for days and most car-offs use one up. The limit ran out
+  on 2026-12-22 and again on 12-23, and each time the next CarPlay session came only after a unit restart. The limit
+  is now 3 per 30 minutes, and a restart held back by it still happens once the window has room.
+- Wireless CarPlay adapters after a wake: the USB rescue cut an adapter's power twice while it was still starting up
+  (2026-12-22). When the last CarPlay session was single-screen, as adapters are, it now waits 60 s instead of 15 s.
+- The USB rescue's limit of 6 power-cycles is per hour instead of per boot, for the same reason as the watchdog's.
+- Documented why there is no cluster map through a wireless adapter (`docs/STABILITY.md`).
+
 ## [0.1.2] - 2026-12-21
 
 - Phone not detected after a long sleep (30 min, overnight): the head unit powered the iPhone port back up and never

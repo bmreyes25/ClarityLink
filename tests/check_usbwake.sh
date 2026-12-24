@@ -2,22 +2,31 @@
 # Offline check of src/scripts/cl_usbwake.sh against a fake sysfs tree: usb1 present means the car
 # is on, usb3 absent means CarPlay holds the port, 3-1 is the iPhone on the port. The power
 # driver files are plain files, so each write leaves the request name behind.
+# Cases wait on real timers, so the groups run side by side: check_usbwake.sh [basic|adapter|limits]
 set -euo pipefail
 cd "$(dirname "$0")/.."
+if [[ $# == 0 ]]; then
+    pids=(); failed=0
+    for group in basic adapter limits; do bash tests/check_usbwake.sh "$group" & pids+=($!); done
+    for pid in "${pids[@]}"; do wait "$pid" || failed=1; done
+    [[ $failed == 0 ]] || exit 1
+    echo "usb wake rescue checks passed"; exit 0
+fi
 work="$(mktemp -d)"
 trap 'kill $(jobs -p) 2>/dev/null || true; rm -rf "$work"' EXIT
 cat > "$work/bb" <<'BB'
 #!/bin/sh
 cmd="$1"; shift
 case "$cmd" in
-    cut) echo 1.00 ;;   # uptime
+    cut) cat "$(dirname "$0")/uptime" ;;
     *) exec "$cmd" "$@" ;;
 esac
 BB
 chmod +x "$work/bb"
 sys="$work/sys"; usb="$sys/bus/usb/devices"; pm="$sys/devices/platform/melco_pm"
 log="$work/cl_boot/usbwake.log"
-export CL_DIR="$work" CL_BB="$work/bb" CL_SYS="$sys" CL_POLL_S=1 CL_GRACE_S=2 CL_OFF_S=0 CL_CONFIRM_S=1
+export CL_DIR="$work" CL_BB="$work/bb" CL_SYS="$sys" CL_POLL_S=1 CL_GRACE_S=2 CL_OFF_S=0 CL_CONFIRM_S=1 CL_SLOW_GRACE_S=8
+echo 5000.25 > "$work/uptime"
 
 start() {  # start <usb entries...>: car off at first, fresh tree and log, then the rescue script;
            # usb1 in the list is added a second later, as when the car wakes
@@ -37,6 +46,7 @@ expect() {  # expect <name> <cycles> [log text]
     echo "ok: $1"
 }
 
+if [[ $1 == basic ]]; then
 start usb1;              sleep 4; stop; expect "CarPlay running: port left alone" 0
 rm -rf "$sys" "$work/cl_boot" "$work/lock"; mkdir -p "$usb/usb1" "$usb/usb3" "$pm"
 CL_USBWAKE_LOCK="$work/lock" sh src/scripts/cl_usbwake.sh & rescue=$!
@@ -59,4 +69,25 @@ start usb1; sleep 1
 CL_USBWAKE_LOCK="$work/lock" sh src/scripts/cl_usbwake.sh & second=$!
 sleep 1; if kill -0 "$second" 2>/dev/null; then echo "FAIL: second instance kept running"; exit 1; fi
 stop; echo "ok: one instance per boot"
-echo "usb wake rescue checks passed"
+fi
+
+if [[ $1 == adapter ]]; then
+# A wireless adapter starts up slower than an iPhone; the hook log shows which one was last in use.
+hook="$work/cp_p2.log"
+echo '1 [cp_p2] OVERRODE SETUP1 with enabledFeatures=[altScreen]!' > "$hook"
+echo '2 [cp_p2] accept port=5000 cfd=21' >> "$hook"
+start usb1 usb3;         sleep 6; mkdir -p "$usb/3-1"; sleep 2; stop
+expect "wireless adapter still starting: not power-cycled" 0
+echo '3 [cp_p2] OVERRODE SETUP1 with enabledFeatures=[altScreen]!' >> "$hook"
+start usb1 usb3;         sleep 6; stop; expect "wired iPhone last: normal short wait" 1
+rm -f "$hook"
+fi
+
+if [[ $1 == limits ]]; then
+export CL_GRACE_S=1
+wake_again() { rm -rf "$usb/usb1"; sleep 2; mkdir -p "$usb/usb1"; sleep "$1"; }
+start usb1 usb3; sleep 8; wake_again 8; wake_again 8; wake_again 5
+expect "six power-cycles in an hour: limit holds" 6 "limit 6 per"
+echo 9000.00 > "$work/uptime"; wake_again 10; stop
+expect "an hour later the limit starts over" 8
+fi

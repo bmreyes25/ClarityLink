@@ -34,6 +34,11 @@ Clarity. **Big thanks to @carl0sra1n**; see [Credits](#credits).
 
 ### Recently fixed
 
+- **CarPlay stopped connecting after a few drives (v0.1.3, not yet run on the car).** The watchdog's restart limit
+  counted per boot, but the unit sleeps for days without rebooting, so it ran out. It now counts per 30 minutes. The
+  USB rescue also gives slower wireless adapters more time after a wake. Wireless adapters show CarPlay on the center
+  screen only. Details: [docs/STABILITY.md](docs/STABILITY.md).
+
 - **Phone not recognized after the car sat off for a while (v0.1.2).** After long sleeps the head unit sometimes
   never saw the iPhone again until a restart. A small helper now notices that after a wake and briefly cuts and
   restores power to the phone's USB port, which brings it back. The same factory listener bug fixed in v0.1.1 is now
