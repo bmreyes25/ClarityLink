@@ -2,12 +2,12 @@
 # Offline check of src/scripts/cl_usbwake.sh against a fake sysfs tree: usb1 present means the car
 # is on, usb3 absent means CarPlay holds the port, 3-1 is the iPhone on the port. The power
 # driver files are plain files, so each write leaves the request name behind.
-# Cases wait on real timers, so the groups run side by side: check_usbwake.sh [basic|adapter|limits]
+# Cases wait on real timers, so the groups run side by side: check_usbwake.sh [basic|adapter|limits|restart]
 set -euo pipefail
 cd "$(dirname "$0")/.."
 if [[ $# == 0 ]]; then
     pids=(); failed=0
-    for group in basic adapter limits; do bash tests/check_usbwake.sh "$group" & pids+=($!); done
+    for group in basic adapter limits restart; do bash tests/check_usbwake.sh "$group" & pids+=($!); done
     for pid in "${pids[@]}"; do wait "$pid" || failed=1; done
     [[ $failed == 0 ]] || exit 1
     echo "usb wake rescue checks passed"; exit 0
@@ -89,6 +89,24 @@ expect "wireless adapter still starting: not power-cycled" 0
 echo '3 [cp_p2] OVERRODE SETUP1 with enabledFeatures=[altScreen]!' >> "$hook"
 start usb1 usb3;         sleep 6; stop; expect "wired iPhone last: normal short wait" 1
 rm -f "$hook"
+fi
+
+if [[ $1 == restart ]]; then
+# jmcs crashed while the iPhone was switching to CarPlay: the port stays in device mode (no usb3)
+# and the new jmcs never sees the phone. jmcs_wrapper.sh leaves the flag file on a restart.
+hook="$work/cp_p2.log"; flag="$work/restarted"
+export CL_JMCS_RESTARTED="$flag"
+dual() { printf '1 [cp_p2] accept port=5000 cfd=21\n2 [cp_p2] OVERRODE SETUP1 with enabledFeatures=[altScreen]!\n'; }
+crashed() { dual > "$hook"; echo '3 [cp_p2] loaded pid=2845' >> "$hook"; : > "$flag"; }
+start usb1; sleep 4; crashed; sleep 7; stop
+expect "jmcs restarted, phone stuck in CarPlay mode: one power-cycle" 1 "jmcs restarted"
+[[ ! -e "$flag" ]] || { echo "FAIL: restart flag not cleared"; exit 1; }
+start usb1; sleep 4; crashed; sleep 1; echo '4 [cp_p2] accept port=5000 cfd=20' >> "$hook"; sleep 5; stop
+expect "jmcs restarted and CarPlay came back by itself: left alone" 0
+start usb1; sleep 4; crashed; mkdir -p "$usb/usb3"; sleep 6; stop
+expect "jmcs restarted, port back in host mode: left alone" 0
+start usb1; sleep 4; crashed; rm -rf "$usb/usb1"; sleep 6; stop
+expect "jmcs restarted at car-off: left alone" 0
 fi
 
 if [[ $1 == limits ]]; then
