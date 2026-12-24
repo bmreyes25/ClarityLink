@@ -129,6 +129,19 @@ the session stock: every adapter session in the log is a bare `accept port=5000`
 Adapters also start up slower than an iPhone. `cl_usbwake.sh` waits 60 s, not 15 s, when the last session was
 single-screen.
 
+## What loads the unit (2026-12-24, from saved captures and drive logs)
+
+Percentages are of one CPU core; the unit has four.
+
+- **Factory `phonecoordination`: 29-34 %, all the time.** It turns car data-bus messages into Java objects for Honda's
+  phone-app link, whether or not that link is used, so its garbage collector ran about three times a second. Left
+  alone on purpose: the same path passes on messages labelled SRS (airbag), battery and engine to other services.
+- **CarPlay (`jmcs`) about 20 %, SurfaceFlinger 14 %, our cluster map 11-12 %, factory log writers 8 %.**
+- **ClarityLink without a map:** one connection check every 2 s and two sleeping shell helpers.
+- **Garmin:** the largest app in memory, about 52 MB. The resource saver now stops it after each wake.
+- **Not explained:** two drives on 2026-12-23 averaged about 57 % and 83-90 % of the whole CPU. Both held 29-30 fps on
+  the cluster. The logs have no per-process figures for either; `eval/bug_capture.sh` during a drive would.
+
 ## Open items
 
 - Confirm the USB wake rescue on a real long-sleep wake (`cl_boot/usbwake.log`).
@@ -137,6 +150,7 @@ single-screen.
   linked in).
 - Stuck early-camera hand-off: watch the boot snapshot for `camappstatus` 0.
 
+- Capture per-process CPU on a busy drive (`eval/bug_capture.sh`).
 - Watch the guard log and watchdog log over drives (`eval/collect_bug_logs.sh` grabs both).
 - Factory jmcs crash in `iap2_storage_detach` (called from `iap2_scan_libraries_info`) right after a jmcs restart
   while the phone is connected; also twice in the first two minutes of the 2026-12-22 boot. init restarts jmcs, but

@@ -65,6 +65,14 @@ start usb1;              sleep 1; rm -rf "$usb/usb1"; sleep 2
 mkdir -p "$usb/usb3" "$usb/usb1"; sleep 5; stop
 [[ "$(cycles)" -ge 1 ]] || { echo "FAIL: second wake not checked"; cat "$log"; exit 1; }
 echo "ok: each wake is checked again"
+cat > "$work/cl_conserve.sh" <<'SAVER'
+#!/bin/sh
+echo "$*" >> "$(dirname "$0")/saver.log"
+SAVER
+chmod +x "$work/cl_conserve.sh"
+start usb1;              sleep 3; stop
+[[ "$(cat "$work/saver.log" 2>/dev/null)" == "90 wake" ]] || { echo "FAIL: resource saver not run once per wake"; exit 1; }
+echo "ok: wake runs the resource saver"
 start usb1; sleep 1
 CL_USBWAKE_LOCK="$work/lock" sh src/scripts/cl_usbwake.sh & second=$!
 sleep 1; if kill -0 "$second" 2>/dev/null; then echo "FAIL: second instance kept running"; exit 1; fi

@@ -37,6 +37,7 @@ MAX_PER_WINDOW=6             # in all, so nothing can turn into a power-cut loop
 WINDOW_S=3600                # not per boot: the unit sleeps for days without rebooting
 CONFIRM_S=${CL_CONFIRM_S:-3}  # "no phone" must hold this many seconds in a row
 REQ=claritylink
+SAVER_DELAY_S=90             # lets the wake settle first, as at boot
 
 mkdir "$LOCK" 2>/dev/null || exit 0
 mkdir -p $D/cl_boot
@@ -142,6 +143,8 @@ while :; do
     if car_on; then
         if [ $was_on -eq 0 ]; then
             was_on=1
+            # The factory navigation app is back after every car-off; stop it again if the saver is on.
+            [ -x $D/cl_conserve.sh ] && $D/cl_conserve.sh $SAVER_DELAY_S wake </dev/null >/dev/null 2>&1 &
             check_after_wake
         fi
     else

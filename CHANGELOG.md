@@ -15,6 +15,10 @@ Tested offline only; not yet run on the car.
   is now 3 per 30 minutes, and a restart held back by it still happens once the window has room.
 - Wireless CarPlay adapters after a wake: the USB rescue cut an adapter's power twice while it was still starting up
   (2026-12-22). When the last CarPlay session was single-screen, as adapters are, it now waits 60 s instead of 15 s.
+- The resource saver (stops the factory Garmin app, off unless enabled) now runs after every wake, not only once per
+  boot: the factory restarts Garmin at each car-off, so it was running again, as the largest app in memory (about
+  52 MB), on every drive after the first. It leaves the app alone when it is on screen and stops it at most twice per
+  wake.
 - The USB rescue's limit of 6 power-cycles is per hour instead of per boot, for the same reason as the watchdog's.
 - Documented why there is no cluster map through a wireless adapter (`docs/STABILITY.md`).
 
