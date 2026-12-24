@@ -166,7 +166,9 @@ Percentages are of one CPU core; the unit has four.
 - Factory jmcs crash in `iap2_storage_detach` (called from `iap2_scan_libraries_info`) right after a jmcs restart
   while the phone is connected; also twice in the first two minutes of the 2026-12-22 boot (CarPlay took about four
   minutes to come back). On the 2026-12-24 boot jmcs crashed there once and once in `iap2_media_lib_update_free`, the
-  same music-library sync; CarPlay was back about 100 s after the first session began. init restarts jmcs.
+  same music-library sync; CarPlay was back about 100 s after the first session began. init restarts jmcs. After the
+  v0.1.3 restart the same day it crashed there again and CarPlay did not return by itself; a manual power-cycle of the
+  phone's port brought it back on both screens.
 - An unexplained boot (Dec 19, 18:00) where jmcs started but no CarPlay session began; no crash records, logs lost.
 - Long-drive soak with the map active: jmcs restarts, decoder errors, memory, heat.
 - Real-map smoothness judged by eye while driving (turns, pans).
