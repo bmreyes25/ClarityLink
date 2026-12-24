@@ -10,7 +10,10 @@
 # change restarts it, even in the rare case jmcs had reattached; the phone then reconnects in a
 # few seconds. MAX_RESTARTS bounds this per WINDOW_S, not per boot: car-off only suspends the unit, so
 # one boot lasts for days, mcservice dies at most car-offs, and a per-boot limit ran out after three
-# (2026-12-22 and 12-23: no CarPlay session after that until the unit was restarted).
+# (2026-12-22, 12-23 and 12-24: no CarPlay until the unit was restarted. The kernel log of 12-24 shows
+# the phone detected on USB each time, with jmcs never answering it).
+# The limit is well above normal use (each car-off can need one restart) because a refused restart
+# means no CarPlay at all, while an extra one costs a few seconds.
 #   cl_watchdog.sh <jmcs-pid>
 # The CL_* overrides exist for tests/check_watchdog.sh only.
 D=${CL_DIR:-/data/local/tmp}
@@ -20,7 +23,7 @@ LOG=$D/cl_boot/watchdog.log
 COUNT=${CL_WD_COUNT:-/dev/.cl_wd_restarts}   # tmpfs; uptime (s) of each recent restart, one per line
 POLL_S=${CL_POLL_S:-5}
 SETTLE_S=${CL_SETTLE_S:-15}
-MAX_RESTARTS=3               # per WINDOW_S, so a broken mcservice cannot cause a restart loop
+MAX_RESTARTS=8               # per WINDOW_S, so a broken mcservice cannot cause a restart loop
 WINDOW_S=1800
 LOG_MAX_BYTES=16384
 KILL_WAIT_S=5

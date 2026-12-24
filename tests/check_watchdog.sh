@@ -44,13 +44,16 @@ start; echo 200 > "$work/mcs.pid"; sleep 1.5; echo 300 > "$work/mcs.pid"; sleep 
 finish "mcservice crash loop: waits, then restarts once it stays up" killed
 grep -q 'still restarting (100 -> 200 -> 300)' "$work/cl_boot/watchdog.log" || { echo "FAIL: did not wait out the crash loop"; exit 1; }
 grep -q 'restarted (100 -> 400)' "$work/cl_boot/watchdog.log" || { echo "FAIL: did not act on the settled pid"; exit 1; }
-start 4000 4100 4200; echo 200 > "$work/mcs.pid"; finish "three recent restarts: limit holds" alive
-grep -q 'limit 3 per' "$work/cl_boot/watchdog.log" || { echo "FAIL: no limit log line"; exit 1; }
+# Several short stops in half an hour are normal use; a refused restart means no CarPlay (2026-12-24).
+start 4000 4100 4200 4300; echo 200 > "$work/mcs.pid"; finish "a fifth short stop in half an hour still restarts jmcs" killed
+full=(4000 4100 4200 4300 4400 4500 4600 4700)
+start "${full[@]}"; echo 200 > "$work/mcs.pid"; finish "eight recent restarts: limit holds" alive
+grep -q 'limit 8 per' "$work/cl_boot/watchdog.log" || { echo "FAIL: no limit log line"; exit 1; }
 # The unit sleeps for days without rebooting, so old restarts must stop counting (2026-12-22, 12-23).
 start 100 200 300; echo 200 > "$work/mcs.pid"; finish "restarts from long ago no longer count" killed
 [[ "$(cat "$work/count")" == "5000" ]] || { echo "FAIL: old restarts not dropped"; cat "$work/count"; exit 1; }
-start 4000 4100 4200; echo 200 > "$work/mcs.pid"; sleep 4.5
+start "${full[@]}"; echo 200 > "$work/mcs.pid"; sleep 4.5
 kill -0 "$jmcs" || { echo "FAIL: limit ignored"; exit 1; }
 echo 9000.00 > "$work/uptime"; finish "limit reached: restarts jmcs once the window has passed" killed
-[[ "$(grep -c 'limit 3 per' "$work/cl_boot/watchdog.log")" == 1 ]] || { echo "FAIL: limit logged more than once"; exit 1; }
+[[ "$(grep -c 'limit 8 per' "$work/cl_boot/watchdog.log")" == 1 ]] || { echo "FAIL: limit logged more than once"; exit 1; }
 echo "watchdog checks passed"

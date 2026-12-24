@@ -35,7 +35,8 @@ Clarity. **Big thanks to @carl0sra1n**; see [Credits](#credits).
 ### Recently fixed
 
 - **CarPlay stopped connecting after a few drives (v0.1.3, not yet run on the car).** The watchdog's restart limit
-  counted per boot, but the unit sleeps for days without rebooting, so it ran out. It now counts per 30 minutes. The
+  counted per boot, but the unit sleeps for days without rebooting, so it ran out. CarPlay then reported no device
+  even though the phone was detected on USB. The limit is now higher and counts per 30 minutes. The
   USB rescue also gives slower wireless adapters more time after a wake. Wireless adapters show CarPlay on the center
   screen only. Details: [docs/STABILITY.md](docs/STABILITY.md).
 
