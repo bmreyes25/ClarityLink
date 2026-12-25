@@ -1,6 +1,7 @@
 /*
  * ClarityLink native hook: LD_PRELOAD interposer for the stock jmcs
- * CarPlay receiver on the 2018 Honda Clarity (MY16ADA, firmware 1.F1A2.45).
+ * CarPlay receiver on the 2018 Honda Clarity (MY16ADA, firmware 1.F1A2.45)
+ * and the Thai 2017 CR-V (MY16ADA, firmware 1.F195.90).
  *
  * Adapted from carl0sra1n/CivicAltScreen native/hook.c (Civic 1.F186.69).
  * Clarity changes:
@@ -60,15 +61,21 @@ static int g_stream111_started = 0;
 
 /*
  * Key derivation & AES-CTR state for stream 111 using jmcs internal functions.
- * Clarity 1.F1A2.45 jmcs (symtab values, Thumb bit set on the AES entries):
- *   AirPlay_DeriveAESKeySHA512ForScreen 0x00288d19
- *   AES_CTR_Init                        0x0028d9b5
- *   AES_CTR_Update                      0x0028d9dd
- * The derive offset is kept even (it is patched as data and called |1).
+ * Symtab values per firmware (Thumb bit set on the AES entries); the derive
+ * offset is kept even (it is patched as data and called |1). The firmware guard
+ * picks the first entry whose three prologues match.
+ *   Clarity 1.F1A2.45 (jmcs cbc7ba88...): derive 0x00288d19, init 0x0028d9b5, update 0x0028d9dd
+ *   CR-V    1.F195.90 (jmcs 0eb6600b...): derive 0x002903d1, init 0x0029506d, update 0x00295095
  */
-#define OFF_DERIVE_SCREEN 0x00288d18u
-#define OFF_AES_CTR_INIT  0x0028d9b5u
-#define OFF_AES_CTR_UPD   0x0028d9ddu
+struct jmcs_offsets { const char *name; uintptr_t derive, aes_init, aes_upd; };
+static const struct jmcs_offsets kFirmwares[] = {
+    {"Clarity 1.F1A2.45", 0x00288d18u, 0x0028d9b5u, 0x0028d9ddu},
+    {"CR-V 1.F195.90",    0x002903d0u, 0x0029506du, 0x00295095u},
+};
+static const struct jmcs_offsets *g_fw = NULL;
+#define OFF_DERIVE_SCREEN (g_fw->derive)
+#define OFF_AES_CTR_INIT  (g_fw->aes_init)
+#define OFF_AES_CTR_UPD   (g_fw->aes_upd)
 
 #define LOG_PATH "/data/local/tmp/cp_p2.log"
 #define LOG_MAX_BYTES (4 * 1024 * 1024)
@@ -80,7 +87,7 @@ static int g_stream111_started = 0;
 #define SUGGESTUI_STOCK_PATH "/data/local/tmp/cp_suggestui_stock"
 #define LOG_LINE_MAX 512
 
-/* First 8 bytes of each function in the archived Clarity jmcs. */
+/* First 8 bytes of each function; identical in every supported jmcs. */
 static const uint8_t kExpectDerive[8] = {0x2d,0xe9,0xf0,0x4d,0x92,0x46,0x20,0x4f};
 static const uint8_t kExpectAesInit[8] = {0x38,0xb5,0x04,0x46,0x15,0x46,0x08,0x46};
 static const uint8_t kExpectAesUpd[8] = {0x2d,0xe9,0xf7,0x4f,0x04,0x46,0x15,0x46};
@@ -368,15 +375,24 @@ static int firmware_verified(void) {
         g_fw_state = 0;
         return 0;
     }
-    const uint8_t *derive = (const uint8_t *)(base + OFF_DERIVE_SCREEN);
-    const uint8_t *ainit = (const uint8_t *)(base + (OFF_AES_CTR_INIT & ~1u));
-    const uint8_t *aupd = (const uint8_t *)(base + (OFF_AES_CTR_UPD & ~1u));
-    int ok = memcmp(derive, kExpectDerive, 8) == 0 &&
-             memcmp(ainit, kExpectAesInit, 8) == 0 &&
-             memcmp(aupd, kExpectAesUpd, 8) == 0;
-    g_fw_state = ok ? 1 : 0;
-    log_str(ok ? "[cp_p2] firmware guard: Clarity 1.F1A2.45 jmcs verified\n"
-               : "[cp_p2] firmware guard: jmcs bytes differ from 1.F1A2.45, staying passive\n");
+    for (size_t i = 0; i < sizeof(kFirmwares) / sizeof(kFirmwares[0]); i++) {
+        const struct jmcs_offsets *fw = &kFirmwares[i];
+        const uint8_t *derive = (const uint8_t *)(base + fw->derive);
+        const uint8_t *ainit = (const uint8_t *)(base + (fw->aes_init & ~1u));
+        const uint8_t *aupd = (const uint8_t *)(base + (fw->aes_upd & ~1u));
+        if (memcmp(derive, kExpectDerive, 8) == 0 &&
+            memcmp(ainit, kExpectAesInit, 8) == 0 &&
+            memcmp(aupd, kExpectAesUpd, 8) == 0) {
+            g_fw = fw;
+            break;
+        }
+    }
+    g_fw_state = g_fw ? 1 : 0;
+    if (g_fw) {
+        char msg[96];
+        snprintf(msg, sizeof(msg), "[cp_p2] firmware guard: %s jmcs verified\n", g_fw->name);
+        log_str(msg);
+    } else log_str("[cp_p2] firmware guard: jmcs bytes match no supported firmware, staying passive\n");
     return g_fw_state;
 }
 
