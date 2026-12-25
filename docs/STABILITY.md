@@ -82,7 +82,8 @@ Fixes in v0.1.1:
   `files/claritylink_guard.log` in mcservice's data folder (logcat rotates in about two minutes on this unit because
   of CarPlay GPS lines).
 - **Recovery watchdog** (`cl_watchdog.sh`, started per jmcs start): when mcservice gets a new pid that stays up
-  15 s, it ends jmcs so init starts a fresh one; at most 3 times per boot (`cl_boot/watchdog.log`).
+  15 s, it ends jmcs so init starts a fresh one; at most 8 times per 30 minutes (`cl_boot/watchdog.log`). Until
+  v0.1.3 the limit was 3 per boot and ran out after a few drives, because car-off only suspends the unit.
 - Helper scripts now start in their own session: init kills the jmcs process group when jmcs exits, which had
   ended the resource saver and the boot recorder mid-sleep (the Garmin stop never ran on that boot).
 
@@ -91,6 +92,17 @@ armed. Killing mcservice by hand twice: the guard installed in the new mcservice
 both times the watchdog restarted jmcs and CarPlay came back without touching the phone. After the first test the new
 jmcs also crashed once on its own in the factory `iap2_storage_detach` (media library sync, no hook frames) and init
 restarted it; that crash is open. A real leaked broadcast has not been seen with the guard yet; drives will show it.
+
+### "No device" with the phone plugged in (2026-12-24, fixed in v0.1.3)
+
+The watchdog limit had run out the day before. mcservice was then replaced at four car-offs in a row (13:19, 13:25,
+13:53, 14:11) and each time the log says "limit 3 reached this boot, leaving it". The kernel log kept across the
+restart shows what followed. After the first three, a wireless adapter was detected on the port and dropped off again
+about every 2 s for as long as the car was on (64, 141 and 229 times). After the fourth, a cabled iPhone was detected
+once and stayed on the port for 34 s without jmcs switching it to CarPlay, until the unit was restarted. CarPlay then
+worked on both screens. So a phone present on USB bus 3 with no CarPlay points to a stale jmcs; an empty bus 3 points
+to the port, a cable or no phone (next section). No log so far shows mcservice
+replaced more than three times within 30 minutes, so 8 leaves room and still stops a runaway loop.
 
 ## Phone not detected after a long sleep (2026-12-21, v0.1.2)
 
@@ -105,7 +117,7 @@ name to `usb1_vbus_off_req` and then to `usb1_vbus_off_drop` cuts and restores i
 name, so ours never cancels the factory's. Done by hand on the car with CarPlay running: power off, back 2 s later,
 iPhone enumerated 1.7 s after that, CarPlay back on both screens. `cl_usbwake.sh` does this automatically after a wake
 when, after 15 s (plus a 3 s confirmation), there is neither an iPhone on the port nor a CarPlay session (bus 3 gone
-means the port is in device mode, i.e. CarPlay running). Limits: 2 per wake, 6 per boot, cold boots skipped, power
+means the port is in device mode, i.e. CarPlay running). Limits: 2 per wake, 6 per hour, cold boots skipped, power
 restored on exit and at start. Log: `cl_boot/usbwake.log`.
 
 Also in v0.1.2: the listener-list guard runs in carplayapservice and the navigation service as well (same factory
@@ -117,6 +129,30 @@ boot animation never exited, and the display window order stayed pinned (`winz_m
 logo or wallpaper. A good boot shows `camappstatus` 1 and earlyrvc stopped. Cleared by a restart. No ClarityLink code
 takes part in that hand-off; the boot snapshot now records it in case it recurs.
 
+## Wireless CarPlay adapters (2026-12-24)
+
+Tested with a Twelve South AirFly Drive. CarPlay works on the center screen; the cluster has no map. An adapter
+presents itself to the car as an iPhone and runs its own CarPlay session with the real phone. Its session with the car
+never offers `updateSessionRequest`, which the hook requires before it advertises a second screen, so the hook leaves
+the session stock: every adapter session in the log is a bare `accept port=5000`, while cable sessions go on to
+`OVERRODE SETUP1`. A second screen would need support in the adapter's own firmware.
+
+Adapters also start up slower than an iPhone. `cl_usbwake.sh` waits 60 s, not 15 s, when the last session was
+single-screen.
+
+## What loads the unit (2026-12-24, from saved captures and drive logs)
+
+Percentages are of one CPU core; the unit has four.
+
+- **Factory `phonecoordination`: 29-34 %, all the time.** It turns car data-bus messages into Java objects for Honda's
+  phone-app link, whether or not that link is used, so its garbage collector ran about three times a second. Left
+  alone on purpose: the same path passes on messages labelled SRS (airbag), battery and engine to other services.
+- **CarPlay (`jmcs`) about 20 %, SurfaceFlinger 14 %, our cluster map 11-12 %, factory log writers 8 %.**
+- **ClarityLink without a map:** one connection check every 2 s and two sleeping shell helpers.
+- **Garmin:** the largest app in memory, about 52 MB. The resource saver now stops it after each wake.
+- **Not explained:** two drives on 2026-12-23 averaged about 57 % and 83-90 % of the whole CPU. Both held 29-30 fps on
+  the cluster. The logs have no per-process figures for either; `eval/bug_capture.sh` during a drive would.
+
 ## Open items
 
 - Confirm the USB wake rescue on a real long-sleep wake (`cl_boot/usbwake.log`).
@@ -125,8 +161,14 @@ takes part in that hand-off; the boot snapshot now records it in case it recurs.
   linked in).
 - Stuck early-camera hand-off: watch the boot snapshot for `camappstatus` 0.
 
+- Capture per-process CPU on a busy drive (`eval/bug_capture.sh`).
 - Watch the guard log and watchdog log over drives (`eval/collect_bug_logs.sh` grabs both).
-- Factory jmcs crash in `iap2_storage_detach` right after a jmcs restart while the phone is connected.
+- Factory jmcs crash in `iap2_storage_detach` (called from `iap2_scan_libraries_info`) right after a jmcs restart
+  while the phone is connected; also twice in the first two minutes of the 2026-12-22 boot (CarPlay took about four
+  minutes to come back). On the 2026-12-24 boot jmcs crashed there once and once in `iap2_media_lib_update_free`, the
+  same music-library sync; CarPlay was back about 100 s after the first session began. init restarts jmcs. After the
+  v0.1.3 restart the same day it crashed there again and CarPlay did not return by itself; a manual power-cycle of the
+  phone's port brought it back on both screens.
 - An unexplained boot (Dec 19, 18:00) where jmcs started but no CarPlay session began; no crash records, logs lost.
 - Long-drive soak with the map active: jmcs restarts, decoder errors, memory, heat.
 - Real-map smoothness judged by eye while driving (turns, pans).

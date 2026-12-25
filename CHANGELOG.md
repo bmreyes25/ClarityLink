@@ -5,6 +5,27 @@ versionName `claritylink-X.Y.Z`, `cl_boot/starts.log` and each boot snapshot).
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-24
+
+Installed on the car on 2026-12-24. After the restart CarPlay came up on both screens only after a factory `jmcs` crash
+and a manual power-cycle of the phone's port (see README, "Still open"). The resource saver stopped Garmin; the new
+restart and USB limits have not been exercised on the car yet.
+
+- CarPlay staying dead ("no device") after several drives until a unit restart: the watchdog's limit of 3 jmcs restarts counted per
+  boot, but car-off only suspends the unit, so one boot lasts for days and most car-offs use one up. The limit ran out
+  on 2026-12-22, 12-23 and 12-24, and each time the next CarPlay session came only after a unit restart. The kernel
+  log kept from 12-24 confirms it: after each refused restart the phone or adapter was detected on USB, but jmcs never
+  took it over. The limit is now 8 per 30 minutes, so several short stops in a row cannot use it up, and a restart held
+  back by it still happens once the window has room.
+- Wireless CarPlay adapters after a wake: the USB rescue cut an adapter's power twice while it was still starting up
+  (2026-12-22). When the last CarPlay session was single-screen, as adapters are, it now waits 60 s instead of 15 s.
+- The resource saver (stops the factory Garmin app, off unless enabled) now runs after every wake, not only once per
+  boot: the factory restarts Garmin at each car-off, so it was running again, as the largest app in memory (about
+  52 MB), on every drive after the first. It leaves the app alone when it is on screen and stops it at most twice per
+  wake.
+- The USB rescue's limit of 6 power-cycles is per hour instead of per boot, for the same reason as the watchdog's.
+- Documented why there is no cluster map through a wireless adapter (`docs/STABILITY.md`).
+
 ## [0.1.2] - 2026-12-21
 
 - Phone not detected after a long sleep (30 min, overnight): the head unit powered the iPhone port back up and never

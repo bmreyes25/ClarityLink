@@ -14,6 +14,10 @@
 # power-cycled through the factory power driver (melco_pm). Requests there are counted by name,
 # so ours ("claritylink") never cancels the factory's own. With no phone plugged in this costs
 # one harmless 2-second power cut per wake (twice at most).
+# A wireless CarPlay adapter looks like an iPhone on USB but starts up slower, and cutting its
+# power starts it over (2026-12-22: cut twice while starting, CarPlay came up only after the
+# rescue gave up). So when the last CarPlay session was single-screen, as adapters are, it waits
+# SLOW_GRACE_S instead.
 # The CL_* overrides exist for tests/check_usbwake.sh only.
 D=${CL_DIR:-/data/local/tmp}
 BB=${CL_BB:-/system/xbin/busybox}
@@ -21,15 +25,19 @@ SYS=${CL_SYS:-/sys}
 LOCK=${CL_USBWAKE_LOCK:-/dev/.cl_usbwake}   # tmpfs: one instance per boot
 POLL_S=${CL_POLL_S:-3}
 GRACE_S=${CL_GRACE_S:-15}
+SLOW_GRACE_S=${CL_SLOW_GRACE_S:-60}   # adapter used last; it needed about 31 s after a power cut
+HOOK_LOG=$D/cp_p2.log
 PM=$SYS/devices/platform/melco_pm
 USB=$SYS/bus/usb/devices
 LOG=$D/cl_boot/usbwake.log
 LOG_MAX_BYTES=16384
 OFF_S=${CL_OFF_S:-2}
 MAX_TRIES=2                  # per wake
-MAX_PER_BOOT=6               # in all, so nothing can turn into a power-cut loop
+MAX_PER_WINDOW=6             # in all, so nothing can turn into a power-cut loop
+WINDOW_S=3600                # not per boot: the unit sleeps for days without rebooting
 CONFIRM_S=${CL_CONFIRM_S:-3}  # "no phone" must hold this many seconds in a row
 REQ=claritylink
+SAVER_DELAY_S=90             # lets the wake settle first, as at boot
 
 mkdir "$LOCK" 2>/dev/null || exit 0
 mkdir -p $D/cl_boot
@@ -44,10 +52,20 @@ carplay_on() { [ ! -e "$USB/usb3" ]; }
 phone_on_port() { [ -e "$USB/3-1" ]; }
 phone_ok() { carplay_on || phone_on_port; }
 
-# Waits up to GRACE_S for the phone. 0: phone or CarPlay there; 1: still missing; 2: car went off.
+uptime_s() { up="$($BB cut -d' ' -f1 /proc/uptime)"; echo "${up%%.*}"; }   # includes time asleep
+
+# The hook logs "accept" for each CarPlay connection and "OVERRODE SETUP1" once it is two-screen.
+last_was_single_screen() {
+    case "$($BB grep -E 'accept port=|OVERRODE SETUP1 ' "$HOOK_LOG" 2>/dev/null | $BB tail -n 1)" in
+        *"accept port="*) return 0 ;;
+    esac
+    return 1
+}
+
+# Waits up to $grace seconds for the phone. 0: phone or CarPlay there; 1: still missing; 2: car went off.
 wait_for_phone() {
     t=0
-    while [ $t -lt "$GRACE_S" ]; do
+    while [ $t -lt "$grace" ]; do
         car_on || return 2
         phone_ok && return 0
         sleep 1
@@ -82,16 +100,23 @@ power_cycle_port() {
 }
 
 check_after_wake() {
+    grace=$GRACE_S
+    last_was_single_screen && grace=$SLOW_GRACE_S
     wait_for_phone
     [ $? -eq 1 ] || return
     try=1
     while [ $try -le $MAX_TRIES ]; do
-        if [ $cycles -ge $MAX_PER_BOOT ]; then
-            log "no iPhone after wake; power-cycle limit $MAX_PER_BOOT reached this boot, leaving it"
+        now_s="$(uptime_s)"
+        if [ $((now_s - window_start)) -ge $WINDOW_S ]; then
+            window_start=$now_s
+            cycles=0
+        fi
+        if [ $cycles -ge $MAX_PER_WINDOW ]; then
+            log "no iPhone after wake; power-cycle limit $MAX_PER_WINDOW per ${WINDOW_S}s reached, leaving it"
             return
         fi
         cycles=$((cycles + 1))
-        log "car on, no iPhone on the port after ${GRACE_S}s; power-cycling it ($try/$MAX_TRIES)"
+        log "car on, no iPhone on the port after ${grace}s; power-cycling it ($try/$MAX_TRIES)"
         power_cycle_port || return
         wait_for_phone
         case $? in
@@ -107,6 +132,7 @@ check_after_wake() {
 # port off; dropping a name the driver does not hold is a harmless EINVAL.
 drop_request
 cycles=0
+window_start="$(uptime_s)"
 # Cold boots are left alone: the failure is seen only on wakes from sleep, and early boot is
 # when the factory camera hands the screen over (no USB power cuts during that).
 was_on=0
@@ -117,6 +143,8 @@ while :; do
     if car_on; then
         if [ $was_on -eq 0 ]; then
             was_on=1
+            # The factory navigation app is back after every car-off; stop it again if the saver is on.
+            [ -x $D/cl_conserve.sh ] && $D/cl_conserve.sh $SAVER_DELAY_S wake </dev/null >/dev/null 2>&1 &
             check_after_wake
         fi
     else

@@ -5,8 +5,8 @@
 #   HU_ADDR=<ip>:5555 src/scripts/conserve.sh now                 # apply this boot as well, without waiting
 #   HU_ADDR=<ip>:5555 src/scripts/conserve.sh status
 #   HU_ADDR=<ip>:5555 src/scripts/conserve.sh off                 # stop applying at boot; reboot to restore
-# "on" makes jmcs_wrapper.sh force-stop the listed packages 90 s after each boot while the
-# hook is enabled. Factory navigation is not available while it is stopped; opening
+# "on" makes the unit force-stop the listed packages 90 s after each boot and each time the car
+# comes on, while the hook is enabled and unless the app is on screen. Factory navigation is not available while it is stopped; opening
 # Navigation on the center screen starts it again for that drive.
 set -euo pipefail
 cd "$(dirname "$0")"
