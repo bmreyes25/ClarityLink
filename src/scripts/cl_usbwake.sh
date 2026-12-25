@@ -18,11 +18,17 @@
 # power starts it over (2026-12-22: cut twice while starting, CarPlay came up only after the
 # rescue gave up). So when the last CarPlay session was single-screen, as adapters are, it waits
 # SLOW_GRACE_S instead.
+# It also recovers from a jmcs crash while the iPhone is switching to CarPlay (2026-12-24): the
+# phone stays in CarPlay mode, bus 3 stays gone, and the new jmcs waits for a phone it cannot see
+# ("confirm your phone is connected"). jmcs_wrapper.sh leaves $RESTARTED when jmcs starts again;
+# if no CarPlay connection follows within the same grace time, the port is power-cycled once. Done
+# by hand on the car that day: CarPlay was back on both screens about 10 s after the power returned.
 # The CL_* overrides exist for tests/check_usbwake.sh only.
 D=${CL_DIR:-/data/local/tmp}
 BB=${CL_BB:-/system/xbin/busybox}
 SYS=${CL_SYS:-/sys}
 LOCK=${CL_USBWAKE_LOCK:-/dev/.cl_usbwake}   # tmpfs: one instance per boot
+RESTARTED=${CL_JMCS_RESTARTED:-/dev/.cl_jmcs_restarted}
 POLL_S=${CL_POLL_S:-3}
 GRACE_S=${CL_GRACE_S:-15}
 SLOW_GRACE_S=${CL_SLOW_GRACE_S:-60}   # adapter used last; it needed about 31 s after a power cut
@@ -60,6 +66,33 @@ last_was_single_screen() {
         *"accept port="*) return 0 ;;
     esac
     return 1
+}
+
+# The hook logs "loaded" at each jmcs start, so an "accept" after the last one is a new connection.
+connected_since_start() {
+    case "$($BB grep -E 'accept port=|loaded pid=' "$HOOK_LOG" 2>/dev/null | $BB tail -n 1)" in
+        *"accept port="*) return 0 ;;
+    esac
+    return 1
+}
+
+set_grace() {
+    grace=$GRACE_S
+    last_was_single_screen && grace=$SLOW_GRACE_S
+}
+
+# Counts one power-cycle. Fails when the limit for this window is used up.
+take_cycle() {
+    now_s="$(uptime_s)"
+    if [ $((now_s - window_start)) -ge $WINDOW_S ]; then
+        window_start=$now_s
+        cycles=0
+    fi
+    if [ $cycles -ge $MAX_PER_WINDOW ]; then
+        log "$1; power-cycle limit $MAX_PER_WINDOW per ${WINDOW_S}s reached, leaving it"
+        return 1
+    fi
+    cycles=$((cycles + 1))
 }
 
 # Waits up to $grace seconds for the phone. 0: phone or CarPlay there; 1: still missing; 2: car went off.
@@ -100,22 +133,12 @@ power_cycle_port() {
 }
 
 check_after_wake() {
-    grace=$GRACE_S
-    last_was_single_screen && grace=$SLOW_GRACE_S
+    set_grace
     wait_for_phone
     [ $? -eq 1 ] || return
     try=1
     while [ $try -le $MAX_TRIES ]; do
-        now_s="$(uptime_s)"
-        if [ $((now_s - window_start)) -ge $WINDOW_S ]; then
-            window_start=$now_s
-            cycles=0
-        fi
-        if [ $cycles -ge $MAX_PER_WINDOW ]; then
-            log "no iPhone after wake; power-cycle limit $MAX_PER_WINDOW per ${WINDOW_S}s reached, leaving it"
-            return
-        fi
-        cycles=$((cycles + 1))
+        take_cycle "no iPhone after wake" || return
         log "car on, no iPhone on the port after ${grace}s; power-cycling it ($try/$MAX_TRIES)"
         power_cycle_port || return
         wait_for_phone
@@ -126,6 +149,22 @@ check_after_wake() {
         try=$((try + 1))
     done
     log "no iPhone after $MAX_TRIES power-cycles (none plugged in, or a cable fault); leaving it"
+}
+
+check_after_restart() {
+    rm -f "$RESTARTED"
+    set_grace
+    t=0
+    while [ $t -lt "$grace" ]; do
+        car_on || return
+        carplay_on || return        # back in host mode: the new jmcs can find the phone itself
+        connected_since_start && return
+        sleep 1
+        t=$((t + 1))
+    done
+    take_cycle "jmcs restarted, phone stuck in CarPlay mode" || return
+    log "jmcs restarted, phone stuck in CarPlay mode after ${grace}s; power-cycling it (1/1)"
+    power_cycle_port
 }
 
 # A request left by a run that was killed mid-cut (SIGKILL cannot be trapped) would keep the
@@ -147,8 +186,10 @@ while :; do
             [ -x $D/cl_conserve.sh ] && $D/cl_conserve.sh $SAVER_DELAY_S wake </dev/null >/dev/null 2>&1 &
             check_after_wake
         fi
+        [ -e "$RESTARTED" ] && check_after_restart
     else
         was_on=0
+        rm -f "$RESTARTED"
     fi
     sleep "$POLL_S"
 done

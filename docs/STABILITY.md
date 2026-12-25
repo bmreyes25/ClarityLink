@@ -104,6 +104,28 @@ worked on both screens. So a phone present on USB bus 3 with no CarPlay points t
 to the port, a cable or no phone (next section). No log so far shows mcservice
 replaced more than three times within 30 minutes, so 8 leaves room and still stops a runaway loop.
 
+## Crash while CarPlay connects: second music library (2026-12-24, v0.1.4)
+
+Symptom: after a restart, "confirm your phone is connected" with the phone plugged in, on no screen. jmcs crashed 5 s
+after the iPhone's port had switched to CarPlay mode. init started a new jmcs, but the iPhone stayed in CarPlay mode,
+so the new jmcs had nothing to connect to for at least 87 s, until the port's power was cut for 2 s by hand.
+
+Cause, read from the stock binary and six saved crash records. jmcs keeps one local music library per phone in a
+structure `sc`. In all six records that library was already fully set up when the iPhone reported a local library
+again. `iap2_scan_libraries_info` sets the new one up over the old, `mc_ios_dev_child_register` normally refuses it
+because a default library is registered, and the error path calls `iap2_storage_detach(sc->handle)` instead of
+`iap2_storage_detach(sc)`. The handle is a small number, 0x2009 for example, and reading offset 0xc8 from it faults
+at 0x20d1. No ClarityLink code is in the crash. Not known: whether the iPhone lists two libraries at once or sends an
+update, and whether the crash also happens without ClarityLink.
+
+Fix: `src/native/iap2_fix.c`, applied when jmcs starts, before it has threads. A second local library is skipped while
+one is attached, and the wrong call is removed; the caller's own `iap2_storage_detach(sc)` follows it, so other failures
+are still cleaned up. `tests/test_iap2_fix.py` runs both functions from the stock binary in an emulator with the
+functions around them replaced by stand-ins: unpatched it faults at the same instruction and address as on the car.
+
+Recovery: `jmcs_wrapper.sh` flags a repeated jmcs start, and `cl_usbwake.sh` then power-cycles the port once if it stays
+in CarPlay mode with no new connection. It shares the limit of 6 power-cycles per hour.
+
 ## Phone not detected after a long sleep (2026-12-21, v0.1.2)
 
 Symptom: after the car sat off for about 30 minutes or overnight, the iPhone was not recognized as plugged in;
@@ -163,12 +185,10 @@ Percentages are of one CPU core; the unit has four.
 
 - Capture per-process CPU on a busy drive (`eval/bug_capture.sh`).
 - Watch the guard log and watchdog log over drives (`eval/collect_bug_logs.sh` grabs both).
-- Factory jmcs crash in `iap2_storage_detach` (called from `iap2_scan_libraries_info`) right after a jmcs restart
-  while the phone is connected; also twice in the first two minutes of the 2026-12-22 boot (CarPlay took about four
-  minutes to come back). On the 2026-12-24 boot jmcs crashed there once and once in `iap2_media_lib_update_free`, the
-  same music-library sync; CarPlay was back about 100 s after the first session began. init restarts jmcs. After the
-  v0.1.3 restart the same day it crashed there again and CarPlay did not return by itself; a manual power-cycle of the
-  phone's port brought it back on both screens.
+- Confirm on the car that the music library fix (v0.1.4) stops the `iap2_storage_detach` crash: the hook log then says
+  "second music library from the phone skipped" and no new tombstone follows.
+- Other factory jmcs crashes, not covered by that fix: one in `iap2_media_lib_update_free` (2026-12-24 14:27) and two
+  `os_panic` in `iap2_scan_thread` (up to 2026-12-19). The v0.1.4 USB recovery should bring CarPlay back after them.
 - An unexplained boot (Dec 19, 18:00) where jmcs started but no CarPlay session began; no crash records, logs lost.
 - Long-drive soak with the map active: jmcs restarts, decoder errors, memory, heat.
 - Real-map smoothness judged by eye while driving (turns, pans).

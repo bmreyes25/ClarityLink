@@ -5,6 +5,21 @@ versionName `claritylink-X.Y.Z`, `cl_boot/starts.log` and each boot snapshot).
 
 ## [Unreleased]
 
+## [0.1.4] - 2026-12-24
+
+Tested offline only, partly on the stock jmcs code in an ARM emulator; not yet run on the car.
+
+- CarPlay dying while it connects ("confirm your phone is connected"): a factory jmcs crash, seen six times since
+  2026-12-19 with the same record (`iap2_storage_detach`, address 0x20d0 to 0x20d2). When the iPhone reports its music
+  library a second time, jmcs refuses the second one and then cleans up with the library's number where a pointer
+  belongs. `src/native/iap2_fix.c` patches two places in jmcs at start: the second library is skipped, and the wrong
+  clean-up call is removed (the correct one follows it). It checks the firmware bytes first and changes nothing if
+  they differ. New `tests/test_iap2_fix.py` reproduces the crash in jmcs's own code and shows it gone.
+- Recovery after any jmcs crash during a connection: the iPhone stays in CarPlay mode and the new jmcs never sees it.
+  `cl_usbwake.sh` now power-cycles the phone's port once when jmcs has restarted, the port is still in that mode and no
+  CarPlay connection follows within 15 s (60 s after an adapter). Done by hand on 2026-12-24, this brought CarPlay back
+  on both screens in about 10 s.
+
 ## [0.1.3] - 2026-12-24
 
 Installed on the car on 2026-12-24. After the restart CarPlay came up on both screens only after a factory `jmcs` crash

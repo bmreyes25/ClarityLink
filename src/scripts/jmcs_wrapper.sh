@@ -28,7 +28,9 @@ if [ -f "$HOOK" ] && [ ! -e $D/cp_disable ]; then
     # replaced under it. $$ is jmcs's pid, since the exec below keeps it.
     [ -x $D/cl_watchdog.sh ] && bg $D/cl_watchdog.sh $$
     # USB wake rescue (cl_usbwake.sh): once per boot. After the car wakes, power-cycles the
-    # iPhone port if the phone never shows up on it (seen after long sleeps).
+    # iPhone port if the phone never shows up on it (seen after long sleeps). Its lock already
+    # being there means jmcs is starting again; the flag asks it to check the phone reconnects.
+    [ -d /dev/.cl_usbwake ] && : > /dev/.cl_jmcs_restarted
     [ -x $D/cl_usbwake.sh ] && bg $D/cl_usbwake.sh
 fi
 # Boot and crash recorder (cl_bootlog.sh): keep the previous jmcs output, note each start

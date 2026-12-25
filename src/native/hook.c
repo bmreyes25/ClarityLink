@@ -40,6 +40,8 @@
 #include <sys/un.h>
 #include <unistd.h>
 
+#include "iap2_fix.h"
+
 static int (*real_accept)(int, struct sockaddr *, socklen_t *) = NULL;
 static ssize_t (*real_recv)(int, void *, size_t, int) = NULL;
 static ssize_t (*real_send)(int, const void *, size_t, int) = NULL;
@@ -1117,6 +1119,10 @@ static void init_hook(void) {
     char msg[96];
     int n = snprintf(msg, sizeof(msg), "[cp_p2] loaded pid=%d\n", (int)getpid());
     if (n > 0) log_raw(msg, (size_t)n);
+    /* Now, while jmcs has a single thread. If its mapping is not found here, the firmware guard
+     * is left unset so the screen hook can still look again later. */
+    uintptr_t base = find_jmcs_base();
+    if (base && firmware_verified()) cl_iap2_fix_install(base, log_str);
 }
 
 int accept(int sockfd, struct sockaddr *addr, socklen_t *addrlen) {
