@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Cross-checks native/hook.c against the archived Clarity jmcs.
+"""Cross-checks native/hook.c against an archived stock jmcs (Clarity or CR-V).
 
-Confirms the jmcs SHA-256, that each OFF_* constant matches the ELF symbol
+Confirms the jmcs SHA-256 is a supported one, that its kFirmwares entry matches the ELF symbol
 table (Thumb bit handling included), and that each kExpect* guard array equals
 the bytes at that address. Usage: check_offsets.py [path/to/jmcs.stock.bin]
 """
@@ -15,13 +15,17 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_JMCS = os.environ.get("CLARITYLINK_JMCS", "")
 READELF = os.path.join(os.environ["LLVM_BIN"], "llvm-readelf") if os.environ.get("LLVM_BIN") else (shutil.which("llvm-readelf") or "llvm-readelf")
-EXPECTED_SHA256 = "cbc7ba881648fb8ffdfcc4c1100a028345c37134a2ae3b9dff7d76572851c232"
+# jmcs sha256 -> kFirmwares entry name in hook.c
+FIRMWARES = {
+    "cbc7ba881648fb8ffdfcc4c1100a028345c37134a2ae3b9dff7d76572851c232": "Clarity 1.F1A2.45",
+    "0eb6600ba10e2b0d2e57188c2a765e22e05ffb83109848232f8e95e0e653a638": "CR-V 1.F195.90",
+}
 
-# (define name, symbol, guard array, constant keeps Thumb bit)
+# (kFirmwares field index, symbol, guard array, constant keeps Thumb bit)
 TARGETS = [
-    ("OFF_DERIVE_SCREEN", "AirPlay_DeriveAESKeySHA512ForScreen", "kExpectDerive", False),
-    ("OFF_AES_CTR_INIT", "AES_CTR_Init", "kExpectAesInit", True),
-    ("OFF_AES_CTR_UPD", "AES_CTR_Update", "kExpectAesUpd", True),
+    (0, "AirPlay_DeriveAESKeySHA512ForScreen", "kExpectDerive", False),
+    (1, "AES_CTR_Init", "kExpectAesInit", True),
+    (2, "AES_CTR_Update", "kExpectAesUpd", True),
 ]
 
 
@@ -45,24 +49,29 @@ def main():
     failures = []
 
     digest = hashlib.sha256(data).hexdigest()
-    if digest != EXPECTED_SHA256:
-        failures.append(f"jmcs sha256 {digest} != {EXPECTED_SHA256}")
+    name = FIRMWARES.get(digest)
+    if name is None:
+        print(f"FAIL: jmcs sha256 {digest} is not a supported firmware")
+        return 1
+    e = re.search(rf'\{{"{re.escape(name)}",\s*0x([0-9a-fA-F]+)u,\s*0x([0-9a-fA-F]+)u,\s*0x([0-9a-fA-F]+)u\}}', source)
+    if not e:
+        print(f"FAIL: kFirmwares entry for {name} not found in hook.c")
+        return 1
 
     symbols = symbol_values(jmcs)
-    for define, symbol, guard, keeps_thumb in TARGETS:
-        m = re.search(rf"#define {define}\s+0x([0-9a-fA-F]+)u", source)
+    for field, symbol, guard, keeps_thumb in TARGETS:
         g = re.search(rf"{guard}\[8\] = \{{([^}}]*)\}}", source)
-        if not m or not g:
-            failures.append(f"{define}/{guard} not found in hook.c")
+        if not g:
+            failures.append(f"{guard} not found in hook.c")
             continue
-        constant = int(m.group(1), 16)
+        constant = int(e.group(field + 1), 16)
         sym = symbols.get(symbol)
         if sym is None:
             failures.append(f"{symbol} missing from symtab")
             continue
         want = sym if keeps_thumb else sym & ~1
         if constant != want:
-            failures.append(f"{define}=0x{constant:x}, symtab {symbol}=0x{sym:x} (want 0x{want:x})")
+            failures.append(f"{name} {symbol}=0x{constant:x}, symtab {symbol}=0x{sym:x} (want 0x{want:x})")
         addr = sym & ~1  # first LOAD segment: vaddr == file offset
         guard_bytes = bytes(int(x, 16) for x in g.group(1).split(","))
         if data[addr:addr + 8] != guard_bytes:
@@ -74,7 +83,7 @@ def main():
     if failures:
         print("FAIL:\n  " + "\n  ".join(failures))
         return 1
-    print("PASS: hook.c offsets and firmware guard match Clarity jmcs " + EXPECTED_SHA256[:16])
+    print(f"PASS: hook.c offsets and firmware guard match {name} jmcs {digest[:16]}")
     return 0
 
 
