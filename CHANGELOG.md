@@ -22,7 +22,9 @@ Tested offline only, partly on the stock jmcs code in an ARM emulator; not yet r
 
 ## [0.1.3] - 2026-12-24
 
-Installed on the car 2026-12-24; the restart limits have not been exercised there yet.
+Installed on the car on 2026-12-24. After the restart CarPlay came up on both screens only after a factory `jmcs` crash
+and a manual power-cycle of the phone's port (see README, "Still open"). The resource saver stopped Garmin; the new
+restart and USB limits have not been exercised on the car yet.
 
 - CarPlay staying dead ("no device") after several drives until a unit restart: the watchdog's limit of 3 jmcs restarts counted per
   boot, but car-off only suspends the unit, so one boot lasts for days and most car-offs use one up. The limit ran out

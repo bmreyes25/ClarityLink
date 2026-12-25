@@ -2,6 +2,20 @@
 
 Type111 navigation on the cluster is demonstrated (2026-12-17). Priorities, in order:
 
+## Next round: performance and reliability
+
+Each step is measured on the car before and after, and kept only if it helps.
+
+1. **Reliable CarPlay start:** install v0.1.4, then several restarts and car-off/on cycles, including one long sleep.
+2. **Baseline:** record per-process CPU, memory, heat and map frame rate on a normal drive (`eval/bug_capture.sh`).
+   The very busy drives of 2026-12-23 are still unexplained, so this decides what to optimize.
+3. **Garbled map:** ask the iPhone for a new keyframe when the cluster viewer reconnects.
+4. **Lower our own load:** the map costs 11-12 % of one core; compare 30, 24 and 20 fps.
+5. **Factory load:** log writers use about 8 % of one core. Study what depends on them before changing anything.
+   `phonecoordination` (29-34 %) stays untouched while it carries airbag, battery and engine messages.
+6. **Soak test:** a drive of 30 minutes or more with the map active, then close
+   [#234](https://github.com/bmreyes25/ClarityLink/issues/234) if it stays clean.
+
 ## 1. Stability and reliability
 - Long drives with the map active: jmcs restarts, decoder errors, heat. See [docs/STABILITY.md](docs/STABILITY.md).
 - Reconnect behaviour: unplug and replug, iPhone sleep, phone calls, Siri sessions.

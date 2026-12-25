@@ -17,7 +17,7 @@ Clarity. **Big thanks to @carl0sra1n**; see [Credits](#credits).
 
 ## What works today
 
-| Area | Status (2026-12-21, one car, ClarityLink v0.1.2) |
+| Area | Status (2026-12-24, one car, ClarityLink v0.1.3) |
 |---|---|
 | Second-screen negotiation with the stock receiver (`jmcs`) | Verified: SETUP `altScreen`, extended `/info`, stream 111 |
 | Live decryption of the cluster stream with jmcs's own crypto | Verified: `frame0 … DECRYPT_OK` |
@@ -27,42 +27,47 @@ Clarity. **Big thanks to @carl0sra1n**; see [Credits](#credits).
 | Door Open warning over the map, cluster page switching | Verified |
 | Factory nav page restored when the stream ends | Verified |
 | Factory voice-command prompt hidden during CarPlay Siri | Verified, 3 of 3 |
-| Boot persistence (hook loads when jmcs starts at boot) | Installed on the reference car; CarPlay connected on the first restart with no crashes |
+| Boot persistence (hook loads when jmcs starts at boot) | Verified: the hook loads at every boot. CarPlay start-up is not yet fully reliable, see "Still open" |
 | Cluster map after a fresh boot | Verified in the car 2026-12-19: hook waited 26 s for the key, first frame decrypted, map shown |
-| CarPlay after a factory media-service crash (v0.1.1) | Guard and recovery watchdog verified with two simulated crashes; drive testing in progress |
+| CarPlay after a factory media-service crash (v0.1.1) | Guard and recovery watchdog verified with two simulated crashes |
 | Phone detected after a long sleep (v0.1.2) | Port power-cycle verified by hand on the car; automatic rescue awaiting a real long-sleep wake |
 
-### Recently fixed
+## Project status (2026-12-24)
 
-- **"Confirm your phone is connected" at startup (v0.1.4, not yet run on the car).** Honda's CarPlay program crashed
-  when the iPhone reported its music library twice while connecting, and the restarted program could not see the phone.
-  ClarityLink now prevents that crash, and reconnects the phone's USB port by itself if the program goes down anyway.
-  Details: [docs/STABILITY.md](docs/STABILITY.md).
+- **Installed on the reference car:** v0.1.3, the version on `main`. CarPlay and the cluster map start at boot, and an
+  off switch and undo scripts are in place.
+- **In review:** v0.1.4 ([#242](https://github.com/bmreyes25/ClarityLink/pull/242)), a fix for the start-up crash listed
+  under "Still open". It passes the offline tests but has not run on the car.
+- **Current focus:** reliability first, then performance. The plan is in [ROADMAP.md](ROADMAP.md).
+- **Not proven yet:** long drives with the map active, recovery from every failure, other cars or firmware versions.
 
-- **CarPlay stopped connecting after a few drives (v0.1.3).** The watchdog's restart limit
-  counted per boot, but the unit sleeps for days without rebooting, so it ran out. CarPlay then reported no device
-  even though the phone was detected on USB. The limit is now higher and counts per 30 minutes. The
-  USB rescue also gives slower wireless adapters more time after a wake. Wireless adapters show CarPlay on the center
-  screen only. Details: [docs/STABILITY.md](docs/STABILITY.md).
+### Bugs found and fixed
 
-- **Phone not recognized after the car sat off for a while (v0.1.2).** After long sleeps the head unit sometimes
-  never saw the iPhone again until a restart. A small helper now notices that after a wake and briefly cuts and
-  restores power to the phone's USB port, which brings it back. The same factory listener bug fixed in v0.1.1 is now
-  also guarded in the CarPlay and navigation services. Details: [docs/STABILITY.md](docs/STABILITY.md).
+"Confirmed" means the fix was seen working on the car. Causes and evidence are in [docs/STABILITY.md](docs/STABILITY.md).
 
-- **CarPlay wouldn't connect after the car sat off (v0.1.1).** A bug in the factory media service (mcservice) left
-  its listener list stuck when a listener failed, so it crashed, sometimes for good, and jmcs stayed attached to the
-  dead copy. A small guard inside mcservice now closes the stuck list, and a watchdog restarts jmcs if mcservice is
-  ever replaced. Details: [docs/STABILITY.md](docs/STABILITY.md).
+| Problem | Cause | Fix | Version | On the car |
+|---|---|---|---|---|
+| Center screen blank after 1-2 minutes, cameras stutter ([#234](https://github.com/bmreyes25/ClarityLink/issues/234)) | Map and factory video competing for the CPU and decoder | Map freezes during cameras and screen handovers; optional stop of the factory Garmin app | 0.1.0 | Confirmed over 20 camera switches; long-drive test pending |
+| "No device connected" after a restart | Our old start-up step killed `jmcs` after the iPhone had connected | A launcher starts `jmcs` with the hook from the beginning of boot | 0.1.0 | Confirmed |
+| No cluster map after a fresh boot | The hook gave up after 30 s waiting for the video key | It waits as long as the session lasts | 0.1.0 | Confirmed |
+| CarPlay dead after the car sat off | Factory media service leaves a listener list stuck and crashes; `jmcs` stays attached to the dead copy | Guard closes the stuck list; watchdog restarts `jmcs` | 0.1.1 | Confirmed with two simulated crashes |
+| Phone not detected after a long sleep | The phone's USB port comes back without seeing the phone | Port power is cut for 2 s and restored | 0.1.2 | Confirmed by hand; automatic rescue not yet seen after a real long sleep |
+| CarPlay app and navigation service crashes | Same factory listener bug as above | Guard extended to both services | 0.1.2 | Installed; watching the logs |
+| "No device" with the phone plugged in, after several drives | Watchdog limit counted per boot, but the unit sleeps for days without rebooting | Limit is now 8 restarts per 30 minutes | 0.1.3 | Installed; not yet exercised |
+| Wireless adapter interrupted while starting after a wake | USB rescue waited only 15 s | Waits 60 s after a single-screen session | 0.1.3 | Installed; not yet exercised |
+| Garmin back in memory on every drive after the first | It was stopped once per boot only | Stopped after every wake, unless on screen | 0.1.3 | Stop at start-up confirmed; after a wake not yet seen |
 
-- **Center screen went blank after 1–2 minutes and cameras stuttered ([#234](https://github.com/bmreyes25/ClarityLink/issues/234)).**
-  The cluster map now pauses during camera views and CarPlay screen handovers, and the factory Garmin app is stopped
-  after boot to free CPU. Details: [docs/STABILITY.md](docs/STABILITY.md).
-- **"No device connected" after a restart.** The old persistence step killed jmcs about a minute into boot, after the
-  iPhone had connected, which crashed the factory media stack. A launcher now starts jmcs with the hook from the first
-  moment of boot, so nothing is killed. Details: [docs/STABILITY.md](docs/STABILITY.md).
-- **No cluster map after a fresh boot.** Starting at boot made the main screen's key arrive later than the hook's
-  30-second wait; the dropped frame broke decryption for the session. The hook now waits as long as needed.
+### Still open
+
+| Problem | What is known | Next step |
+|---|---|---|
+| CarPlay sometimes crashes while starting ("confirm your phone is connected") | Factory `jmcs` bug when the iPhone reports a second music library | Test v0.1.4 on the car. Cutting the phone port's power brought CarPlay back once |
+| Other factory `jmcs` crashes in the same iPhone-link code | Three on record, causes unknown | Collect more records; v0.1.4 adds automatic recovery |
+| Cluster map stays garbled until CarPlay restarts | The viewer reconnects after the hook's video buffer has filled | Ask the iPhone for a new keyframe |
+| Very busy CPU on some drives | Two drives on 2026-12-23 averaged about 57 % and 83-90 % | Record per-process CPU while driving |
+| Wrong clock just after start-up | Possibly the navigation service crash guarded in v0.1.2 | Watch for it |
+| Stuck boot logo (seen once) | Factory camera hand-off never finished; a restart cleared it | Watch the boot snapshots |
+| No cluster map through a wireless adapter | The adapter tested never offers the car a second screen | Needs support in the adapter's firmware |
 
 ## How it works
 
