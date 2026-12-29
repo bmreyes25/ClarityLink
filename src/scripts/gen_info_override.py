@@ -34,7 +34,12 @@ import sys
 CLUSTER_FPS_CHOICES = (15, 20, 24, 30, 60)
 ALT_SCREEN_UUID = "0b60dd42-8596-4d5d-bf4f-42feeef1ea4e"  # hook.c matches this in SETUP
 MAIN_SCREEN_UUID = "e5f7a68d-7b0f-4305-984b-974f677a150b"  # Clarity jmcs primary screen
-CLUSTER_URL = "maps:/car/instrumentcluster/map"
+# What Apple Maps draws on the cluster. The iPhone offers these views (undocumented by Apple).
+CLUSTER_VIEWS = {
+    "map": "maps:/car/instrumentcluster/map",
+    "map-card": "maps:/car/instrumentcluster",
+    "card": "maps:/car/instrumentcluster/instructioncard",
+}
 # Must equal kPlaceholders in native/hook.c patch_live_hid_uuids().
 HOOK_PLACEHOLDERS = (
     "fb77efe3-9dc1-4744-94d3-8071c8d6711d",
@@ -56,6 +61,8 @@ def parse_args(argv):
     p.add_argument("--width", type=int, default=584)
     p.add_argument("--height", type=int, default=192)
     p.add_argument("--fps", type=int, default=30, choices=CLUSTER_FPS_CHOICES)
+    p.add_argument("--view", default="map", choices=tuple(CLUSTER_VIEWS),
+                   help="map only, map with the turn-by-turn card, or the card alone")
     p.add_argument("--safe-x", type=int, default=20)
     p.add_argument("--safe-y", type=int, default=10)
     p.add_argument("--safe-w", type=int, default=544)
@@ -86,7 +93,7 @@ def build_cluster_display(a):
         "heightPhysical": round(a.height * EDID_MM_PER_PX),
         "maxFPS": a.fps,
         "uuid": ALT_SCREEN_UUID,
-        "initialURL": CLUSTER_URL,
+        "initialURL": CLUSTER_VIEWS[a.view],
         "viewAreas": [{
             "originXPixels": 0,
             "originYPixels": 0,
@@ -166,7 +173,7 @@ def main(argv=None):
         if data.count(placeholder.encode()) != 1:
             print(f"error: placeholder {placeholder} must occur exactly once", file=sys.stderr)
             return 1
-    print(f"Wrote {a.out}: {len(data)} bytes, cluster {a.width}x{a.height}@{a.fps} "
+    print(f"Wrote {a.out}: {len(data)} bytes, cluster {a.view} {a.width}x{a.height}@{a.fps} "
           f"safe {a.safe_x},{a.safe_y},{a.safe_w},{a.safe_h}, "
           f"{len(mapping)} session UUIDs -> hook placeholders")
     return 0

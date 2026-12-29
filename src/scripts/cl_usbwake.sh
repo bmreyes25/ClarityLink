@@ -17,7 +17,7 @@
 # A wireless CarPlay adapter looks like an iPhone on USB but starts up slower, and cutting its
 # power starts it over (2026-12-22: cut twice while starting, CarPlay came up only after the
 # rescue gave up). So when the last CarPlay session was single-screen, as adapters are, it waits
-# SLOW_GRACE_S instead.
+# SLOW_GRACE_S instead. After any power cut it also waits SLOW_GRACE_S before the next one.
 # It also recovers from a jmcs crash while the iPhone is switching to CarPlay (2026-12-24): the
 # phone stays in CarPlay mode, bus 3 stays gone, and the new jmcs waits for a phone it cannot see
 # ("confirm your phone is connected"). jmcs_wrapper.sh leaves $RESTARTED when jmcs starts again;
@@ -141,6 +141,8 @@ check_after_wake() {
         take_cycle "no iPhone after wake" || return
         log "car on, no iPhone on the port after ${grace}s; power-cycling it ($try/$MAX_TRIES)"
         power_cycle_port || return
+        # The power cut also restarts an adapter; do not cut again while it starts up.
+        grace=$SLOW_GRACE_S
         wait_for_phone
         case $? in
             0) log "iPhone back after port power-cycle $try"; return ;;

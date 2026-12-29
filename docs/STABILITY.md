@@ -162,6 +162,18 @@ the session stock: every adapter session in the log is a bare `accept port=5000`
 Adapters also start up slower than an iPhone. `cl_usbwake.sh` waits 60 s, not 15 s, when the last session was
 single-screen.
 
+After a power cut an adapter needs about 31 s to appear on USB. Until v0.1.4 the rescue waited 15 s when the last
+session was a dual-screen cable one, so an adapter used next was cut twice, about 20 s apart. That is in the log for
+three drives on 2026-12-25 and 12-26 (the user recalls using the adapter); nothing was on the port and no CarPlay
+session came during 12 to 14 minutes each. The adapter had time to recover after the last cut, so another cause is
+possible. From v0.1.4 a second cut comes no sooner than 60 s after the first.
+
+## Five days on v0.1.3 (2026-12-24 to 12-29, one boot)
+
+No new native crash records. Two cable drives of 25 minutes each on 2026-12-28 had CarPlay and the map throughout:
+median 30 fps, 39,020 and 41,771 frames, module memory flat at about 45 MB, no decoder restart. The watchdog restarted
+jmcs six times, always at car-off. Garmin was stopped after each of the five wakes.
+
 ## What loads the unit (2026-12-24, from saved captures and drive logs)
 
 Percentages are of one CPU core; the unit has four.

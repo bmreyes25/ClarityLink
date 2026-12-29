@@ -19,6 +19,11 @@ Tested offline only, partly on the stock jmcs code in an ARM emulator; not yet r
   `cl_usbwake.sh` now power-cycles the phone's port once when jmcs has restarted, the port is still in that mode and no
   CarPlay connection follows within 15 s (60 s after an adapter). Done by hand on 2026-12-24, this brought CarPlay back
   on both screens in about 10 s.
+- Turn-by-turn on the cluster, off by default: `gen_info_override.py --view map-card` asks Apple Maps for the map with
+  its turn card, `--view card` for the card alone (`map`, the current view, stays the default). Not yet seen on the car.
+- USB rescue: after one power-cycle it waits 60 s before a second one. On three drives (2026-12-25 and 12-26) a wireless
+  adapter, probably, was used after a cable session and got two power cuts about 20 s apart, less than the 31 s it needs
+  to start. CarPlay did not come up on those drives; whether the cuts were the only reason is not known.
 
 ## [0.1.3] - 2026-12-24
 

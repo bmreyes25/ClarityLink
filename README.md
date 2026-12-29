@@ -53,9 +53,9 @@ Clarity. **Big thanks to @carl0sra1n**; see [Credits](#credits).
 | CarPlay dead after the car sat off | Factory media service leaves a listener list stuck and crashes; `jmcs` stays attached to the dead copy | Guard closes the stuck list; watchdog restarts `jmcs` | 0.1.1 | Confirmed with two simulated crashes |
 | Phone not detected after a long sleep | The phone's USB port comes back without seeing the phone | Port power is cut for 2 s and restored | 0.1.2 | Confirmed by hand; automatic rescue not yet seen after a real long sleep |
 | CarPlay app and navigation service crashes | Same factory listener bug as above | Guard extended to both services | 0.1.2 | Installed; watching the logs |
-| "No device" with the phone plugged in, after several drives | Watchdog limit counted per boot, but the unit sleeps for days without rebooting | Limit is now 8 restarts per 30 minutes | 0.1.3 | Installed; not yet exercised |
-| Wireless adapter interrupted while starting after a wake | USB rescue waited only 15 s | Waits 60 s after a single-screen session | 0.1.3 | Installed; not yet exercised |
-| Garmin back in memory on every drive after the first | It was stopped once per boot only | Stopped after every wake, unless on screen | 0.1.3 | Stop at start-up confirmed; after a wake not yet seen |
+| "No device" with the phone plugged in, after several drives | Watchdog limit counted per boot, but the unit sleeps for days without rebooting | Limit is now 8 restarts per 30 minutes | 0.1.3 | Confirmed: six restarts over five days without running out; CarPlay came up on both cable drives since |
+| Wireless adapter interrupted while starting after a wake | USB rescue waited only 15 s | Waits 60 s after a single-screen session (0.1.3), and before any second power cut (0.1.4) | 0.1.4 | Not yet tested. 0.1.3 still cut twice when the adapter followed a cable session |
+| Garmin back in memory on every drive after the first | It was stopped once per boot only | Stopped after every wake, unless on screen | 0.1.3 | Confirmed after five wakes |
 
 ### Still open
 
