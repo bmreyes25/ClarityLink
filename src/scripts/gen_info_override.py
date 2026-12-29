@@ -48,6 +48,9 @@ HOOK_PLACEHOLDERS = (
 )
 # bplist ASCII string of length 36: 0x5f marker, 0x10 int byte, 0x24 = 36.
 BPLIST_UUID = re.compile(rb"\x5f\x10\x24([0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12})")
+# Safe area (x, width) per view. Apple Maps puts the turn card inside it, and the cluster trims
+# the top corners to about x 68-525, so views with a card use a narrower one (car, 2026-12-29).
+SAFE_X_W = {"map": (20, 544), "map-card": (62, 464), "card": (62, 464)}
 EDID_MM_PER_PX = 174.0 / 800.0
 MIN_SIDE = 16
 MAX_WIDTH = 800
@@ -63,14 +66,18 @@ def parse_args(argv):
     p.add_argument("--fps", type=int, default=30, choices=CLUSTER_FPS_CHOICES)
     p.add_argument("--view", default="map", choices=tuple(CLUSTER_VIEWS),
                    help="map only, map with the turn-by-turn card, or the card alone")
-    p.add_argument("--safe-x", type=int, default=20)
+    p.add_argument("--safe-x", type=int, help="default depends on --view")
     p.add_argument("--safe-y", type=int, default=10)
-    p.add_argument("--safe-w", type=int, default=544)
+    p.add_argument("--safe-w", type=int, help="default depends on --view")
     p.add_argument("--safe-h", type=int, default=172)
     p.add_argument("--main-fps", type=int, choices=(30, 60), help="override main display maxFPS")
     p.add_argument("--main-w-mm", type=int, help="override main display widthPhysical")
     p.add_argument("--main-h-mm", type=int, help="override main display heightPhysical")
-    return p.parse_args(argv)
+    a = p.parse_args(argv)
+    default_x, default_w = SAFE_X_W[a.view]
+    return argparse.Namespace(**{**vars(a),
+                                 "safe_x": default_x if a.safe_x is None else a.safe_x,
+                                 "safe_w": default_w if a.safe_w is None else a.safe_w})
 
 
 def validate_geometry(a):

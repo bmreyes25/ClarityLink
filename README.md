@@ -30,14 +30,16 @@ Clarity. **Big thanks to @carl0sra1n**; see [Credits](#credits).
 | Boot persistence (hook loads when jmcs starts at boot) | Verified: the hook loads at every boot. CarPlay start-up is not yet fully reliable, see "Still open" |
 | Cluster map after a fresh boot | Verified in the car 2026-12-19: hook waited 26 s for the key, first frame decrypted, map shown |
 | CarPlay after a factory media-service crash (v0.1.1) | Guard and recovery watchdog verified with two simulated crashes |
+| Apple Maps turn card on the cluster (`--view map-card`, v0.1.4) | Shown on the car 2026-12-29, parked; not yet checked while driving |
 | Phone detected after a long sleep (v0.1.2) | Port power-cycle verified by hand on the car; automatic rescue awaiting a real long-sleep wake |
 
-## Project status (2026-12-24)
+## Project status (2026-12-29)
 
-- **Installed on the reference car:** v0.1.3, the version on `main`. CarPlay and the cluster map start at boot, and an
+- **Installed on the reference car:** v0.1.4, since 2026-12-29. CarPlay and the cluster map start at boot, and an
   off switch and undo scripts are in place.
 - **In review:** v0.1.4 ([#242](https://github.com/bmreyes25/ClarityLink/pull/242)), a fix for the start-up crash listed
-  under "Still open". It passes the offline tests but has not run on the car.
+  under "Still open", and turn-by-turn directions on the cluster map. The first start-up on the car was clean; more
+  restarts and drives are needed.
 - **Current focus:** reliability first, then performance. The plan is in [ROADMAP.md](ROADMAP.md).
 - **Not proven yet:** long drives with the map active, recovery from every failure, other cars or firmware versions.
 
@@ -61,7 +63,7 @@ Clarity. **Big thanks to @carl0sra1n**; see [Credits](#credits).
 
 | Problem | What is known | Next step |
 |---|---|---|
-| CarPlay sometimes crashes while starting ("confirm your phone is connected") | Factory `jmcs` bug when the iPhone reports a second music library | Test v0.1.4 on the car. Cutting the phone port's power brought CarPlay back once |
+| CarPlay sometimes crashes while starting ("confirm your phone is connected") | Factory `jmcs` bug when the iPhone reports a second music library | v0.1.4 is on the car with one clean start so far; keep watching. Cutting the phone port's power brought CarPlay back once |
 | Other factory `jmcs` crashes in the same iPhone-link code | Three on record, causes unknown | Collect more records; v0.1.4 adds automatic recovery |
 | Cluster map stays garbled until CarPlay restarts | The viewer reconnects after the hook's video buffer has filled | Ask the iPhone for a new keyframe |
 | Very busy CPU on some drives | Two drives on 2026-12-23 averaged about 57 % and 83-90 % | Record per-process CPU while driving |

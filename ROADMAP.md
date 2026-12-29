@@ -16,8 +16,9 @@ Each step is measured on the car before and after, and kept only if it helps.
 6. **Soak test:** a drive of 30 minutes or more with the map active, then close
    [#234](https://github.com/bmreyes25/ClarityLink/issues/234) if it stays clean.
 
-7. **Turn-by-turn on the cluster:** try Apple Maps' own turn card (`gen_info_override.py --view map-card`, and `card`
-   alone, which should need far less video). Check on the car: does it fit 584x192, and does it clear Honda's digits.
+7. **Turn-by-turn on the cluster:** Apple Maps' own turn card shows on the cluster (`gen_info_override.py
+   --view map-card`, 2026-12-29, parked). Next: check it while driving, and try `card` alone, which should need far
+   less video.
 
 ## 1. Stability and reliability
 - Long drives with the map active: jmcs restarts, decoder errors, heat. See [docs/STABILITY.md](docs/STABILITY.md).

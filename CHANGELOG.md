@@ -7,7 +7,8 @@ versionName `claritylink-X.Y.Z`, `cl_boot/starts.log` and each boot snapshot).
 
 ## [0.1.4] - 2026-12-24
 
-Tested offline only, partly on the stock jmcs code in an ARM emulator; not yet run on the car.
+Installed on the car on 2026-12-29. First restart: one jmcs start, CarPlay and the map up at about 68 s, no crash. The
+phone did not report a second music library that time, so the crash fix itself has not been exercised on the car.
 
 - CarPlay dying while it connects ("confirm your phone is connected"): a factory jmcs crash, seen six times since
   2026-12-19 with the same record (`iap2_storage_detach`, address 0x20d0 to 0x20d2). When the iPhone reports its music
@@ -20,7 +21,9 @@ Tested offline only, partly on the stock jmcs code in an ARM emulator; not yet r
   CarPlay connection follows within 15 s (60 s after an adapter). Done by hand on 2026-12-24, this brought CarPlay back
   on both screens in about 10 s.
 - Turn-by-turn on the cluster, off by default: `gen_info_override.py --view map-card` asks Apple Maps for the map with
-  its turn card, `--view card` for the card alone (`map`, the current view, stays the default). Not yet seen on the car.
+  its turn card, `--view card` for the card alone (`map` stays the
+  default). Seen on the car on 2026-12-29, parked with a route running; the card sits inside the visible part of the
+  cluster with a safe area of x 62, width 464, now the default for both card views.
 - USB rescue: after one power-cycle it waits 60 s before a second one. On three drives (2026-12-25 and 12-26) a wireless
   adapter, probably, was used after a cable session and got two power cuts about 20 s apart, less than the 31 s it needs
   to start. CarPlay did not come up on those drives; whether the cuts were the only reason is not known.
