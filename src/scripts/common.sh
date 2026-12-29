@@ -1,11 +1,19 @@
 #!/bin/bash
 # Shared helpers for the Clarity scripts. Source it; do not run it.
 # Every script that touches the head unit calls clarity_preflight first, which
-# refuses to continue unless the unit is firmware 1.F1A2.45 with the archived
-# jmcs binary (sha256 below). hook.c has the same guard at runtime.
+# refuses to continue unless the unit runs a supported firmware with its
+# archived jmcs binary (table below). hook.c has the same guard at runtime.
+# clarity_connect sets CLARITY_BUILD_ID and CLARITY_JMCS_SHA256 from the unit's build id.
 
-CLARITY_BUILD_ID="1.F1A2.45"
-CLARITY_JMCS_SHA256="cbc7ba881648fb8ffdfcc4c1100a028345c37134a2ae3b9dff7d76572851c232"
+# build id -> stock jmcs sha256
+clarity_jmcs_sha_for() {
+    case "$1" in
+        1.F1A2.45) echo cbc7ba881648fb8ffdfcc4c1100a028345c37134a2ae3b9dff7d76572851c232 ;; # 2018 Clarity
+        1.F195.90) echo 0eb6600ba10e2b0d2e57188c2a765e22e05ffb83109848232f8e95e0e653a638 ;; # Thai 2017 CR-V
+    esac
+}
+CLARITY_BUILD_ID=""
+CLARITY_JMCS_SHA256=""
 BB=/system/xbin/busybox
 source "$(dirname "${BASH_SOURCE[0]}")/toolchain.sh"
 if [[ -z "${ADB:-}" ]]; then
@@ -31,6 +39,11 @@ clarity_connect() {
         echo "Error: head unit $HU not reachable over adb" >&2
         exit 1
     fi
+    # Unknown build: leave both empty so preflight refuses; recovery scripts still run.
+    local build
+    build="$(hu getprop ro.build.id)"
+    CLARITY_JMCS_SHA256="$(clarity_jmcs_sha_for "$build")"
+    [[ -n "$CLARITY_JMCS_SHA256" ]] && CLARITY_BUILD_ID="$build"
 }
 
 # Checks build id and the stock jmcs digest. The stock binary is
@@ -38,10 +51,8 @@ clarity_connect() {
 # (when /system/bin/jmcs is bind-mounted over by the wrapper).
 clarity_preflight() {
     clarity_connect
-    local build
-    build="$(hu getprop ro.build.id)"
-    if [[ "$build" != "$CLARITY_BUILD_ID" ]]; then
-        echo "Error: head unit firmware is '$build', expected $CLARITY_BUILD_ID. Stopping." >&2
+    if [[ -z "$CLARITY_BUILD_ID" ]]; then
+        echo "Error: head unit firmware '$(hu getprop ro.build.id)' is not supported. Stopping." >&2
         exit 1
     fi
     local real_sum sys_sum

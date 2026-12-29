@@ -131,3 +131,21 @@ Every recovery claim above is **static or script-level** until rehearsed on the 
   It stays gated on Stage 1/1b results and the recovery rehearsal.
 - **Boot persistence (Stage 3)** was not recommended at the baseline; since 2026-12-19 it runs on the reference car
   as a boot launcher (see the update at the top).
+
+## E. Second car: Thai-market 2017 CR-V (2026-12-25)
+
+Head unit MY16ADA, Android 4.2.2, firmware `1.F195.90`, jmcs `0eb6600ba10e2b0d2e57188c2a765e22e05ffb83109848232f8e95e0e653a638`.
+One car, one evening, parked. Not yet checked: long drives with the map active, and wake-ups after a long sleep.
+
+| Area | Result |
+|---|---|
+| jmcs offsets | Same three functions as the Clarity build at new addresses (derive `0x2903d0`, AES init `0x29506d`, AES update `0x295095`). Identical 8-byte prologues; DWARF parameters and `AirPlayScreenHeader` (0x80, `bodySize`@0, `opcode`@4) match. The Clarity offsets hold different bytes in this binary, so the guard cannot confuse the two. `tests/check_offsets.py` PASS |
+| Cluster app | `ContentsTurnByTurnBase$MainScreenControl`, `showMainScreenCommon`, `getMainScreenView` and the Siri prompt hook all present; Display 1 is 800×480 HDMI |
+| Stage 1 | Module loaded after a knob restart (`externaldisplay attached`, `hooked MainScreenControl.showMainScreenCommon`, `hooked CarPlay Siri cluster prompt`) |
+| Stage 1b | 584×192 synthetic clip at 30.1 fps, without and with factory CarPlay running; factory page restored; Door Open shown over the map; no CarPlay stutter reported |
+| Stage 2 | `firmware guard: CR-V 1.F195.90 jmcs verified`, `hooked derive at 0x…3d0`, `altScreen` accepted, `frame0 … DECRYPT_OK`; live map on the cluster at 15–29 fps (wired iPhone). CarPlay touch, audio, Siri, calls and wheel buttons reported working |
+| Scaled cluster | An 876×288 synthetic clip played into the 584×192 window scaled to fit at 30 fps. With an 800×264 override (`--width 800 --height 264 --safe-x 27 --safe-y 14 --safe-w 745 --safe-h 236`) the iPhone draws a wider map into the same window, at about 16–20 fps |
+| Stage 3 | Launcher installed (`install-recovery2.sh` had no old block and was left unchanged). After a knob restart: `jmcs start … up 4.52 … hook=on`, map shown with no manual step |
+| Restart method | Holding the audio power knob gave a real restart (uptime ~180 s). Car off for ~10 minutes only put the unit in standby |
+| Wireless CarPlay adapter | No cluster map, as on the Clarity: the adapter does not offer the car a second screen |
+| Seen once | CarPlay home screen showed stale cards (Apple Maps frozen, "Not Playing" over the current song) with the `suggestUI` override active; it cleared without a change. Not reproduced |
