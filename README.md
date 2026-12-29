@@ -30,14 +30,30 @@ Clarity. **Big thanks to @carl0sra1n**; see [Credits](#credits).
 | Boot persistence (hook loads when jmcs starts at boot) | Verified: the hook loads at every boot. CarPlay start-up is not yet fully reliable, see "Still open" |
 | Cluster map after a fresh boot | Verified in the car 2026-12-19: hook waited 26 s for the key, first frame decrypted, map shown |
 | CarPlay after a factory media-service crash (v0.1.1) | Guard and recovery watchdog verified with two simulated crashes |
+| Apple Maps turn card on the cluster (`--view map-card`, v0.1.4) | Shown on the car 2026-12-29, parked; not yet checked while driving |
 | Phone detected after a long sleep (v0.1.2) | Port power-cycle verified by hand on the car; automatic rescue awaiting a real long-sleep wake |
 
-## Project status (2026-12-24)
+### Turn-by-turn on the cluster (new in v0.1.4)
 
-- **Installed on the reference car:** v0.1.3, the version on `main`. CarPlay and the cluster map start at boot, and an
+Apple Maps now draws its own turn card on the cluster map, with the next maneuver and the street name. Screen captures
+from the reference car on 2026-12-29, parked with a route running (street names covered for privacy):
+
+| Before: map only | Now: map with turn card |
+|---|---|
+| ![Cluster map with the route and no directions](docs/images/cluster-map-only.png) | ![Cluster map with a turn card above the route](docs/images/cluster-turn-card.png) |
+
+It is a setting in the file ClarityLink sends the iPhone, chosen with `gen_info_override.py --view`: `map-card` (map and
+card, used on the car), `card` (card alone, not tried yet) or `map` (the default). iOS places the card at the top of the visible
+area. The setting is stored on the head unit, so it stays across restarts. Not checked while driving yet. Details:
+[docs/DISPLAY-EXPANSION.md](docs/DISPLAY-EXPANSION.md#turn-card-2026-12-29).
+
+## Project status (2026-12-29)
+
+- **Installed on the reference car:** v0.1.4, since 2026-12-29. CarPlay and the cluster map start at boot, and an
   off switch and undo scripts are in place.
 - **In review:** v0.1.4 ([#242](https://github.com/bmreyes25/ClarityLink/pull/242)), a fix for the start-up crash listed
-  under "Still open". It passes the offline tests but has not run on the car.
+  under "Still open", and turn-by-turn directions on the cluster map. The first start-up on the car was clean; more
+  restarts and drives are needed.
 - **Current focus:** reliability first, then performance. The plan is in [ROADMAP.md](ROADMAP.md).
 - **Not proven yet:** long drives with the map active, recovery from every failure, other cars or firmware versions.
 
@@ -53,15 +69,15 @@ Clarity. **Big thanks to @carl0sra1n**; see [Credits](#credits).
 | CarPlay dead after the car sat off | Factory media service leaves a listener list stuck and crashes; `jmcs` stays attached to the dead copy | Guard closes the stuck list; watchdog restarts `jmcs` | 0.1.1 | Confirmed with two simulated crashes |
 | Phone not detected after a long sleep | The phone's USB port comes back without seeing the phone | Port power is cut for 2 s and restored | 0.1.2 | Confirmed by hand; automatic rescue not yet seen after a real long sleep |
 | CarPlay app and navigation service crashes | Same factory listener bug as above | Guard extended to both services | 0.1.2 | Installed; watching the logs |
-| "No device" with the phone plugged in, after several drives | Watchdog limit counted per boot, but the unit sleeps for days without rebooting | Limit is now 8 restarts per 30 minutes | 0.1.3 | Installed; not yet exercised |
-| Wireless adapter interrupted while starting after a wake | USB rescue waited only 15 s | Waits 60 s after a single-screen session | 0.1.3 | Installed; not yet exercised |
-| Garmin back in memory on every drive after the first | It was stopped once per boot only | Stopped after every wake, unless on screen | 0.1.3 | Stop at start-up confirmed; after a wake not yet seen |
+| "No device" with the phone plugged in, after several drives | Watchdog limit counted per boot, but the unit sleeps for days without rebooting | Limit is now 8 restarts per 30 minutes | 0.1.3 | Confirmed: six restarts over five days without running out; CarPlay came up on both cable drives since |
+| Wireless adapter interrupted while starting after a wake | USB rescue waited only 15 s | Waits 60 s after a single-screen session (0.1.3), and before any second power cut (0.1.4) | 0.1.4 | Not yet tested. 0.1.3 still cut twice when the adapter followed a cable session |
+| Garmin back in memory on every drive after the first | It was stopped once per boot only | Stopped after every wake, unless on screen | 0.1.3 | Confirmed after five wakes |
 
 ### Still open
 
 | Problem | What is known | Next step |
 |---|---|---|
-| CarPlay sometimes crashes while starting ("confirm your phone is connected") | Factory `jmcs` bug when the iPhone reports a second music library | Test v0.1.4 on the car. Cutting the phone port's power brought CarPlay back once |
+| CarPlay sometimes crashes while starting ("confirm your phone is connected") | Factory `jmcs` bug when the iPhone reports a second music library | v0.1.4 is on the car with one clean start so far; keep watching. Cutting the phone port's power brought CarPlay back once |
 | Other factory `jmcs` crashes in the same iPhone-link code | Three on record, causes unknown | Collect more records; v0.1.4 adds automatic recovery |
 | Cluster map stays garbled until CarPlay restarts | The viewer reconnects after the hook's video buffer has filled | Ask the iPhone for a new keyframe |
 | Very busy CPU on some drives | Two drives on 2026-12-23 averaged about 57 % and 83-90 % | Record per-process CPU while driving |

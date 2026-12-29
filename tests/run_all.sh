@@ -9,6 +9,7 @@ echo "== public-safety gate";        python3 -I tests/check_publication.py --sel
 echo "== native build";              bash src/native/build.sh
 echo "== native imports vs API 17";  bash tests/check_native_imports.sh
 echo "== jmcs offsets and guard";    python3 -I tests/check_offsets.py
+echo "== music library crash fix";    "${CLARITYLINK_PYTHON:-python3}" tests/test_iap2_fix.py
 echo "== module build";              bash src/xposed/build.sh >/dev/null 2>&1 && echo built
 echo "== module package";            bash tests/check_dex.sh
 echo "== /info generator";           python3 -I -W ignore tests/test_gen_info_override.py 2>&1 | tail -1

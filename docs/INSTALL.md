@@ -175,7 +175,7 @@ python3 -I -c "import plistlib; print(plistlib.load(open(os.path.expandvars('$CL
 Build the override with the defaults (cluster 584×192 @ 30, main untouched):
 
 ```bash
-python3 src/scripts/gen_info_override.py --in "$CLARITYLINK_PRIVATE_DIR/cp_info_orig.bin" --out "$CLARITYLINK_PRIVATE_DIR/cp_info_override.bin"
+python3 src/scripts/gen_info_override.py --in "$CLARITYLINK_PRIVATE_DIR/cp_info_orig.bin" --out "$CLARITYLINK_PRIVATE_DIR/cp_info_override.bin"   # --view map-card adds the turn card
 ```
 
 If you want 30 fps on both streams **and** the stock main value printed above is 60, add `--main-fps 30`. This changes factory Type110 negotiation. Delete the local `cp_info_orig.bin` once the override is built. Push the override and restart jmcs with the hook:

@@ -28,6 +28,7 @@ iPhone ──USB CarPlay──► stock jmcs, started via a bind-mounted wrapper
 | Part | Runs in | Role |
 |---|---|---|
 | `src/native/hook.c` → `libcp_p2.so` | jmcs (root) | Negotiation, decryption, framing to `@cp_s111` |
+| `src/native/iap2_fix.c` (same library) | jmcs (root) | Patches a factory crash in the music library code at jmcs start |
 | `src/scripts/jmcs_launcher.sh` | init, as `/system/bin/jmcs` (boot persistence) | Execs the wrapper, or `/system/bin/jmcs.stock` when switched off |
 | `src/scripts/jmcs_wrapper.sh` | started by the launcher, or bind-mounted over `/system/bin/jmcs` | Starts `/data/local/tmp/jmcs.real` with the hook; honors `/data/local/tmp/cp_disable` |
 | `src/xposed/…/Cluster111Hook.java` | externaldisplay app | Windows, decoder, page tracking, Siri prompt |

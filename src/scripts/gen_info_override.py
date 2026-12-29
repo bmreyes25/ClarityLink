@@ -34,7 +34,12 @@ import sys
 CLUSTER_FPS_CHOICES = (15, 20, 24, 30, 60)
 ALT_SCREEN_UUID = "0b60dd42-8596-4d5d-bf4f-42feeef1ea4e"  # hook.c matches this in SETUP
 MAIN_SCREEN_UUID = "e5f7a68d-7b0f-4305-984b-974f677a150b"  # Clarity jmcs primary screen
-CLUSTER_URL = "maps:/car/instrumentcluster/map"
+# What Apple Maps draws on the cluster. The iPhone offers these views (undocumented by Apple).
+CLUSTER_VIEWS = {
+    "map": "maps:/car/instrumentcluster/map",
+    "map-card": "maps:/car/instrumentcluster",
+    "card": "maps:/car/instrumentcluster/instructioncard",
+}
 # Must equal kPlaceholders in native/hook.c patch_live_hid_uuids().
 HOOK_PLACEHOLDERS = (
     "fb77efe3-9dc1-4744-94d3-8071c8d6711d",
@@ -43,6 +48,9 @@ HOOK_PLACEHOLDERS = (
 )
 # bplist ASCII string of length 36: 0x5f marker, 0x10 int byte, 0x24 = 36.
 BPLIST_UUID = re.compile(rb"\x5f\x10\x24([0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12})")
+# Safe area (x, width) per view. Apple Maps puts the turn card inside it, and the cluster trims
+# the top corners to about x 68-525, so views with a card use a narrower one (car, 2026-12-29).
+SAFE_X_W = {"map": (20, 544), "map-card": (62, 464), "card": (62, 464)}
 EDID_MM_PER_PX = 174.0 / 800.0
 MIN_SIDE = 16
 MAX_WIDTH = 800
@@ -56,14 +64,20 @@ def parse_args(argv):
     p.add_argument("--width", type=int, default=584)
     p.add_argument("--height", type=int, default=192)
     p.add_argument("--fps", type=int, default=30, choices=CLUSTER_FPS_CHOICES)
-    p.add_argument("--safe-x", type=int, default=20)
+    p.add_argument("--view", default="map", choices=tuple(CLUSTER_VIEWS),
+                   help="map only, map with the turn-by-turn card, or the card alone")
+    p.add_argument("--safe-x", type=int, help="default depends on --view")
     p.add_argument("--safe-y", type=int, default=10)
-    p.add_argument("--safe-w", type=int, default=544)
+    p.add_argument("--safe-w", type=int, help="default depends on --view")
     p.add_argument("--safe-h", type=int, default=172)
     p.add_argument("--main-fps", type=int, choices=(30, 60), help="override main display maxFPS")
     p.add_argument("--main-w-mm", type=int, help="override main display widthPhysical")
     p.add_argument("--main-h-mm", type=int, help="override main display heightPhysical")
-    return p.parse_args(argv)
+    a = p.parse_args(argv)
+    default_x, default_w = SAFE_X_W[a.view]
+    return argparse.Namespace(**{**vars(a),
+                                 "safe_x": default_x if a.safe_x is None else a.safe_x,
+                                 "safe_w": default_w if a.safe_w is None else a.safe_w})
 
 
 def validate_geometry(a):
@@ -86,7 +100,7 @@ def build_cluster_display(a):
         "heightPhysical": round(a.height * EDID_MM_PER_PX),
         "maxFPS": a.fps,
         "uuid": ALT_SCREEN_UUID,
-        "initialURL": CLUSTER_URL,
+        "initialURL": CLUSTER_VIEWS[a.view],
         "viewAreas": [{
             "originXPixels": 0,
             "originYPixels": 0,
@@ -166,7 +180,7 @@ def main(argv=None):
         if data.count(placeholder.encode()) != 1:
             print(f"error: placeholder {placeholder} must occur exactly once", file=sys.stderr)
             return 1
-    print(f"Wrote {a.out}: {len(data)} bytes, cluster {a.width}x{a.height}@{a.fps} "
+    print(f"Wrote {a.out}: {len(data)} bytes, cluster {a.view} {a.width}x{a.height}@{a.fps} "
           f"safe {a.safe_x},{a.safe_y},{a.safe_w},{a.safe_h}, "
           f"{len(mapping)} session UUIDs -> hook placeholders")
     return 0

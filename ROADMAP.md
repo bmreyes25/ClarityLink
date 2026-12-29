@@ -16,6 +16,10 @@ Each step is measured on the car before and after, and kept only if it helps.
 6. **Soak test:** a drive of 30 minutes or more with the map active, then close
    [#234](https://github.com/bmreyes25/ClarityLink/issues/234) if it stays clean.
 
+7. **Turn-by-turn on the cluster:** Apple Maps' own turn card shows on the cluster (`gen_info_override.py
+   --view map-card`, 2026-12-29, parked). Next: check it while driving, and try `card` alone, which should need far
+   less video.
+
 ## 1. Stability and reliability
 - Long drives with the map active: jmcs restarts, decoder errors, heat. See [docs/STABILITY.md](docs/STABILITY.md).
 - Reconnect behaviour: unplug and replug, iPhone sleep, phone calls, Siri sessions.
@@ -31,7 +35,7 @@ Each step is measured on the car before and after, and kept only if it helps.
 - Correct the cluster's advertised physical size (currently derived from the center screen's width).
 - See [docs/DISPLAY-EXPANSION.md](docs/DISPLAY-EXPANSION.md).
 
-Later build (after stability): **turn-by-turn instructions on the cluster** ("turn right in 500 ft"), not only the
+Turn-by-turn in the CarPlay cluster picture itself is the `--view` setting above. A different, later idea: **turn-by-turn instructions on the factory cluster page** ("turn right in 500 ft"), not only the
 map. The stock jmcs predates Apple's iAP2 route-guidance messages (it only knows the turn-by-turn audio owner), so
 this needs either new iAP2 route-guidance handling in the hook feeding the factory cluster's own turn-by-turn page, or
 reading the maneuver from the map video. Noted 2026-12-19; see the route-guidance row in

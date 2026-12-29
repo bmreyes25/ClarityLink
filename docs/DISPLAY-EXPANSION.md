@@ -36,3 +36,10 @@ The Civic geometry (584×192 at y = 20) therefore loses 20–35 px on each side.
 (504×196 at x = 40 and 452×196 at x = 70, y = 18, plus a wider safe area) and rejected: Apple Maps places street
 labels on the map itself, anchored to the road, so they reach the frame edge at any size and the safe area does not
 move them. The default stays **584×192 at y = 20**. Nothing above row 0 exists to use: Display 1 starts there and the cluster draws the arc above it.
+
+## Turn card (2026-12-29)
+
+With `--view map-card` Apple Maps adds its turn-by-turn card. It cannot be placed freely: iOS lays it out at the top of
+the safe area. With the map's safe area (x 20, width 544) it was a 242 px card at x 26, partly hidden by the cluster, and
+had no room for the street name. With x 62, width 464 iOS switches to a wide card (x 68-520) with the full
+instruction and the car marker below it. The safe area does move the card and marker, though not the street labels.

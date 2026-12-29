@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Tests for scripts/gen_info_override.py, including a round trip through the
 real patch_live_hid_uuids() C function extracted from native/hook.c."""
+import contextlib
+import io
 import os
 import plistlib
 import shutil
@@ -31,7 +33,7 @@ def stock_info(hids=HID):
 
 
 def args(**kw):
-    base = dict(width=584, height=192, fps=30, safe_x=20, safe_y=10, safe_w=544, safe_h=172,
+    base = dict(width=584, height=192, fps=30, view="map", safe_x=20, safe_y=10, safe_w=544, safe_h=172,
                 main_fps=None, main_w_mm=None, main_h_mm=None)
     base.update(kw)
     return types.SimpleNamespace(**base)
@@ -62,6 +64,26 @@ class OverrideTests(unittest.TestCase):
         self.assertEqual(out["displays"][1]["uuid"], gen.ALT_SCREEN_UUID)
         self.assertEqual(out["displays"][1]["initialURL"], "maps:/car/instrumentcluster/map")
         self.assertEqual(len(info["displays"]), 1, "input must not be mutated")
+
+    def test_cluster_view_selects_what_the_iphone_draws(self):
+        urls = {view: gen.build_override(stock_info(), args(view=view))["displays"][1]["initialURL"]
+                for view in ("map", "map-card", "card")}
+        self.assertEqual(urls, {"map": "maps:/car/instrumentcluster/map",
+                                "map-card": "maps:/car/instrumentcluster",
+                                "card": "maps:/car/instrumentcluster/instructioncard"})
+
+    def test_safe_area_follows_the_view_unless_given(self):
+        def safe(*extra):
+            a = gen.parse_args(["--in", "a", "--out", "b", *extra])
+            return a.safe_x, a.safe_w
+        self.assertEqual(safe(), (20, 544))
+        self.assertEqual(safe("--view", "map-card"), (62, 464))
+        self.assertEqual(safe("--view", "map-card", "--safe-x", "0"), (0, 464))
+
+    def test_cluster_view_defaults_to_map_and_rejects_unknown(self):
+        self.assertEqual(gen.parse_args(["--in", "a", "--out", "b"]).view, "map")
+        with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
+            gen.parse_args(["--in", "a", "--out", "b", "--view", "other"])
 
     def test_lower_cluster_fps_is_advertised_and_main_untouched(self):
         info = stock_info()

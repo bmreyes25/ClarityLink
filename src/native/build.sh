@@ -11,6 +11,6 @@ mkdir -p build
 # tests/check_native_imports.sh). sysv hash: the API 17 linker has no GNU hash.
 "$NDK_CC" --target=armv7a-linux-androideabi21 -mthumb -shared -fPIC -O2 -Wall -Wextra -Werror \
     -Wl,--hash-style=sysv -Wl,-z,noexecstack \
-    -o build/libcp_p2.so hook.c -ldl
+    -o build/libcp_p2.so hook.c iap2_fix.c -ldl
 
 ls -lh build/libcp_p2.so
