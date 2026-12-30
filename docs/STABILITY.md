@@ -215,3 +215,23 @@ Percentages are of one CPU core; the unit has four.
 - `adb reboot` boots with a blank center screen; power-cycle the car instead.
 - A short car off and on is often only standby. A real reboot needs the car off and locked for about 10 minutes;
   check `/proc/uptime`. A new or updated module only loads on a real boot.
+
+## Cluster map below 30 fps (2026-12-29)
+
+From 2026-12-20 to 12-28 nearly every ten-minute period with the map had a median of 30.0 fps. On 2026-12-29 the drive averaged 19.0 fps
+over 14 minutes (15,752 frames) and the map stayed at 16-22 fps when parked afterwards.
+
+- **Not the turn card alone:** the rate had already fallen to 21-24 fps at 13:21, on the map-only view, before the card was
+  loaded. On 2026-12-21, 16:50 to 16:52, the map-only view also dropped from 30 to 16 fps and returned to 30 by itself.
+- **Not a busy head unit:** load was about 5 to 6 on the slow drive and 6 to 13 on drives that held 30 fps. Memory was steady.
+- **No sign of frames lost here:** the module draws every live frame it receives, except during cameras and handovers,
+  and the hook has logged no dropped viewer since 2026-12-20.
+- **It moves between fixed levels** (about 16, 21, 27 and 30 fps) and holds them for minutes, also while parked.
+
+- **Nothing waits in the car:** sampled live for about 20 s at 27.5 fps, the receive queue of the video connection was empty in 80 of
+  80 samples, with the CPU 67 % idle. The larger 800x262 stream ran faster (27-28 fps) than the old one had an hour
+  before at the same spot, so decoding is not the limit there.
+
+So the iPhone most likely sends fewer frames, as it would when saving power or hot. The queue has not been sampled during a
+16 fps period, and the reason on the phone is not known. Next: note Low Power Mode, battery level and phone temperature
+on a slow drive, and compare with Low Power Mode off and a cool phone.

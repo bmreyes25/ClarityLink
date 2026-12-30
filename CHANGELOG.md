@@ -5,6 +5,15 @@ versionName `claritylink-X.Y.Z`, `cl_boot/starts.log` and each boot snapshot).
 
 ## [Unreleased]
 
+## [0.1.5] - 2026-12-29
+
+Settings, documentation and version number only: the hook and module code are the same as 0.1.4. The new layout file is on the car; the unit
+still reports 0.1.4 until the next install.
+
+- Smaller turn card on the cluster: 282×70 px instead of 450×96, with the full street name and more of the map visible.
+  `gen_info_override.py` now has a full default layout per view; the card views use an 800×262 stream shown in the same
+  584×192 window. Chosen on the car on 2026-12-29, parked; not yet checked while driving. `--view map` is unchanged.
+
 ## [0.1.4] - 2026-12-24
 
 Installed on the car on 2026-12-29. First restart: one jmcs start, CarPlay and the map up at about 68 s, no crash. The

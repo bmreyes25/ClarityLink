@@ -17,8 +17,8 @@ Each step is measured on the car before and after, and kept only if it helps.
    [#234](https://github.com/bmreyes25/ClarityLink/issues/234) if it stays clean.
 
 7. **Turn-by-turn on the cluster:** Apple Maps' own turn card shows on the cluster (`gen_info_override.py
-   --view map-card`, 2026-12-29, parked). Next: check it while driving, and try `card` alone, which should need far
-   less video.
+   --view map-card`, 2026-12-29, parked and on one drive; made smaller the same day). Next: check
+   the smaller size while driving, and try `card` alone, which should need far less video.
 
 ## 1. Stability and reliability
 - Long drives with the map active: jmcs restarts, decoder errors, heat. See [docs/STABILITY.md](docs/STABILITY.md).
