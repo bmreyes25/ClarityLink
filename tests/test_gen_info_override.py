@@ -72,13 +72,14 @@ class OverrideTests(unittest.TestCase):
                                 "map-card": "maps:/car/instrumentcluster",
                                 "card": "maps:/car/instrumentcluster/instructioncard"})
 
-    def test_safe_area_follows_the_view_unless_given(self):
-        def safe(*extra):
+    def test_layout_follows_the_view_unless_given(self):
+        def layout(*extra):
             a = gen.parse_args(["--in", "a", "--out", "b", *extra])
-            return a.safe_x, a.safe_w
-        self.assertEqual(safe(), (20, 544))
-        self.assertEqual(safe("--view", "map-card"), (62, 464))
-        self.assertEqual(safe("--view", "map-card", "--safe-x", "0"), (0, 464))
+            gen.validate_geometry(a)
+            return a.width, a.height, a.safe_x, a.safe_y, a.safe_w, a.safe_h
+        self.assertEqual(layout(), (584, 192, 20, 10, 544, 172))
+        self.assertEqual(layout("--view", "map-card"), (800, 262, 319, 14, 400, 234))
+        self.assertEqual(layout("--view", "map-card", "--safe-x", "0"), (800, 262, 0, 14, 400, 234))
 
     def test_cluster_view_defaults_to_map_and_rejects_unknown(self):
         self.assertEqual(gen.parse_args(["--in", "a", "--out", "b"]).view, "map")

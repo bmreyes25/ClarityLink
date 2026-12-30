@@ -43,3 +43,25 @@ With `--view map-card` Apple Maps adds its turn-by-turn card. It cannot be place
 the safe area. With the map's safe area (x 20, width 544) it was a 242 px card at x 26, partly hidden by the cluster, and
 had no room for the street name. With x 62, width 464 iOS switches to a wide card (x 68-520) with the full
 instruction and the car marker below it. The safe area does move the card and marker, though not the street labels.
+
+On a drive that wide card covered half the map's height and the road label sat on the car marker, so the layout was
+tuned on the car the same day. Two things control the size:
+
+- **Scale.** The card has a fixed size in the stream (about 96 px tall). The unit shows any stream in the same 584×192
+  window, so a larger stream makes the card, text and map details smaller. 800×262 is the largest the generator allows.
+- **Safe area width.** At 544 px and more the card is about 242 px wide and drops the street name of the first
+  instruction ("Start" instead of "Start on …"). At 464 px and less it fills the safe area and shows the full name.
+
+| Stream | Safe area x, width | Card in the window | Result |
+|---|---|---|---|
+| 584×192 | 62, 464 | 450×96 | Covers half the height |
+| 704×232 | 75, 629 | 203×79 | Card on the right, partly hidden by the cluster |
+| 704×232 | 75, 559 | 203×79 | Fully visible, no street name |
+| 704×232 | 233, 400 | 320×80 | Full name |
+| 752×248 | 276, 400 | 300×75 | Full name |
+| **800×262** | **319, 400** | **282×70** | Full name; **default for the card views** |
+
+The default decodes 1.9 times the pixels of the old layout. Parked, the map ran at 17-22 fps with every layout, the old
+one included; the effect on a drive has not been measured. Colors were checked too: the route blue in captures of both
+displays is within a few levels (8,122,250 on the cluster, 19,124,249 in the center) and the cluster picture reaches full
+white, so a washed-out look comes after the frame buffer, not from the video.

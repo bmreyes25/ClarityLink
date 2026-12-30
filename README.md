@@ -30,13 +30,14 @@ Clarity. **Big thanks to @carl0sra1n**; see [Credits](#credits).
 | Boot persistence (hook loads when jmcs starts at boot) | Verified: the hook loads at every boot. CarPlay start-up is not yet fully reliable, see "Still open" |
 | Cluster map after a fresh boot | Verified in the car 2026-12-19: hook waited 26 s for the key, first frame decrypted, map shown |
 | CarPlay after a factory media-service crash (v0.1.1) | Guard and recovery watchdog verified with two simulated crashes |
-| Apple Maps turn card on the cluster (`--view map-card`, v0.1.4) | Shown on the car 2026-12-29, parked; not yet checked while driving |
+| Apple Maps turn card on the cluster (`--view map-card`, v0.1.4) | Shown on the car 2026-12-29, parked and on one drive; the smaller size has only been seen parked |
 | Phone detected after a long sleep (v0.1.2) | Port power-cycle verified by hand on the car; automatic rescue awaiting a real long-sleep wake |
 
 ### Turn-by-turn on the cluster (new in v0.1.4)
 
 Apple Maps now draws its own turn card on the cluster map, with the next maneuver and the street name. Screen captures
-from the reference car on 2026-12-29, parked with a route running (street names covered for privacy):
+from the reference car on 2026-12-29, parked with a route running (street name covered and map blurred for
+privacy):
 
 | Before: map only | Now: map with turn card |
 |---|---|
@@ -44,16 +45,17 @@ from the reference car on 2026-12-29, parked with a route running (street names 
 
 It is a setting in the file ClarityLink sends the iPhone, chosen with `gen_info_override.py --view`: `map-card` (map and
 card, used on the car), `card` (card alone, not tried yet) or `map` (the default). iOS places the card at the top of the visible
-area. The setting is stored on the head unit, so it stays across restarts. Not checked while driving yet. Details:
+area. The setting is stored on the head unit, so it stays across restarts. The card updated correctly on a first drive,
+where it covered half the map, so it was made smaller: 282×70 px instead of 450×96, with the full street name. The
+smaller size has not been checked while driving yet. Details:
 [docs/DISPLAY-EXPANSION.md](docs/DISPLAY-EXPANSION.md#turn-card-2026-12-29).
 
 ## Project status (2026-12-29)
 
 - **Installed on the reference car:** v0.1.4, since 2026-12-29. CarPlay and the cluster map start at boot, and an
   off switch and undo scripts are in place.
-- **In review:** v0.1.4 ([#242](https://github.com/bmreyes25/ClarityLink/pull/242)), a fix for the start-up crash listed
-  under "Still open", and turn-by-turn directions on the cluster map. The first start-up on the car was clean; more
-  restarts and drives are needed.
+- **New in v0.1.4:** a fix for the start-up crash listed under "Still open", and turn-by-turn directions on the
+  cluster map. The first start-up on the car was clean; more restarts and drives are needed.
 - **Current focus:** reliability first, then performance. The plan is in [ROADMAP.md](ROADMAP.md).
 - **Not proven yet:** long drives with the map active, recovery from every failure, other cars or firmware versions.
 

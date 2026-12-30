@@ -10,7 +10,8 @@ Clarity defaults vs. the Civic upstream:
     584x191 casting view in the 584x215 nav page); the Clarity cluster hides
     20-35 px at each side (measured 2026-12-18, docs/DISPLAY-EXPANSION.md), but
     smaller frames did not help because Apple Maps' street labels follow the map
-  * safe area keeps 20 px side margins and 10 px top/bottom
+  * safe area keeps 20 px side margins and 10 px top/bottom; views with the turn card use
+    their own layout (LAYOUTS)
   * physical size scaled from the Clarity Display 1 EDID pitch (584x192 -> 127x42 mm)
     (800 px = 174 mm -> 0.2175 mm/px)
   * 30 fps by default: two concurrent Tegra decoders were only shown at
@@ -48,9 +49,13 @@ HOOK_PLACEHOLDERS = (
 )
 # bplist ASCII string of length 36: 0x5f marker, 0x10 int byte, 0x24 = 36.
 BPLIST_UUID = re.compile(rb"\x5f\x10\x24([0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12})")
-# Safe area (x, width) per view. Apple Maps puts the turn card inside it, and the cluster trims
-# the top corners to about x 68-525, so views with a card use a narrower one (car, 2026-12-29).
-SAFE_X_W = {"map": (20, 544), "map-card": (62, 464), "card": (62, 464)}
+# Default layout per view. The unit always shows the stream in a 584x192 window, so a larger stream makes
+# everything Apple Maps draws smaller. The card is laid out inside the safe area, which ends at about x 525 of
+# the window because the cluster trims the top corners (chosen on the car, 2026-12-29).
+LAYOUT_KEYS = ("width", "height", "safe_x", "safe_y", "safe_w", "safe_h")
+MAP_LAYOUT = (584, 192, 20, 10, 544, 172)
+CARD_LAYOUT = (800, 262, 319, 14, 400, 234)
+LAYOUTS = {"map": MAP_LAYOUT, "map-card": CARD_LAYOUT, "card": CARD_LAYOUT}
 EDID_MM_PER_PX = 174.0 / 800.0
 MIN_SIDE = 16
 MAX_WIDTH = 800
@@ -61,23 +66,21 @@ def parse_args(argv):
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     p.add_argument("--in", dest="inp", required=True, help="cp_info_orig.bin dumped by hook.c")
     p.add_argument("--out", dest="out", required=True, help="output cp_info_override.bin")
-    p.add_argument("--width", type=int, default=584)
-    p.add_argument("--height", type=int, default=192)
+    p.add_argument("--width", type=int, help="layout defaults depend on --view")
+    p.add_argument("--height", type=int)
     p.add_argument("--fps", type=int, default=30, choices=CLUSTER_FPS_CHOICES)
     p.add_argument("--view", default="map", choices=tuple(CLUSTER_VIEWS),
                    help="map only, map with the turn-by-turn card, or the card alone")
-    p.add_argument("--safe-x", type=int, help="default depends on --view")
-    p.add_argument("--safe-y", type=int, default=10)
-    p.add_argument("--safe-w", type=int, help="default depends on --view")
-    p.add_argument("--safe-h", type=int, default=172)
+    p.add_argument("--safe-x", type=int)
+    p.add_argument("--safe-y", type=int)
+    p.add_argument("--safe-w", type=int)
+    p.add_argument("--safe-h", type=int)
     p.add_argument("--main-fps", type=int, choices=(30, 60), help="override main display maxFPS")
     p.add_argument("--main-w-mm", type=int, help="override main display widthPhysical")
     p.add_argument("--main-h-mm", type=int, help="override main display heightPhysical")
     a = p.parse_args(argv)
-    default_x, default_w = SAFE_X_W[a.view]
-    return argparse.Namespace(**{**vars(a),
-                                 "safe_x": default_x if a.safe_x is None else a.safe_x,
-                                 "safe_w": default_w if a.safe_w is None else a.safe_w})
+    given = {k: v for k, v in vars(a).items() if v is not None}
+    return argparse.Namespace(**{**vars(a), **dict(zip(LAYOUT_KEYS, LAYOUTS[a.view])), **given})
 
 
 def validate_geometry(a):
