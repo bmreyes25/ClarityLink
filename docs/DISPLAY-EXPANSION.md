@@ -62,6 +62,6 @@ tuned on the car the same day. Two things control the size:
 | **800×262** | **319, 400** | **282×70** | Full name; **default for the card views** |
 
 The default decodes 1.9 times the pixels of the old layout. Parked, the map ran at 17-22 fps with every layout, the old
-one included; the effect on a drive has not been measured. Colors were checked too: the route blue in captures of both
+one included (see STABILITY.md, "Cluster map below 30 fps"); the effect on a drive has not been measured. Colors were checked too: the route blue in captures of both
 displays is within a few levels (8,122,250 on the cluster, 19,124,249 in the center) and the cluster picture reaches full
 white, so a washed-out look comes after the frame buffer, not from the video.

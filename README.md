@@ -52,8 +52,11 @@ smaller size has not been checked while driving yet. Details:
 
 ## Project status (2026-12-29)
 
-- **Installed on the reference car:** v0.1.4, since 2026-12-29. CarPlay and the cluster map start at boot, and an
+- **Installed on the reference car:** v0.1.4 with the v0.1.5 cluster layout, since 2026-12-29. CarPlay and the cluster map start at boot, and an
   off switch and undo scripts are in place.
+- **New in v0.1.5:** a smaller turn card that shows the full street name.
+- **Under investigation:** since 2026-12-29 the cluster map often runs at 16-22 fps instead of 30
+  ([details](docs/STABILITY.md#cluster-map-below-30-fps-2026-12-29)).
 - **New in v0.1.4:** a fix for the start-up crash listed under "Still open", and turn-by-turn directions on the
   cluster map. The first start-up on the car was clean; more restarts and drives are needed.
 - **Current focus:** reliability first, then performance. The plan is in [ROADMAP.md](ROADMAP.md).
