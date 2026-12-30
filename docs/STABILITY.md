@@ -228,7 +228,10 @@ over 14 minutes (15,752 frames) and the map stayed at 16-22 fps when parked afte
   and the hook has logged no dropped viewer since 2026-12-20.
 - **It moves between fixed levels** (about 16, 21, 27 and 30 fps) and holds them for minutes, also while parked.
 
-Most likely the iPhone sends fewer frames, as it would when saving power or hot. That is not proven: v0.1.4 was
-installed the same day (it does not touch the video path), and a slow reader could also make the iPhone hold back. Next:
-note Low Power Mode, battery level and phone temperature, compare with Low Power Mode off and a cool phone, and log
-when frames arrive separately from when they are drawn.
+- **Nothing waits in the car:** sampled live for about 20 s at 27.5 fps, the receive queue of the video connection was empty in 80 of
+  80 samples, with the CPU 67 % idle. The larger 800x262 stream ran faster (27-28 fps) than the old one had an hour
+  before at the same spot, so decoding is not the limit there.
+
+So the iPhone most likely sends fewer frames, as it would when saving power or hot. The queue has not been sampled during a
+16 fps period, and the reason on the phone is not known. Next: note Low Power Mode, battery level and phone temperature
+on a slow drive, and compare with Low Power Mode off and a cool phone.
