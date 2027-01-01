@@ -5,6 +5,9 @@ versionName `claritylink-X.Y.Z`, `cl_boot/starts.log` and each boot snapshot).
 
 ## [Unreleased]
 
+- README: Honda Hack 8.0 (wireless CarPlay and cluster maps, announced 2026-12-31), the vehicles Honda Hack supports, and
+  a warning not to install it over ClarityLink. Not tested yet.
+
 ## [0.1.5] - 2026-12-29
 
 Settings, documentation and version number only: the hook and module code are the same as 0.1.4. The new layout file is on the car; the unit

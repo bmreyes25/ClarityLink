@@ -15,6 +15,24 @@ Apple CarPlay navigation on the **instrument cluster** of the Honda Clarity, as 
 ClarityLink is a port of [carl0sra1n/CivicAltScreen](https://github.com/carl0sra1n/CivicAltScreen) (2016 Civic) to the
 Clarity. **Big thanks to @carl0sra1n**; see [Credits](#credits).
 
+## Honda Hack 8.0: cluster maps for more Hondas (announced 2026-12-31)
+
+[Honda Hack](https://www.autohack.org/) 8.0 was [announced](https://x.com/TheHondaHack/status/2138847900721660178) with
+wireless CarPlay on the factory head unit (no dongle) and CarPlay maps with turn directions in the instrument cluster.
+It is a separate, paid product by another developer, not part of ClarityLink. If you have one of the other cars below,
+look there first: ClarityLink only supports the 2018 Clarity firmware listed under [Requirements](#requirements).
+
+Honda Hack's site lists these [supported vehicles](https://www.autohack.org/vehicles/):
+
+| Vehicle | 8.0 wireless CarPlay and cluster maps |
+|---|---|
+| Civic 10th gen | Shown in the announcement |
+| CR-V 5th gen, Accord 9th gen (2016 refresh, 2017 hybrid), Pilot 2016-2017, Ridgeline 2016-2018 | Not stated; check with Honda Hack |
+| Clarity | Not stated; trial planned on our reference car |
+
+We have not tested 8.0 yet. **Do not install it over ClarityLink:** ClarityLink loads through Honda Hack, replaces how
+CarPlay starts and draws in the same cluster area, so the two may conflict. ClarityLink was built and tested with 7.7.7.
+
 ## What works today
 
 | Area | Status (2026-12-24, one car, ClarityLink v0.1.3) |
@@ -105,7 +123,7 @@ Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 - 2018 Honda Clarity with head unit MY16ADA, firmware **1.F1A2.45**. Every script and the hook check the firmware and
   the stock `jmcs` SHA-256 first; on anything else the hook stays passive.
-- Root on the head unit, adb over Wi-Fi, and Honda Hack (its Xposed bridge loads the module).
+- Root on the head unit, adb over Wi-Fi, and Honda Hack 7.7.7 (its Xposed bridge loads the module; 8.0 is untested).
 - To build: Android SDK (build-tools, `platforms;android-17`), NDK r23c, JDK 17, Python 3; ffmpeg with libx264 for the
   rendering test.
 
