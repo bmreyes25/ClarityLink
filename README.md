@@ -28,10 +28,27 @@ Honda Hack's site lists these [supported vehicles](https://www.autohack.org/vehi
 |---|---|
 | Civic 10th gen | Shown in the announcement |
 | CR-V 5th gen, Accord 9th gen (2016 refresh, 2017 hybrid), Pilot 2016-2017, Ridgeline 2016-2018 | Not stated; check with Honda Hack |
-| Clarity | Not stated; trial planned on our reference car |
+| Clarity | **Parked test only:** both worked on our 2018 reference car (2027-01-01, 8.0.2), see below |
 
-We have not tested 8.0 yet. **Do not install it over ClarityLink:** ClarityLink loads through Honda Hack, replaces how
-CarPlay starts and draws in the same cluster area, so the two may conflict. ClarityLink was built and tested with 7.7.7.
+### Parked test on a 2018 Clarity (2027-01-01)
+
+One car, one evening, parked, with ClarityLink removed first. **Not tested while driving.**
+
+| Check | Result with Honda Hack 8.0.2 |
+|---|---|
+| Wireless CarPlay on the center screen | Worked, no dongle |
+| Apple Maps on the instrument cluster | Worked for about a minute; the map stream stopped and restarted a few times while settings were being tried |
+| Restart after installing | One restart, stuck on the wallpaper; turning the car fully off and on cleared it. The same fault was seen once before 8.0 |
+| Driving, calls, Siri, automatic reconnect, CPU and memory use | Not tested |
+
+- Wireless CarPlay is a separate paid add-on inside Honda Hack (US$18 per head unit on 2027-01-01; it needs Honda Hack Pro).
+- The cluster stayed blank until Honda Hack's **custom meter** setting was turned on. The car model stayed on Clarity, and
+  Honda Hack used its Civic cluster layout.
+- The car leaves its normal Wi-Fi network while wireless CarPlay runs, because it uses its own hotspot for the iPhone.
+
+**Do not install 8.0 over ClarityLink:** ClarityLink loads through Honda Hack, replaces how CarPlay starts and draws in the
+same cluster area, so the two may conflict. Remove ClarityLink and restore the stock CarPlay program first
+(`src/scripts/restore_stock.sh --remove-persistence --uninstall-module`). ClarityLink was built and tested with 7.7.7.
 
 ## What works today
 
@@ -123,7 +140,7 @@ Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 - 2018 Honda Clarity with head unit MY16ADA, firmware **1.F1A2.45**. Every script and the hook check the firmware and
   the stock `jmcs` SHA-256 first; on anything else the hook stays passive.
-- Root on the head unit, adb over Wi-Fi, and Honda Hack 7.7.7 (its Xposed bridge loads the module; 8.0 is untested).
+- Root on the head unit, adb over Wi-Fi, and Honda Hack 7.7.7 (its Xposed bridge loads the module; ClarityLink is untested with 8.0).
 - To build: Android SDK (build-tools, `platforms;android-17`), NDK r23c, JDK 17, Python 3; ffmpeg with libx264 for the
   rendering test.
 
